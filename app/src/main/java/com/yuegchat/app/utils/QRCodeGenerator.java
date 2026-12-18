@@ -86,10 +86,10 @@ public class QRCodeGenerator {
         int i4 = i3 * 7;
         canvas.drawRect(i, i2, i + i4, i2 + i4, paint);
         paint.setColor(-1);
-        canvas.drawRect(i + i3, i2 + i3, r8 - i3, r9 - i3, paint);
+        canvas.drawRect(i + i3, i2 + i3, (i + i4) - i3, (i2 + i4) - i3, paint);
         paint.setColor(ViewCompat.MEASURED_STATE_MASK);
         int i5 = i3 * 2;
-        canvas.drawRect(i + i5, i2 + i5, r8 - i5, r9 - i5, paint);
+        canvas.drawRect(i + i5, i2 + i5, (i + i4) - i5, (i2 + i4) - i5, paint);
     }
 
     private static boolean[][] encodeMatrix(String str) {

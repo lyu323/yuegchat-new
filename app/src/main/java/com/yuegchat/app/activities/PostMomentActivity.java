@@ -62,7 +62,7 @@ public class PostMomentActivity extends AppCompatActivity {
         final LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         String[] strArr = {"🌍 公开", "👥 好友", "🔒 私密"};
-        for (final int i = 0; i < 3; i++) {
+        for (int i = 0; i < 3; i++) {
             TextView textView3 = new TextView(this);
             textView3.setText(strArr[i]);
             textView3.setTextSize(12.0f);

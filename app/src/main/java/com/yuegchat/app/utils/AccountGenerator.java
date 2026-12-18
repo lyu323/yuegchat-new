@@ -8,7 +8,7 @@ import com.yuegchat.app.database.DatabaseHelper;
 public class AccountGenerator {
     public static String generateNextAccountId(Context context) {
         String str;
-        int i;
+        int i = 0;
         Cursor rawQuery = DatabaseHelper.getInstance(context).getReadableDatabase().rawQuery("SELECT MAX(account_id) as max_id FROM users", null);
         if (!rawQuery.moveToFirst() || (str = rawQuery.getString(rawQuery.getColumnIndex("max_id"))) == null || str.isEmpty()) {
             str = "teg00000000";
@@ -21,7 +21,6 @@ public class AccountGenerator {
             }
             return String.format("%s%08d", "teg", Integer.valueOf(i + 1));
         }
-        i = 0;
         return String.format("%s%08d", "teg", Integer.valueOf(i + 1));
     }
 }

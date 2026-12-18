@@ -75,7 +75,7 @@ public class MomentsActivity extends AppCompatActivity {
         linearLayout3.setOrientation(0);
         linearLayout3.setBackgroundColor(Color.parseColor("#141A26"));
         linearLayout3.setPadding(dp(8), dp(6), dp(8), dp(8));
-        for (final int i = 0; i < this.filterLabels.length; i++) {
+        for (int i = 0; i < this.filterLabels.length; i++) {
             TextView textView4 = new TextView(this);
             textView4.setText(this.filterLabels[i]);
             textView4.setTextSize(12.0f);

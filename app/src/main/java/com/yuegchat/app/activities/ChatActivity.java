@@ -430,7 +430,7 @@ public class ChatActivity extends AppCompatActivity {
     private void showFriendProfile() {
         String str;
         Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(this.friendId);
-        final String str2 = this.friendId;
+        String str2 = this.friendId;
         String str3 = "";
         if (userByAccount.moveToFirst()) {
             str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
