@@ -7,6 +7,10 @@ import android.view.View;
 public final /* synthetic */ class HomeActivity$$ExternalSyntheticLambda18 implements View.OnClickListener {
     public final /* synthetic */ HomeActivity f$0;
 
+    public /* synthetic */ HomeActivity$$ExternalSyntheticLambda18(HomeActivity homeActivity) {
+        this.f$0 = homeActivity;
+    }
+
     @Override // android.view.View.OnClickListener
     public final void onClick(View view) {
         this.f$0.m66lambda$buildDrawer$5$comyuegchatappactivitiesHomeActivity(view);

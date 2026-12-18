@@ -25,12 +25,14 @@ public class ShizukuApiHelper {
                 return false;
             }
         } catch (Exception unused2) {
-            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
-            if (invoke2 instanceof Boolean) {
-                if (((Boolean) invoke2).booleanValue()) {
-                    return true;
+            try {
+                Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
+                if (invoke2 instanceof Boolean) {
+                    if (((Boolean) invoke2).booleanValue()) {
+                        return true;
+                    }
                 }
-            }
+            } catch (Exception ignored) {}
             return false;
         }
     }
@@ -49,7 +51,9 @@ public class ShizukuApiHelper {
                 ShizukuManager.triggerAuthorization(activity, null);
             }
         } catch (Exception unused2) {
-            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
+            try {
+                Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -61,7 +65,11 @@ public class ShizukuApiHelper {
                 return false;
             }
         } catch (Exception unused2) {
-            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
+            try {
+                return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
+            } catch (Exception ignored) {
+                return false;
+            }
         }
     }
 
