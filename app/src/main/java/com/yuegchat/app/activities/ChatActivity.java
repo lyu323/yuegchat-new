@@ -490,10 +490,11 @@ public class ChatActivity extends AppCompatActivity {
             textView5.setPadding(0, dp(4), 0, 0);
             linearLayout.addView(textView5);
         }
+        final String finalStr2 = str2;
         new AlertDialog.Builder(this).setView(linearLayout).setPositiveButton("发消息", (DialogInterface.OnClickListener) null).setNeutralButton("🗑 删除好友", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda3
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
-                ChatActivity.this.m49x680a3bc2(str2, dialogInterface, i);
+                ChatActivity.this.m49x680a3bc2(finalStr2, dialogInterface, i);
             }
         }).setNegativeButton("关闭", (DialogInterface.OnClickListener) null).show();
     }
