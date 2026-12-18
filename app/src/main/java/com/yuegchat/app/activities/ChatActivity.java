@@ -48,6 +48,7 @@ public class ChatActivity extends AppCompatActivity {
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        UiKit.applyImmersive(this);
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         this.friendId = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_ID);
         this.friendName = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_NAME);
@@ -172,8 +173,8 @@ public class ChatActivity extends AppCompatActivity {
     private void buildInputBar(LinearLayout linearLayout) {
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
-        linearLayout2.setPadding(dp(8), dp(8), dp(8), dp(20));
+        linearLayout2.setBackgroundColor(UiKit.CARD_3);
+        linearLayout2.setPadding(dp(10), dp(10), dp(10), dp(22));
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("📎");
@@ -191,16 +192,28 @@ public class ChatActivity extends AppCompatActivity {
         editText.setHint("输入消息...");
         this.input.setHintTextColor(Color.parseColor("#44FFFFFF"));
         this.input.setTextColor(-1);
-        this.input.setBackground(makeInputBg());
+        this.input.setBackground(UiKit.round(UiKit.CARD_2, 20, this));
         this.input.setPadding(dp(16), dp(12), dp(16), dp(12));
         this.input.setSingleLine(true);
         this.input.setTextSize(14.0f);
+        this.input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                        || (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+                    ChatActivity.this.sendMessage();
+                    return true;
+                }
+                return false;
+            }
+        });
         linearLayout2.addView(this.input, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView2 = new TextView(this);
         textView2.setText("发送");
-        textView2.setTextColor(Color.parseColor("#00E5FF"));
+        textView2.setTextColor(UiKit.BG_DEEP);
         textView2.setTextSize(14.0f);
-        textView2.setPadding(dp(12), dp(8), dp(12), dp(8));
+        textView2.setPadding(dp(16), dp(10), dp(16), dp(10));
+        textView2.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.BLUE, 18, this));
         textView2.setTypeface(null, 1);
         textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda9
             @Override // android.view.View.OnClickListener

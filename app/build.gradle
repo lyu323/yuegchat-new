@@ -6,8 +6,8 @@ android {
         applicationId 'com.yuegchat.app'
         minSdk 21
         targetSdk 30
-        versionCode 3
-        versionName '1.0.1-beatyu'
+        versionCode 4
+        versionName '1.0.2-ui'
     }
     signingConfigs {
         release {

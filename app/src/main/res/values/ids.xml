@@ -15,4 +15,5 @@
     <item type="id" name="btn_enable"/>
     <item type="id" name="btn_disable"/>
     <item type="id" name="btn_uninstall"/>
+    <item type="id" name="open_settings"/>
 </resources>

@@ -21,6 +21,8 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import com.yuegchat.app.R;
+import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.ui.SettingsActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.plugins.PluginActivity;
 import com.yuegchat.app.plugins.PluginDevGuideActivity;
@@ -57,10 +59,12 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout terminalLayout;
     private TextView tvName;
     private TextView tvStatus;
+    private long lastBack;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        UiKit.applyImmersive(this);
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
@@ -98,6 +102,7 @@ public class HomeActivity extends AppCompatActivity {
                         this.drawerLayout.addView(buildDrawer(), layoutParams);
                         this.drawerLayout.setDrawerLockMode(0);
                         updateTabSelection(0);
+                        UiKit.applyTextScale(this, this.drawerLayout);
                         return;
                     }
                 }
@@ -124,7 +129,13 @@ public class HomeActivity extends AppCompatActivity {
         if (this.drawerLayout != null && this.drawerLayout.isDrawerOpen(GravityCompat.START)) {
             this.drawerLayout.closeDrawer(GravityCompat.START);
         } else {
-            super.onBackPressed();
+            long now = System.currentTimeMillis();
+            if (now - lastBack < 2000L) {
+                super.onBackPressed();
+            } else {
+                lastBack = now;
+                UiKit.toast(this, "再按一次返回键退出");
+            }
         }
     }
 
@@ -153,7 +164,7 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout.setOrientation(0);
         linearLayout.setPadding(dp(8), dp(40), dp(8), dp(8));
         linearLayout.setGravity(16);
-        linearLayout.setBackgroundColor(Color.parseColor(BG_DARK));
+        linearLayout.setBackgroundColor(UiKit.BG_DEEP);
         TextView textView = new TextView(this);
         textView.setText("☰");
         textView.setTextColor(Color.parseColor(WHITE));
@@ -195,7 +206,14 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
         linearLayout.addView(textView4);
-        return linearLayout;
+        // 顶栏底部青蓝渐变细线，统一视觉层次
+        View accent = new View(this);
+        accent.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.PURPLE, 0, this));
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
+        outer.addView(accent, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 2)));
+        return outer;
     }
 
     /* renamed from: lambda$buildCyberTopBar$0$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -390,7 +408,12 @@ public class HomeActivity extends AppCompatActivity {
         addDrawerItem(linearLayout, "文件", null);
         addDrawerItemSub(linearLayout, "钱包", "个性装扮");
         addDrawerItemSub(linearLayout, "会员中心", "VIP特权");
-        addDrawerItemSub(linearLayout, "设置", "夜间");
+        addDrawerItem(linearLayout, "设置中心", new View.OnClickListener() {
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                HomeActivity.this.startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
+            }
+        });
         addDrawerItemSub(linearLayout, "插件", "插件");
         addDrawerItem(linearLayout, "插件开发指南", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda19
             @Override // android.view.View.OnClickListener
@@ -540,6 +563,10 @@ public class HomeActivity extends AppCompatActivity {
     /* renamed from: lambda$showCyberPopup$11$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ boolean m81x1f01f504(MenuItem menuItem) {
         int itemId = menuItem.getItemId();
+        if (itemId == R.id.open_settings) {
+            startActivity(new Intent(this, (Class<?>) SettingsActivity.class));
+            return true;
+        }
         if (itemId == 2131230859) {
             Toast.makeText(this, "创建群聊开发中", 0).show();
             return true;
@@ -585,9 +612,12 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout buildCyberBottomNav() {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
-        linearLayout.setBackgroundColor(Color.parseColor(BG_CARD));
-        linearLayout.setPadding(0, dp(6), 0, dp(22));
+        linearLayout.setBackgroundColor(UiKit.CARD);
+        linearLayout.setPadding(0, dp(8), 0, dp(24));
         linearLayout.setGravity(17);
+        View topLine = new View(this);
+        topLine.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.PURPLE, 0, this));
+        linearLayout.addView(topLine, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 1)));
         this.tabViews = new View[]{makeCyberTab("💬", "消息", 0, linearLayout), makeCyberTab("👥", "联系人", 1, linearLayout), makeCyberTab("🌐", "社区", 2, linearLayout), makeCyberTab("✨", "动态", 3, linearLayout), makeCyberTab("🖥", "终端", 4, linearLayout), makeCyberTab("👤", "我的", 5, linearLayout)};
         return linearLayout;
     }
@@ -676,6 +706,9 @@ public class HomeActivity extends AppCompatActivity {
             }
             textView2.setTextColor(Color.parseColor(str));
             textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, Color.parseColor("#6600E5FF"));
+            linearLayout.setBackground(z ? UiKit.round(0x1A00D8C6, 12, this) : null);
+            textView.setScaleX(z ? 1.08f : 1.0f);
+            textView.setScaleY(z ? 1.08f : 1.0f);
             i2++;
         }
     }

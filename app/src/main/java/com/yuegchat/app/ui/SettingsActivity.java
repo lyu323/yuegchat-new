@@ -1,0 +1,236 @@
+package com.yuegchat.app.ui;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.yuegchat.app.R;
+import com.yuegchat.app.activities.BackupRestoreActivity;
+import com.yuegchat.app.activities.ShizukuTerminalActivity;
+import com.yuegchat.app.plugins.PluginActivity;
+import com.yuegchat.app.utils.SessionManager;
+
+import java.io.File;
+
+/** 设置中心：外观、功能入口、诊断信息。全中文，纯本地，不联网。 */
+public class SettingsActivity extends Activity {
+
+    private LinearLayout box;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try {
+            UiKit.applyImmersive(this);
+            buildUi();
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "SettingsActivity onCreate", t);
+            TextView tv = new TextView(this);
+            tv.setText("设置页加载失败\n" + android.util.Log.getStackTraceString(t));
+            tv.setTextColor(UiKit.DANGER);
+            tv.setBackgroundColor(UiKit.BG);
+            setContentView(tv);
+        }
+    }
+
+    private void buildUi() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(UiKit.BG);
+        box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = UiKit.dp(this, 16);
+        box.setPadding(p, UiKit.dp(this, 24), p, UiKit.dp(this, 32));
+        sv.addView(box, new ScrollView.LayoutParams(-1, -2));
+        setContentView(sv);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setBackground(UiKit.round(UiKit.CARD_2, 16, this));
+        head.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 20), UiKit.dp(this, 18), UiKit.dp(this, 20));
+        TextView t = UiKit.text(this, "设置中心", 22, UiKit.TEXT);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        head.addView(t);
+        TextView sub = UiKit.text(this, "外观 · 功能 · 诊断 · 全部本地运行，不联网", 12, UiKit.TEXT_MUTED);
+        sub.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        head.addView(sub);
+        box.addView(head);
+
+        // ---- 外观 ----
+        box.addView(UiKit.section(this, "外观"));
+        box.addView(UiKit.row(this, "界面字号", "影响所有页面的文字大小", scaleName(),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = UiKit.prefs(SettingsActivity.this).getInt("text_scale", 1);
+                        UiKit.prefs(SettingsActivity.this).edit().putInt("text_scale", (cur + 1) % 4).apply();
+                        setRowValue(v, scaleName());
+                        UiKit.applyTextScale(SettingsActivity.this, box);
+                        UiKit.toast(SettingsActivity.this, "已切换为「" + scaleName() + "」，返回主界面即生效");
+                    }
+                }));
+        box.addView(UiKit.row(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        boolean b = !UiKit.animation(SettingsActivity.this);
+                        UiKit.prefs(SettingsActivity.this).edit().putBoolean("animation", b).apply();
+                        setRowValue(v, boolName(b));
+                    }
+                }));
+        box.addView(UiKit.row(this, "沉浸式状态栏", "统一状态栏与导航栏配色", boolName(UiKit.immersive(this)),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        boolean b = !UiKit.immersive(SettingsActivity.this);
+                        UiKit.prefs(SettingsActivity.this).edit().putBoolean("immersive", b).apply();
+                        setRowValue(v, boolName(b));
+                        UiKit.applyImmersive(SettingsActivity.this);
+                    }
+                }));
+
+        // ---- 功能入口 ----
+        box.addView(UiKit.section(this, "功能"));
+        box.addView(UiKit.row(this, "备份与还原", "导出 / 导入本地数据", "打开",
+                go(BackupRestoreActivity.class)));
+        box.addView(UiKit.row(this, "插件管理", "安装、启用、卸载本地插件", "打开",
+                go(PluginActivity.class)));
+        box.addView(UiKit.row(this, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
+                go(ShizukuTerminalActivity.class)));
+
+        // ---- 权限与诊断 ----
+        box.addView(UiKit.section(this, "权限与诊断"));
+        box.addView(UiKit.row(this, "通知权限", "Android 13+ 需要运行时授权", notifyName(),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        requestNotify();
+                    }
+                }));
+        box.addView(UiKit.row(this, "本地身份", "免注册访客账号", SessionManager.getInstance(SettingsActivity.this).getAccountId(), null));
+        box.addView(UiKit.row(this, "本地数据库", "聊天 / 好友 / 动态均存本机", dbSize(), null));
+        box.addView(UiKit.row(this, "崩溃日志", "上次异常的堆栈记录", crashState(),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { showCrashLog(); }
+                }));
+        box.addView(UiKit.row(this, "运行状态", "网络后端已关闭，数据不出本机", "离线", null));
+
+        // ---- 关于 ----
+        box.addView(UiKit.section(this, "关于"));
+        LinearLayout about = UiKit.card(this);
+        about.addView(UiKit.text(this, "YUegChat · 本地版", 16, UiKit.TEXT));
+        TextView d = UiKit.text(this,
+                "由反编译取回的核心与 UI 源码重建的全新工程。\n" +
+                "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n" +
+                "邮箱注册、验证码、远程后端与域名同步已关闭。", 12, UiKit.TEXT_SUB);
+        d.setPadding(0, UiKit.dp(this, 8), 0, 0);
+        about.addView(d);
+        box.addView(about);
+
+        TextView back = UiKit.primaryButton(this, "返回", new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = UiKit.dp(this, 24);
+        box.addView(back, lp);
+
+        UiKit.applyTextScale(this, box);
+    }
+
+    private void setRowValue(View row, String value) {
+        try {
+            View parent = row instanceof LinearLayout ? row : (View) row.getParent();
+            View tv = parent.findViewWithTag("row_value");
+            if (tv instanceof TextView) ((TextView) tv).setText(value);
+        } catch (Throwable ignored) {}
+    }
+
+    private View.OnClickListener go(final Class<?> cls) {
+        return new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(SettingsActivity.this, cls)); }
+                catch (Throwable t) { UiKit.toast(SettingsActivity.this, "打开失败"); }
+            }
+        };
+    }
+
+    private String scaleName() {
+        int i = UiKit.prefs(this).getInt("text_scale", 1);
+        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
+    }
+
+    private static String boolName(boolean b) { return b ? "已开启" : "已关闭"; }
+
+    private String notifyName() {
+        if (Build.VERSION.SDK_INT < 33) return "无需申请";
+        try {
+            return checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == PackageManager.PERMISSION_GRANTED ? "已授权" : "未授权";
+        } catch (Throwable t) { return "未知"; }
+    }
+
+    private void requestNotify() {
+        if (Build.VERSION.SDK_INT < 33) { UiKit.toast(this, "当前系统无需申请"); return; }
+        try {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001);
+            } else UiKit.toast(this, "已授权");
+        } catch (Throwable t) { UiKit.toast(this, "申请失败"); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 1001) UiKit.toast(this, "通知权限：" + notifyName());
+    }
+
+    private String dbSize() {
+        try {
+            File f = getDatabasePath("yuegchat.db");
+            if (f != null && f.exists()) return (f.length() / 1024) + " KB";
+        } catch (Throwable ignored) {}
+        return "首次使用后创建";
+    }
+
+    private String crashState() {
+        File f = new File(getFilesDir(), "yueg_crash.txt");
+        return f.exists() ? "有记录 · 点击查看" : "无记录";
+    }
+
+    private void showCrashLog() {
+        File f = new File(getFilesDir(), "yueg_crash.txt");
+        String s;
+        if (!f.exists()) s = "暂无崩溃记录，运行状态良好。";
+        else {
+            try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                int n = 0;
+                while ((line = r.readLine()) != null && n++ < 200) sb.append(line).append('\n');
+                r.close();
+                s = sb.toString();
+            } catch (Throwable t) { s = "读取失败：" + t; }
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(UiKit.BG);
+        TextView tv = UiKit.text(this, s, 11, UiKit.TEXT_SUB);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20));
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("崩溃日志")
+                .setView(sv)
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("清空", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        new File(getFilesDir(), "yueg_crash.txt").delete();
+                        UiKit.toast(SettingsActivity.this, "已清空");
+                    }
+                }).show();
+    }
+}
