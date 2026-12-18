@@ -17,3 +17,12 @@
 ## 构建
 `gradle assembleRelease`（AGP 8.1.4 / Gradle 8.2 / JDK17 / compileSdk 34）
 CI 自动编译并提交 `YUegChat-全新版.apk`。
+
+
+## 1.0.2-ui（UI 全面优化版）
+- 新增统一设计系统 `ui/UiKit.java` 与中文设置中心 `ui/SettingsActivity.java`
+- 字号四档、动效/沉浸式开关、通知权限申请、诊断页与崩溃日志查看
+- 主界面/聊天页视觉精修、渐变强调线、选中态、双击返回、回车发送
+- `App` 全局崩溃捕获写 `yueg_crash.txt`
+- 底线不变：不联网、本地免注册、同证书覆盖安装
+- 详见 `docs/UI优化说明.md`（交付包内）
