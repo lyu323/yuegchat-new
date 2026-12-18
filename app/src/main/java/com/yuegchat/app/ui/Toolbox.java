@@ -62,6 +62,10 @@ public final class Toolbox {
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { showScripts(a); }
                     });
+            featureCard(a, root, "▣", "二维码中心", "加好友码 / 扫码登录码 / 付款码 / 自定义码", "打开",
+                    go(a, QRCenterActivity.class));
+            featureCard(a, root, "📡", "近场通信", "本地局域网 + 蓝牙发消息，不经过服务器", "打开",
+                    go(a, NearbyActivity.class));
 
             // ---- 外观（原设置中心）----
             root.addView(UiKit.section(a, "外观"));
@@ -107,6 +111,14 @@ public final class Toolbox {
             addRow(a, root, "备份与还原", "导出 / 导入本地数据", "打开", go(a, BackupRestoreActivity.class));
             addRow(a, root, "插件管理", "安装、启用、卸载本地插件", "打开", go(a, PluginActivity.class));
             addRow(a, root, "插件开发指南", "插件结构与 API 说明", "打开", go(a, PluginDevGuideActivity.class));
+            addRow(a, root, "插件使用说明", "安装后怎么用、哪些插件需要 Shizuku / ADB 通道", "查看",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { showPluginGuide(a); }
+                    });
+            addRow(a, root, "二维码中心", "全局二维码：加好友、扫码登录、付款码", "打开",
+                    go(a, QRCenterActivity.class));
+            addRow(a, root, "近场通信", "局域网 UDP + 蓝牙 RFCOMM 发消息", "打开",
+                    go(a, NearbyActivity.class));
             addRow(a, root, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",
                     go(a, WirelessActivity.class));
             addRow(a, root, "Shizuku 增强", "binder 接收 · 官方授权弹窗 · shell 通道", "打开",
@@ -121,7 +133,17 @@ public final class Toolbox {
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { startShizuku(a); }
                     });
-            addRow(a, root, "通道诊断", "root / Shizuku / 无线调试 ADB 三级状态", "查看",
+            addRow(a, root, "已有 root 通道", "默认关闭：避免频繁拉起 su 触发外部管理器重启",
+                    ShellHubRootState(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            boolean on = !com.yuegchat.app.wireless.ShellHub.rootEnabled(a);
+                            com.yuegchat.app.wireless.ShellHub.setRootEnabled(a, on);
+                            UiKit.toast(a, on ? "已开启 root 通道（谨慎使用）" : "已关闭 root 通道");
+                            a.recreate();
+                        }
+                    });
+            addRow(a, root, "通道诊断", "Shizuku / 无线调试 ADB / 可选 root 三级状态", "查看",
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { showDiagnose(a); }
                     });
@@ -196,6 +218,22 @@ public final class Toolbox {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(c, 8);
         root.addView(r, lp);
+    }
+
+    private static String ShellHubRootState(Activity a) {
+        return com.yuegchat.app.wireless.ShellHub.rootEnabled(a) ? "已开启" : "默认关闭";
+    }
+
+    /** 插件使用说明：把「安装完怎么用」与通道依赖讲清楚 */
+    private static void showPluginGuide(final Activity a) {
+        dialog(a, "插件使用说明",
+                "① 安装：终端工具箱 → 插件市场 → 点条目上的「安装」，会生成 plugin.json + main.js 并自动启用\n"
+              + "② 查看：插件管理页可启用 / 停用 / 卸载 / 导出；带「Shizuku」「ADB」「无线调试」标记的插件"
+              + "需要相应 shell 通道，请先到内置无线调试或 Shizuku 增强页获取权限\n"
+              + "③ 生效范围：本版插件框架读取 main.js 做入口检查与状态输出，桥接 execShell 会经 "
+              + "ShellHub 真执行只读命令；插件本身没有 JS 运行时引擎，不会解释执行脚本逻辑\n"
+              + "④ 自定义插件：可用「发布插件」导出 .ycplugin 包，再在插件管理页导入\n"
+              + "⑤ 危险命令（重启 / 改写系统状态）一律拦截，不会造成软重启");
     }
 
     private static View.OnClickListener go(final Activity a, final Class<?> cls) {

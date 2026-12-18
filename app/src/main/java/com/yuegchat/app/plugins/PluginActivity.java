@@ -66,9 +66,9 @@ public class PluginActivity extends AppCompatActivity {
         linearLayout3.setOrientation(0);
         linearLayout3.setPadding(dp(16), 0, dp(16), dp(12));
         linearLayout3.setGravity(17);
-        String[][] strArr = {new String[]{"📥 导入插件", "#00D8C6"}, new String[]{"📖 开发指南", "#297BFF"}};
+        String[][] strArr = {new String[]{"📥 导入插件", "#00D8C6"}, new String[]{"📖 开发指南", "#297BFF"}, new String[]{"❓ 使用说明", "#FFD700"}};
         int i = 0;
-        for (int i2 = 2; i < i2; i2 = 2) {
+        for (int i2 = strArr.length; i < i2; i2 = strArr.length) {
             String[] strArr2 = strArr[i];
             TextView textView3 = new TextView(this);
             textView3.setText(strArr2[0]);
@@ -76,7 +76,7 @@ public class PluginActivity extends AppCompatActivity {
             textView3.setTextSize(13.0f);
             textView3.setPadding(dp(18), dp(10), dp(18), dp(10));
             textView3.setBackground(bg("#1A" + strArr2[1].substring(1), strArr2[1]));
-            final int i3 = !strArr2[0].contains("导入") ? 1 : 0;
+            final int i3 = strArr2[0].contains("导入") ? 0 : (strArr2[0].contains("使用说明") ? 2 : 1);
             textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.plugins.PluginActivity$$ExternalSyntheticLambda3
                 @Override // android.view.View.OnClickListener
                 public final void onClick(View view) {
@@ -104,6 +104,10 @@ public class PluginActivity extends AppCompatActivity {
     public /* synthetic */ void m150lambda$onCreate$1$comyuegchatapppluginsPluginActivity(int i, View view) {
         if (i == 0) {
             openFilePicker();
+        } else if (i == 2) {
+            new AlertDialog.Builder(this).setTitle("插件使用说明")
+                    .setMessage(PluginChannels.usage("com.yuegchat.hello", "插件"))
+                    .setPositiveButton("知道了", null).show();
         } else {
             startActivity(new Intent(this, (Class<?>) PluginDevGuideActivity.class));
         }
@@ -157,6 +161,12 @@ public class PluginActivity extends AppCompatActivity {
         textView3.setTextSize(12.0f);
         textView3.setPadding(0, dp(4), 0, dp(4));
         linearLayout.addView(textView3);
+        TextView tagView = new TextView(this);
+        tagView.setText(PluginChannels.tagLine(pluginInfo.id));
+        tagView.setTextColor(PluginChannels.needsShell(pluginInfo.id) ? UiKit.C_FFD700 : UiKit.C_868FB8);
+        tagView.setTextSize(10.0f);
+        tagView.setPadding(0, 0, 0, dp(4));
+        linearLayout.addView(tagView);
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(0);
         linearLayout3.setPadding(0, dp(6), 0, 0);
@@ -199,6 +209,23 @@ public class PluginActivity extends AppCompatActivity {
             }
         });
         linearLayout3.addView(textView6);
+        TextView useView = new TextView(this);
+        useView.setText("使用");
+        useView.setTextColor(UiKit.C_00D8C6);
+        useView.setTextSize(12.0f);
+        useView.setPadding(dp(12), dp(5), dp(12), dp(5));
+        useView.setBackground(border("#00D8C6"));
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
+        ulp.leftMargin = dp(8);
+        useView.setLayoutParams(ulp);
+        useView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new AlertDialog.Builder(PluginActivity.this).setTitle("插件用法")
+                        .setMessage(PluginChannels.usage(pluginInfo.id, pluginInfo.name))
+                        .setPositiveButton("知道了", null).show();
+            }
+        });
+        linearLayout3.addView(useView);
         linearLayout.addView(linearLayout3);
         return linearLayout;
     }

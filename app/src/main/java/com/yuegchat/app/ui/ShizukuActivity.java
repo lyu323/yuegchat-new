@@ -65,9 +65,6 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                     renderStatus();
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "执行示例 shell", "经 newProcess 执行 id，验证真实权限", "执行",
-                new View.OnClickListener() { @Override public void onClick(View v) { testShell(); } }));
-        addGap();
         box.addView(UiKit.row(this, "部署 / 检查 rish", "部署内置 rish 并修复执行权限", "检查",
                 new View.OnClickListener() { @Override public void onClick(View v) { checkRish(); } }));
         addGap();
@@ -104,7 +101,9 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
               + "Shizuku server 会主动把 binder 送进来，无需跨用户权限。\n"
               + "· 若显示「binder 未送达」：在 Shizuku 里点「通过无线调试启动」，再切回本 App 前台一次。\n"
               + "· 授权走官方 requestPermission(14)，权限判定走 checkSelfPermission(15)，"
-              + "命令执行走 newProcess(7) 返回的 IRemoteProcess 输出流，全部为手工 AIDL transact。\n"
+              + "命令执行走 IShizukuService.newProcess 返回的 IRemoteProcess 输出流；\n"
+              + "· 已删除「执行示例 shell」等测试入口与所有改写系统状态的命令，避免误触软重启。\n"
+              + "· 官方现行 server 启动入口是 nativeLibraryDir/libshizuku.so（旧版 start.sh 仅作兜底）。\n"
               + "· 已有 root 或内置无线调试 ADB shell 时，即使 Shizuku 不可用也能执行 shell。",
                 12, UiKit.TEXT_SUB));
         box.addView(tip);
@@ -142,8 +141,9 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                     + " / uid：" + bridge.getUid(), UiKit.TEXT_SUB);
             line("④ SELinux：" + bridge.getSELinuxContext(), UiKit.TEXT_SUB);
             line("⑤ SDK 授权：" + (bridge.checkSelfPermission() ? "✔ 已授权" : "○ 未授权")
-                    + " · 通道验证请点「执行示例 shell」", UiKit.TEXT_SUB);
-            line("⑥ 当前通道：" + (ShellHub.hasRoot() ? "已有 root：su -c" : (bridge.granted ? "Shizuku shell" : "待获取")),
+                    + " · 已移除测试 shell 入口", UiKit.TEXT_SUB);
+            line("⑥ 当前通道：" + (ShellHub.hasRoot(this) ? "已有 root：su -c" : (bridge.granted ? "Shizuku shell" : "待获取"))
+                    + " / AIDL 口径：" + ShizukuBridge.codeSetName(),
                     UiKit.TEXT_SUB);
         } catch (Throwable t) { line("检测异常：" + t.getClass().getSimpleName(), UiKit.DANGER); }
     }
@@ -166,16 +166,6 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                 } });
             }
         }, "start-shizuku").start();
-    }
-
-    private void testShell() {
-        onLog("$ id（经当前可用通道）");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final String r = ShellHub.exec(ShizukuActivity.this, "id", 6000);
-                h.post(new Runnable() { @Override public void run() { onLog(r == null ? "（无输出）" : r); } });
-            }
-        }, "shizuku-test").start();
     }
 
     private void checkRish() {

@@ -61,84 +61,18 @@ public class AdbBridge {
         return "未知";
     }
 
-    /** 一键开启 ADB over TCP 5555 与全局 adb 调试 */
-    public boolean enableAdbTcp(int port) {
-        if (ch == null) { say("✘ 无 shell 通道：先获取 Shizuku 授权或已有 root"); return false; }
-        String p = String.valueOf(port);
-        String[] cmds = {
-                "settings put global adb_enabled 1",
-                "settings put global adb_wifi_enabled 1",
-                "setprop persist.adb.tls_server.enable 1",
-                "setprop service.adb.tcp.port " + p,
-                "setprop sys.usb.config adb",
-                "stop adbd",
-                "start adbd"
-        };
-        say("=== 开启无线 ADB（端口 " + p + "）===");
-        for (String c : cmds) {
-            say("$ " + c);
-            String o = ch.exec(c, 6000).trim();
-            if (!o.isEmpty()) say("  " + o.replace('\n', ' '));
-        }
-        String chk = get("getprop service.adb.tcp.port");
-        say("校验 service.adb.tcp.port=" + chk);
-        return p.equals(chk);
-    }
-
-    public boolean disableAdbTcp() {
-        if (ch == null) return false;
-        for (String c : new String[]{"setprop service.adb.tcp.port -1", "stop adbd", "start adbd"}) {
-            say("$ " + c);
-            String o = ch.exec(c, 6000).trim();
-            if (!o.isEmpty()) say("  " + o.replace('\n', ' '));
-        }
-        return true;
-    }
-
-    /** 用 shell 给自己授予运行时权限（ADB 权限自检） */
-    public String pmGrant(String perm) {
-        if (ch == null) return "无 shell 通道";
-        String c = "pm grant " + ctx.getPackageName() + " " + perm;
-        String o = ch.exec(c, 8000).trim();
-        say("$ " + c + (o.isEmpty() ? "  → 已执行" : "  → " + o.replace('\n', ' ')));
-        return o;
-    }
-
-    /** 尝试从 /proc/kallsyms 读取符号地址，判断能否现场校准 profile */
-    public String kallsymsProbe() {
-        if (ch == null) return "无 shell 通道";
-        String kp = get("cat /proc/sys/kernel/kptr_restrict");
-        String out = ch.exec("grep -E ' (commit_creds|prepare_kernel_cred|__kmalloc|copy_from_user|avc_denied|selinux_enforcing|init_task|kthread_create_on_node|freezer_...)' /proc/kallsyms | head -20", 8000);
-        if (out.contains("commit_creds") || out.contains("prepare_kernel_cred")) {
-            return "可读（kptr_restrict=" + kp + "）\n" + out.trim();
-        }
-        return "不可读（kptr_restrict=" + kp + "）：" + (out.isEmpty() ? "无输出" : out.trim());
-    }
-
-    /** 现场生成 profile：把 kallsyms 符号写入 /data/local/tmp/airoot/local.conf */
-    public String calibrate(String uname) {
-        if (ch == null) return "无 shell 通道";
-        String out = ch.exec("cat /proc/kallsyms 2>/dev/null | grep -E ' (commit_creds|prepare_kernel_cred|__kmalloc|kfree|copy_from_user|selinux_enforcing|init_task|avc_denied|do_execve|sys_call_table|ptmx_fops|modprobe_path|poweroff_cmd|__register_chrdev|cgroup_procs_write_handler|posix_cpu_timer|futex|ep_poll_callback|udp_sendmsg|pipe_buffer|seq_operations)'", 20000);
-        if (!out.contains("commit_creds")) return "kallsyms 不可读，无法现场校准（需 root 或 kernel.kptr_restrict=0）";
-        StringBuilder conf = new StringBuilder();
-        conf.append("# 现场校准 profile · ").append(uname).append('\n');
-        conf.append("# 由 /proc/kallsyms 在本机生成，非上游预置偏移\n");
-        int n = 0;
-        for (String line : out.split("\n")) {
-            String[] a = line.trim().split("\\s+");
-            if (a.length >= 3) {
-                conf.append(a[2]).append('=').append(a[0]).append('\n');
-                n++;
-            }
-        }
-        conf.append("# symbols=").append(n).append('\n');
-        String path = "/data/local/tmp/airoot/local-" + uname.replace('/', '_') + ".conf";
-        // 通过 shell 写文件
-        String esc = conf.toString().replace("'", "'\\''");
-        ch.exec("mkdir -p /data/local/tmp/airoot; printf '%s' '" + esc + "' > " + path, 10000);
-        String chk = ch.exec("wc -c < " + path, 5000).trim();
-        say("现场校准：写入 " + n + " 个符号 → " + path + "（" + chk + " 字节）");
-        return "已生成 " + path + "（" + n + " 符号，非瞎猜偏移）";
+    /**
+     * 安全策略说明：
+     * 旧版此处的 enableAdbTcp()/disableAdbTcp() 会经 shell 连发
+     * `setprop sys.usb.config adb` + `stop adbd` + `start adbd` + `settings put global adb_wifi_enabled 1`。
+     * 这些命令会触发 init 的 USB gadget 重配置与 adbd 重启，在部分 OEM ROM 上会让
+     * system_server 跟着重启（即用户遇到的「点着点着就软重启」）。
+     * 官方 Shizuku 文档也明确：不要在配对未确认前反复重启 mDNS / 重造 TLS 连接、
+     * 不要自行改写系统全局配置。因此整段危险命令已删除，改由系统无线调试页操作。
+     */
+    public static String safePolicy() {
+        return "本版已移除所有改写系统状态、重启 adbd、切换 USB 配置的命令；"
+             + "shell 通道只允许只读查询命令。开启无线调试请到「开发者选项 → 无线调试」。";
     }
 
     // ---- 系统页面跳转 ----
@@ -173,13 +107,22 @@ public class AdbBridge {
         return "adb pair " + ip + ":" + port + (code.isEmpty() ? "" : " " + code);
     }
     public static String connectCommand(String ip, int port) { return "adb connect " + ip + ":" + port; }
-    /** 可直接丢进 ADB shell 执行的启动脚本（不含 adb shell 前缀，供 App 内通道调用） */
+    /**
+     * 启动 Shizuku server：按官方现行机制（v13+）调用 manager 内的
+     * nativeLibraryDir/libshizuku.so starter，旧版 start.sh 仅作兜底。
+     * 详见 shizuku.rikka.app/guide/setup 与 RikkaApps/Shizuku Starter.kt。
+     */
     public static String shizukuStartCommand() {
-        return "for f in /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh "
-             + "/data/user_de/0/moe.shizuku.privileged.api/start.sh "
-             + "/data/local/tmp/shizuku/start.sh; do "
-             + "if [ -f \"$f\" ]; then sh \"$f\" && echo SHIZUKU_STARTED && exit 0; fi; done; "
-             + "echo NO_START_SCRIPT_FOUND";
+        return "PKG=moe.shizuku.privileged.api; "
+             + "APK=$(pm path $PKG | head -1 | sed 's/^package://'); "
+             + "if [ -z \"$APK\" ]; then echo SHIZUKU_MANAGER_NOT_FOUND; exit 0; fi; "
+             + "DIR=${APK%/base.apk}/lib/$(getprop ro.product.cpu.abi | cut -d, -f1); "
+             + "if [ -f \"$DIR/libshizuku.so\" ]; then "
+             + "  \"$DIR/libshizuku.so\" && echo SHIZUKU_STARTED; exit 0; fi; "
+             + "for f in /storage/emulated/0/Android/data/$PKG/start.sh "
+             + "/data/user_de/0/$PKG/start.sh /data/local/tmp/shizuku/start.sh; do "
+             + "  if [ -f \"$f\" ]; then sh \"$f\" && echo SHIZUKU_STARTED; exit 0; fi; done; "
+             + "echo NO_STARTER_FOUND";
     }
 
     /**
@@ -213,45 +156,4 @@ public class AdbBridge {
         return null;
     }
 
-    /**
-     * 内置无线调试链路：用系统无线调试页的配对端口/配对码，
-     * 若本机有 adb 可执行文件则直接 pair → connect → 启动 Shizuku server；
-     * 否则生成完整命令并给出直达系统页面的引导。
-     */
-    public String wirelessBootstrap(String pairPort, String code) {
-        String ip = localIp();
-        StringBuilder r = new StringBuilder();
-        r.append("本机 IP：").append(ip).append('\n');
-        String bin = localAdbBinary();
-        if (bin != null && ch != null && !code.isEmpty() && !pairPort.isEmpty()) {
-            String[] cmds = {
-                    bin + " pair " + ip + ":" + pairPort + " " + code,
-                    bin + " connect " + ip + ":" + portOf(ch),
-                    "sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh"
-            };
-            r.append("检测到本机 adb：").append(bin).append("\n");
-            for (String c : cmds) {
-                say("$ " + c);
-                String o = ch.exec(c, 20000).trim();
-                r.append("· ").append(c).append(" → ").append(o.isEmpty() ? "已执行" : o.replace('\n', ' ')).append('\n');
-            }
-            r.append("已下发；切回本 App 前台，BinderSender 会把 Shizuku binder 送到内置 provider。");
-        } else {
-            r.append("本机没有可供 App 直接调用的 adb 客户端二进制。\n");
-            r.append("Android 限制：无线调试开关要 signature 级 WRITE_SECURE_SETTINGS，");
-            r.append("配对用 SPAKE2 + TLS 证书由系统 adbd 持有，普通 App 无法自行完成握手。\n");
-            r.append("因此内置流程为「直达系统页 → 填配对码 → 一键复制命令 → 检测 binder 到达」：\n");
-            r.append("  1. ").append(AdbBridge.pairCommand(ip, pairPort.isEmpty() ? "<配对端口>" : pairPort,
-                    code.isEmpty() ? "<6位配对码>" : code)).append('\n');
-            r.append("  2. ").append(AdbBridge.connectCommand(ip, 5555)).append('\n');
-            r.append("  3. ").append(AdbBridge.shizukuStartCommand()).append('\n');
-            r.append("或在 Shizuku 里点「通过无线调试启动」→ 输入配对码 → 切回本 App 前台即可自动获得 binder。");
-        }
-        return r.toString();
-    }
-
-    private int portOf(ShizukuBridge.ExecChannel c) {
-        String p = c.exec("getprop service.adb.tcp.port", 5000).trim();
-        try { return Integer.parseInt(p); } catch (Exception e) { return 5555; }
-    }
 }

@@ -193,7 +193,11 @@ public class Spake2 {
     private byte[] hkdfSha256(byte[] ikm, byte[] info, int len) {
         try {
             javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(new byte[0], "HmacSHA256"));
+            // AOSP: HKDF(..., salt=nullptr, 0, info, sizeof(info)-1, ...)，
+            // BoringSSL 对 nullptr salt 用 hashLen(=32) 个 0 字节作 HMAC key。
+            // 旧版用 new byte[0] 触发 InvalidKeyException → keySpec=null → encrypt 返回 null，
+            // 这正是日志里每个地址都报「PeerInfo 加密失败」的根因。
+            mac.init(new SecretKeySpec(new byte[32], "HmacSHA256"));
             byte[] prk = mac.doFinal(ikm);
             mac.init(new SecretKeySpec(prk, "HmacSHA256"));
             byte[] t = mac.doFinal(concat(info, new byte[]{1}));
@@ -227,12 +231,14 @@ public class Spake2 {
     }
 
     public byte[] encrypt(byte[] in) {
+        if (encCipher == null || keySpec == null) return null;
         try {
             encCipher.init(Cipher.ENCRYPT_MODE, keySpec, new GCMParameterSpec(128, nonce(encSeq++)));
             return encCipher.doFinal(in);
         } catch (Throwable t) { return null; }
     }
     public byte[] decrypt(byte[] in) {
+        if (decCipher == null || keySpec == null) return null;
         try {
             decCipher.init(Cipher.DECRYPT_MODE, keySpec, new GCMParameterSpec(128, nonce(decSeq++)));
             return decCipher.doFinal(in);

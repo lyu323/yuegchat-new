@@ -102,6 +102,10 @@ public class HomeActivity extends AppCompatActivity {
                         this.drawerLayout.addView(buildDrawer(), layoutParams);
                         this.drawerLayout.setDrawerLockMode(0);
                         updateTabSelection(0);
+                        try {
+                            int tab = getIntent().getIntExtra("tab", 0);
+                            if (tab > 0 && tab < 6) switchTab(tab);
+                        } catch (Throwable ignored) {}
                         return;
                     }
                 }
@@ -151,6 +155,8 @@ public class HomeActivity extends AppCompatActivity {
                 refreshCommunity();
                 refreshMoments();
                 refreshTerminal();
+            loadUserInfo();
+            refreshProfile();
                 refreshProfile();
             }
         } catch (Throwable t) {
@@ -225,7 +231,7 @@ public class HomeActivity extends AppCompatActivity {
 
     /* renamed from: lambda$buildCyberTopBar$1$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m62x859b0a48(View view) {
-        Toast.makeText(this, "搜索开发中", 0).show();
+        showLocalSearch();
     }
 
     /* renamed from: lambda$buildCyberTopBar$2$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -234,41 +240,16 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void loadUserInfo() {
-        String str;
-        if (this.currentAccount == null) {
-            return;
-        }
-        Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(this.currentAccount);
-        String str2 = this.currentAccount;
-        boolean localGuest = !userByAccount.moveToFirst();
-        if (!localGuest) {
-            str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            str = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
-            if (str == null) str = "";
-        } else {
-            str = "";
-        }
-        if (localGuest) str2 = "本地访客";
-        userByAccount.close();
-        TextView textView = this.tvName;
-        if (textView != null) {
-            textView.setText(str2);
-        }
-        TextView textView2 = this.drawerName;
-        if (textView2 != null) {
-            textView2.setText(str2);
-        }
-        TextView textView3 = this.drawerAccount;
-        if (textView3 != null) {
-            textView3.setText("账号: " + this.currentAccount);
-        }
-        TextView textView4 = this.drawerSig;
-        if (textView4 != null) {
-            if (str.isEmpty()) {
-                str = "这个人很懒，什么都没写";
-            }
-            textView4.setText(str);
-        }
+        if (this.currentAccount == null) return;
+        com.yuegchat.app.utils.ProfileStore.Profile p =
+                com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount);
+        String name = p.name.isEmpty()
+                ? com.yuegchat.app.utils.ProfileStore.displayName(this, this.currentAccount) : p.name;
+        String sig = p.signature.isEmpty() ? "这个人很懒，什么都没写" : p.signature;
+        if (this.tvName != null) this.tvName.setText(name);
+        if (this.drawerName != null) this.drawerName.setText(name);
+        if (this.drawerAccount != null) this.drawerAccount.setText("账号: " + this.currentAccount);
+        if (this.drawerSig != null) this.drawerSig.setText(sig);
     }
 
     private LinearLayout buildDrawer() {
@@ -416,6 +397,16 @@ public class HomeActivity extends AppCompatActivity {
         layoutParams4.setMargins(0, dp(12), 0, dp(8));
         view3.setLayoutParams(layoutParams4);
         linearLayout.addView(view3);
+        addDrawerItem(linearLayout, "二维码中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class));
+            }
+        });
+        addDrawerItem(linearLayout, "近场通信", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+            }
+        });
         addDrawerItem(linearLayout, "相册", null);
         addDrawerItem(linearLayout, "收藏", null);
         addDrawerItem(linearLayout, "文件", null);
@@ -589,7 +580,15 @@ public class HomeActivity extends AppCompatActivity {
 
     /* renamed from: lambda$addDrawerItem$10$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m59lambda$addDrawerItem$10$comyuegchatappactivitiesHomeActivity(String str, View view) {
-        Toast.makeText(this, str.replaceAll("[\\u2600-\\u27BF]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]", "") + "开发中", 0).show();
+        String label = str.replaceAll("[\\u2600-\\u27BF]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]", "").trim();
+        if (label.contains("插件")) { startActivity(new Intent(this, PluginActivity.class)); return; }
+        if (label.contains("文件")) { startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class)); return; }
+        if (label.contains("钱包") || label.contains("会员")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class)); return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(label)
+                .setMessage("本地版未收录「" + label + "」模块（远程后端已关闭）。\n功能入口集中在「终端工具箱」。")
+                .setPositiveButton("知道了", null).show();
     }
 
     private GradientDrawable makeNeonStroke() {
@@ -620,7 +619,13 @@ public class HomeActivity extends AppCompatActivity {
             return true;
         }
         if (itemId == 2131230859) {
-            Toast.makeText(this, "创建群聊开发中", 0).show();
+            new android.app.AlertDialog.Builder(this).setTitle("创建群聊")
+                    .setMessage("本地版没有群组后端，可直接添加好友进行一对一聊天。")
+                    .setPositiveButton("去添加好友", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            startActivity(new Intent(HomeActivity.this, AddFriendActivity.class));
+                        }
+                    }).setNegativeButton("取消", null).show();
             return true;
         }
         if (itemId == 2131230858) {
@@ -636,15 +641,21 @@ public class HomeActivity extends AppCompatActivity {
             return true;
         }
         if (itemId == 2131231088) {
-            Toast.makeText(this, "传文件开发中", 0).show();
+            startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class));
             return true;
         }
         if (itemId == 2131231046) {
-            Toast.makeText(this, "收付款开发中", 0).show();
+            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
             return true;
         }
         if (itemId == 2131230899) {
-            Toast.makeText(this, "🔒加密通话开发中", 0).show();
+            new android.app.AlertDialog.Builder(this).setTitle("加密通话")
+                    .setMessage("本地版没有通话信令后端，语音/视频通话不可用；可用「近场通信」在同一 Wi-Fi 或蓝牙下发消息。")
+                    .setPositiveButton("去近场通信", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+                        }
+                    }).setNegativeButton("取消", null).show();
             return true;
         }
         if (itemId == 2131231142) {
@@ -656,9 +667,56 @@ public class HomeActivity extends AppCompatActivity {
         }
         Intent intent = new Intent("android.intent.action.SEND");
         intent.setType("text/plain");
-        intent.putExtra("android.intent.extra.TEXT", "加入YUegChat！我的账号：" + this.currentAccount + "\n下载：http://127.0.0.1");
+        intent.putExtra("android.intent.extra.TEXT", "加入 YUegChat！我的账号：" + this.currentAccount + "\n（本地版，无公网下载地址）");
         startActivity(Intent.createChooser(intent, "分享邀请"));
         return true;
+    }
+
+    /** 顶栏搜索：本地好友/账号检索，命中直接进入聊天 */
+    private void showLocalSearch() {
+        final android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint("输入账号或昵称");
+        e.setTextColor(0xFFFFFFFF);
+        e.setHintTextColor(0xFF868FB8);
+        e.setPadding(dp(20), dp(16), dp(20), dp(16));
+        new android.app.AlertDialog.Builder(this).setTitle("本地搜索").setView(e)
+                .setPositiveButton("搜索", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        final String q = e.getText().toString().trim();
+                        if (q.isEmpty()) return;
+                        Cursor c = DatabaseHelper.getInstance(HomeActivity.this).getFriends(currentAccount);
+                        final java.util.List<String[]> hits = new java.util.ArrayList<String[]>();
+                        try {
+                            while (c.moveToNext()) {
+                                String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
+                                String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_NAME));
+                                if (id != null && (id.contains(q) || (nm != null && nm.contains(q))))
+                                    hits.add(new String[]{id, nm == null ? id : nm});
+                            }
+                        } catch (Throwable ignored) {} finally { try { c.close(); } catch (Throwable ignored) {} }
+                        if (hits.isEmpty()) {
+                            new android.app.AlertDialog.Builder(HomeActivity.this).setTitle("无结果")
+                                    .setMessage("本地好友里没有匹配「" + q + "」的账号。")
+                                    .setPositiveButton("去添加好友", new android.content.DialogInterface.OnClickListener() {
+                                        @Override public void onClick(android.content.DialogInterface x, int y) {
+                                            startActivity(new Intent(HomeActivity.this, AddFriendActivity.class));
+                                        }
+                                    }).setNegativeButton("关闭", null).show();
+                            return;
+                        }
+                        CharSequence[] items = new CharSequence[hits.size()];
+                        for (int i = 0; i < hits.size(); i++) items[i] = hits.get(i)[1] + "  (" + hits.get(i)[0] + ")";
+                        new android.app.AlertDialog.Builder(HomeActivity.this).setTitle("搜索结果")
+                                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                                    @Override public void onClick(android.content.DialogInterface x, int y) {
+                                        Intent i = new Intent(HomeActivity.this, ChatActivity.class);
+                                        i.putExtra("friend_id", hits.get(y)[0]);
+                                        i.putExtra("friend_name", hits.get(y)[1]);
+                                        startActivity(i);
+                                    }
+                                }).show();
+                    }
+                }).setNegativeButton("取消", null).show();
     }
 
     private LinearLayout buildCyberBottomNav() {
@@ -817,7 +875,7 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout.setPadding(0, dp(30), 0, dp(16));
         linearLayout.addView(makeSimpleAvatar(dp(80)));
         TextView textView = new TextView(this);
-        textView.setText(this.currentAccount);
+        textView.setText(com.yuegchat.app.utils.ProfileStore.displayName(this, this.currentAccount));
         textView.setTextColor(Color.parseColor(WHITE));
         textView.setTextSize(18.0f);
         textView.setTypeface(null, 1);
@@ -825,6 +883,16 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout.addView(textView);
         this.profileLayout.addView(linearLayout);
         addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
+        addProfileRow(this.profileLayout, "▣ 二维码中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class));
+            }
+        });
+        addProfileRow(this.profileLayout, "📡 近场通信", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+            }
+        });
         addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
         addProfileRow(this.profileLayout, "💾 备份恢复", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda3
             @Override // android.view.View.OnClickListener
@@ -1268,10 +1336,27 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private View makeSimpleAvatar(int i) {
+        android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(
+                com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount).avatar, 512);
+        if (bmp != null) {
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(i, i));
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(bmp);
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                iv.setClipToOutline(true);
+                iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) {
+                        o.setOval(0, 0, v.getWidth(), v.getHeight());
+                    }
+                });
+            }
+            return iv;
+        }
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor(CYAN), Color.parseColor(CYAN_BLUE)});
+        gradientDrawable.setColors(new int[]{UiKit.accent(this), Color.parseColor(CYAN_BLUE)});
         gradientDrawable.setShape(1);
         linearLayout.setBackground(gradientDrawable);
         linearLayout.setGravity(17);

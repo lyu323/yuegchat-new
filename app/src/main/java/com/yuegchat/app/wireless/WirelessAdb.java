@@ -124,9 +124,7 @@ public class WirelessAdb {
                     if (a != null && (a.isLoopbackAddress() || isLocal(a))) {
                         String got = a.getHostAddress();
                         // mDNS 偶尔给出公网/隧道地址，忽略并回落到回环
-                        if (got != null && (got.startsWith("127.") || got.startsWith("192.168.")
-                                || got.startsWith("10.") || got.startsWith("172.") || isLocalAddr(got)))
-                            host = got;
+                        if (isLocalPairHost(got)) host = got;
                     }
                 } catch (Throwable ignored) {}
                 if (isPair) {
@@ -176,40 +174,24 @@ public class WirelessAdb {
 
     public List<String> hostCandidates() {
         List<String> r = new ArrayList<String>();
-        // 只保留本机真实地址：此前把 NetworkInterface 枚举到的公网/隧道地址（如 40.x）
-        // 也当成候选，日志里出现十几个无效连接尝试，配对必然超时。
-        if (isLocalAddr(pairingHost)) r.add(pairingHost);
+        // adbd 的 pairing server 只绑回环与 mDNS 广播出来的那个本机地址。
+        // 旧版把网卡枚举到的全部地址（含 40.x 公网/VPN 隧道）都试一遍，
+        // 既拖慢配对又会在日志里制造十几个无效的「握手成功但密钥协商失败」。
+        if (isLocalPairHost(pairingHost)) r.add(pairingHost);
         r.add("127.0.0.1");
         r.add("::1");
         r.add("localhost");
-        try {
-            for (Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
-                NetworkInterface ni = e.nextElement();
-                for (Enumeration<InetAddress> x = ni.getInetAddresses(); x.hasMoreElements();) {
-                    InetAddress a = x.nextElement();
-                    if (!(a instanceof java.net.Inet4Address) || a.isLoopbackAddress()) continue;
-                    String ip = a.getHostAddress();
-                    if (ip == null || ip.startsWith("0.") || !isLocalAddr(ip) || r.contains(ip)) continue;
-                    r.add(ip);
-                }
-            }
-        } catch (Throwable ignored) {}
         return r;
     }
 
-    /** adbd 只在本机监听，排除公网/运营商隧道地址与明显非本机地址 */
-    private static boolean isLocalAddr(String ip) {
+    private static boolean isLocalPairHost(String ip) {
         if (ip == null || ip.isEmpty()) return false;
         if (ip.equals("127.0.0.1") || ip.equals("::1") || ip.equals("localhost")) return false;
-        try {
-            for (Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
-                for (Enumeration<InetAddress> x = e.nextElement().getInetAddresses(); x.hasMoreElements();) {
-                    InetAddress a = x.nextElement();
-                    if (a.getHostAddress() != null && a.getHostAddress().equals(ip)) return true;
-                }
-            }
-        } catch (Throwable ignored) {}
-        return false;
+        return ip.startsWith("192.168.") || ip.startsWith("10.")
+                || ip.startsWith("172.16.") || ip.startsWith("172.17.")
+                || ip.startsWith("172.18.") || ip.startsWith("172.19.")
+                || ip.startsWith("172.2") || ip.startsWith("172.30.")
+                || ip.startsWith("172.31.") || ip.startsWith("169.254.");
     }
 
     /** 用通知栏输入的配对码完成配对：实扫端口 + 多地址 + 快速失败重试 */

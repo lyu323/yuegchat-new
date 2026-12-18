@@ -77,3 +77,28 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
 - **QR 实证验证**：用等价实现生成矩阵后由 OpenCV QRCodeDetector 解码，
   `YUEGCHAT_ADD:` / `YUEGCHAT:` / `yuegchat://add?account=` 三种内容在无 logo 与中心 logo 遮挡下均 100% 解出；
   过程中发现并修掉 `placeData` 的 `idx < cw.length * 8` 越界（会让编码器异常回落到占位图）
+
+## 1.0.6-ui 重点修复（Shizuku 官方机制 / 软重启 / 全局二维码 / 近场通信）
+- **查证 Shizuku 官方资料**（shizuku.rikka.app、RikkaApps/Shizuku、Shizuku-API、
+  AOSP packages/modules/adb）后修复：
+  - `IShizukuService` transaction code 在两套 aidl 口径间**运行时自适应**
+    （用 getVersion/getUid 返回值判定，不再硬编码魔数）
+  - provider 补上官方要求的 `android.permission.INTERACT_ACROSS_USERS_FULL`
+  - 启动 server 改用官方现行 `nativeLibraryDir/libshizuku.so` starter（v13+ 已无 start.sh）
+  - adb pairing 的 HKDF salt 按 AOSP 用 nullptr（等价 32 字节 0 盐），
+    修掉 `PeerInfo 加密失败` 的真正根因；hostCandidates 只保留回环与 mDNS 本机地址
+- **软重启根因与修复**：旧版每次 exec / 页面渲染 / 诊断都跑 `su -c id`，
+  在临时 root / 自动授权管理器设备上会反复拉起 su 触发管理器重启逻辑；
+  另有 `setprop sys.usb.config adb` + `stop/start adbd` 等写系统状态命令。
+  现 su 通道默认关闭且 30s 缓存、所有 shell 走只读白名单、终端危险命令黑名单，
+  并按要求**删除全部「测试 shell」入口**
+- **设置中心画圈功能整体迁移到终端工具箱**；设置中心只留外观 / 诊断 / 关于
+- **编辑资料真保存**：本地访客账号在 users 表无行，旧版只 UPDATE 影响 0 行；
+  改为缺行自动 INSERT，头像复制进 files/avatars 私有目录，抽屉/我的页同步刷新
+- **清除全部「开发中」假提示**：已开发功能接真实页面，未收录模块给诚实说明
+- **全局二维码中心** `QRCenterActivity`：加好友码 / 扫码登录码 / 付款码（离线信息码，
+  明确不结算）/ 自定义文本码 / 扫一扫，抽屉、我的页、加好友页、加号菜单、工具箱均可进入
+- **插件**：`PluginChannels` 标记 Shizuku / ADB / 内置无线调试依赖，
+  市场与管理页显示标签，安装后弹「怎么用」，管理页加「使用」按钮与说明
+- **近场通信** `NearbyActivity` + `LanHub`（UDP 47831 广播发现/单播文本）
+  + `BtHub`（已配对设备 RFCOMM）：局域网与蓝牙发消息，纯本地不经过服务器

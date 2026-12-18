@@ -14,9 +14,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.yuegchat.app.R;
-import com.yuegchat.app.activities.BackupRestoreActivity;
-import com.yuegchat.app.activities.ShizukuTerminalActivity;
-import com.yuegchat.app.plugins.PluginActivity;
 import com.yuegchat.app.utils.SessionManager;
 
 import java.io.File;
@@ -59,7 +56,7 @@ public class SettingsActivity extends Activity {
         TextView t = UiKit.text(this, "设置中心", 22, UiKit.TEXT);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(t);
-        TextView sub = UiKit.text(this, "外观 · 功能 · 诊断 · 全部本地运行，不联网", 12, UiKit.TEXT_MUTED);
+        TextView sub = UiKit.text(this, "外观 · 诊断 · 关于 · 全部本地运行，不联网", 12, UiKit.TEXT_MUTED);
         sub.setPadding(0, UiKit.dp(this, 6), 0, 0);
         head.addView(sub);
         box.addView(head);
@@ -106,24 +103,24 @@ public class SettingsActivity extends Activity {
                     }
                 }));
 
-        // ---- 功能入口 ----
-        box.addView(UiKit.section(this, "功能"));
-        box.addView(UiKit.row(this, "备份与还原", "导出 / 导入本地数据", "打开",
-                go(BackupRestoreActivity.class)));
-        box.addView(UiKit.row(this, "插件管理", "安装、启用、卸载本地插件", "打开",
-                go(PluginActivity.class)));
-        box.addView(UiKit.row(this, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) { UiKit.go(SettingsActivity.this, WirelessActivity.class); }
-                }));
-        addGap();
-        box.addView(UiKit.row(this, "Shizuku 增强", "binder 接收 · 官方授权弹窗 · shell 通道", "打开",
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) { UiKit.go(SettingsActivity.this, ShizukuActivity.class); }
-                }));
-        addGap();
-        box.addView(UiKit.row(this, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
-                go(ShizukuTerminalActivity.class)));
+        // 画圈的「功能」分组（备份与还原 / 插件管理 / 内置无线调试 /
+        // Shizuku 增强 / Shizuku 终端）已整体迁移到「终端工具箱」页，这里不再展示。
+        box.addView(UiKit.section(this, "功能入口"));
+        LinearLayout goCard = UiKit.card(this);
+        goCard.addView(UiKit.text(this, "全部功能入口已迁移到「终端」标签页的终端工具箱", 13, UiKit.TEXT_SUB));
+        TextView go = UiKit.text(this, "›  前往终端工具箱", 14, UiKit.accent(this));
+        go.setPadding(0, UiKit.dp(this, 10), 0, 0);
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(SettingsActivity.this,
+                        com.yuegchat.app.activities.HomeActivity.class);
+                i.putExtra("tab", 4);
+                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(i);
+            }
+        });
+        goCard.addView(go);
+        box.addView(goCard);
 
         // ---- 权限与诊断 ----
         box.addView(UiKit.section(this, "权限与诊断"));

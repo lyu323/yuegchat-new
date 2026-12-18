@@ -113,7 +113,7 @@ public class AddFriendActivity extends AppCompatActivity {
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
     public /* synthetic */ void m30lambda$onCreate$1$comyuegchatappactivitiesAddFriendActivity(View view) {
-        showMyQR();
+        startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
     }
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */

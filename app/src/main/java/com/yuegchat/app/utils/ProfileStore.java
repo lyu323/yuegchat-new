@@ -1,0 +1,132 @@
+package com.yuegchat.app.utils;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+
+import com.yuegchat.app.database.DatabaseHelper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+
+/**
+ * 本地资料读写：修复「编辑资料保存成功但名字/头像不变」。
+ *
+ * 根因：本地访客账号 teg00000000 是 SessionManager 凭空给的，users 表里根本没有这一行，
+ * 而旧版 updateUserProfile() 只做 UPDATE，影响 0 行 → 保存永远无效；
+ * 且头像存的是 content:// URI（无持久授权），进程重启后 setImageURI 直接失效。
+ *
+ * 方案：资料以 users 行为准，缺行时自动 INSERT（email/password_hash 用本地占位满足 NOT NULL），
+ * 头像统一复制进 files/avatars/ 私有目录存绝对路径，配合 SessionManager 的 username 同步。
+ */
+public final class ProfileStore {
+
+    private ProfileStore() {}
+
+    public static class Profile {
+        public String name = "", signature = "", avatar = "";
+        public boolean exists;
+    }
+
+    public static Profile get(Context c, String account) {
+        Profile p = new Profile();
+        Cursor cur = null;
+        try {
+            cur = DatabaseHelper.getInstance(c).getUserByAccount(account);
+            if (cur != null && cur.moveToFirst()) {
+                p.exists = true;
+                p.name = col(cur, DatabaseHelper.COL_USERNAME);
+                p.signature = col(cur, DatabaseHelper.COL_SIGNATURE);
+                p.avatar = col(cur, DatabaseHelper.COL_AVATAR_PATH);
+            }
+        } catch (Throwable ignored) {
+        } finally { if (cur != null) try { cur.close(); } catch (Throwable ignored) {} }
+        if (p.name == null) p.name = "";
+        if (p.signature == null) p.signature = "";
+        if (p.avatar == null) p.avatar = "";
+        if (p.avatar.isEmpty() || !new File(p.avatar).exists()) p.avatar = "";
+        return p;
+    }
+
+    private static String col(Cursor c, String name) {
+        try {
+            int i = c.getColumnIndex(name);
+            return i < 0 || c.isNull(i) ? "" : c.getString(i);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 显示名：优先资料名，其次 SessionManager 用户名，最后本地访客 */
+    public static String displayName(Context c, String account) {
+        Profile p = get(c, account);
+        if (!p.name.isEmpty()) return p.name;
+        String u = SessionManager.getInstance(c).getUsername();
+        if (u != null && !u.isEmpty() && !"YUegChat".equals(u)) return u;
+        return "本地访客";
+    }
+
+    public static String signature(Context c, String account) {
+        String s = get(c, account).signature;
+        return s.isEmpty() ? "这个人很懒，什么都没写" : s;
+    }
+
+    public static boolean save(Context c, String account, String name, String signature, String avatarPath) {
+        boolean ok = DatabaseHelper.getInstance(c).updateUserProfile(
+                account, name, signature, avatarPath == null ? "" : avatarPath);
+        if (ok) SessionManager.getInstance(c).updateUsername(name);
+        return ok;
+    }
+
+    /** 把相册选中的图片复制成 App 私有文件，返回绝对路径；失败返回 "" */
+    public static String importAvatar(Context c, String account, Uri uri) {
+        if (uri == null) return "";
+        InputStream in = null;
+        FileOutputStream out = null;
+        try {
+            try { c.getContentResolver().takePersistableUriPermission(uri, 1); } catch (Throwable ignored) {}
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            in = c.getContentResolver().openInputStream(uri);
+            if (in == null) return "";
+            BitmapFactory.decodeStream(in, null, opts);
+            in.close(); in = null;
+            int sample = 1;
+            while (opts.outWidth / sample > 720 || opts.outHeight / sample > 720) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            in = c.getContentResolver().openInputStream(uri);
+            Bitmap bmp = BitmapFactory.decodeStream(in, null, o2);
+            if (bmp == null) return "";
+            File dir = new File(c.getFilesDir(), "avatars");
+            dir.mkdirs();
+            File f = new File(dir, account.replaceAll("[^A-Za-z0-9_]", "_") + ".jpg");
+            out = new FileOutputStream(f);
+            bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            out.flush();
+            bmp.recycle();
+            return f.getAbsolutePath();
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "importAvatar", t);
+            return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+            if (out != null) try { out.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    public static Bitmap avatarBitmap(String path, int maxPx) {
+        if (path == null || path.isEmpty() || !new File(path).exists()) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            int s = 1;
+            while (o.outWidth / s > maxPx || o.outHeight / s > maxPx) s *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = s;
+            return BitmapFactory.decodeFile(path, o2);
+        } catch (Throwable t) { return null; }
+    }
+}

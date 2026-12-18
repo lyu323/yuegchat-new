@@ -142,12 +142,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public boolean updateUserProfile(String str, String str2, String str3, String str4) {
-        SQLiteDatabase writableDatabase = getWritableDatabase();
-        ContentValues contentValues = new ContentValues();
-        contentValues.put(COL_USERNAME, str2);
-        contentValues.put(COL_SIGNATURE, str3);
-        contentValues.put(COL_AVATAR_PATH, str4);
-        return writableDatabase.update(TABLE_USERS, contentValues, "account_id=?", new String[]{str}) > 0;
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put(COL_USERNAME, str2);
+        cv.put(COL_SIGNATURE, str3);
+        cv.put(COL_AVATAR_PATH, str4 == null ? "" : str4);
+        if (db.update(TABLE_USERS, cv, "account_id=?", new String[]{str}) > 0) return true;
+        // 本地访客账号在 users 表没有行：旧版只 UPDATE → 影响 0 行 → 保存永远无效
+        ContentValues ins = new ContentValues(cv);
+        ins.put(COL_ACCOUNT_ID, str);
+        ins.put("email", str + "@local.invalid");   // UNIQUE NOT NULL 占位
+        ins.put(COL_PASSWORD_HASH, "");            // NOT NULL 占位，本地版不存密码
+        return db.insertWithOnConflict(TABLE_USERS, null, ins, SQLiteDatabase.CONFLICT_REPLACE) >= 0;
     }
 
     public boolean updatePassword(String str, String str2) {

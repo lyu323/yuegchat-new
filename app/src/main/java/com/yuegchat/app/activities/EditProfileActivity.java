@@ -1,7 +1,7 @@
 package com.yuegchat.app.activities;
 
 import android.content.Intent;
-import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
@@ -18,12 +18,14 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.appcompat.app.AppCompatActivity;
-import com.yuegchat.app.database.DatabaseHelper;
-import com.yuegchat.app.utils.SessionManager;
-import com.yuegchat.app.ui.UiKit;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.utils.ProfileStore;
+import com.yuegchat.app.utils.SessionManager;
+
+/** 编辑资料：名字 / 签名 / 头像真正落地到本地数据库与私有文件。 */
 public class EditProfileActivity extends AppCompatActivity {
     private static final int PICK_IMAGE = 100;
     private String avatarPath = "";
@@ -32,169 +34,175 @@ public class EditProfileActivity extends AppCompatActivity {
     private EditText nameInput;
     private EditText sigInput;
 
-    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+    @Override
     protected void onCreate(Bundle bundle) {
-        CharSequence charSequence;
-        CharSequence charSequence2;
         super.onCreate(bundle);
+        try { UiKit.applyImmersive(this); } catch (Throwable ignored) {}
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
-        linearLayout.setPadding(40, 80, 40, 32);
-        linearLayout.setGravity(1);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(linearLayout);
-        setContentView(scrollView);
-        TextView textView = new TextView(this);
-        textView.setText("编辑资料");
-        textView.setTextSize(24.0f);
-        textView.setTextColor(UiKit.C_00E5FF);
-        textView.setTypeface(null, 1);
-        textView.setGravity(17);
-        linearLayout.addView(textView);
+        int accent = UiKit.accent(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(1);
+        root.setBackgroundColor(UiKit.C_0A0E17);
+        root.setPadding(UiKit.dp(this, 24), UiKit.dp(this, 28), UiKit.dp(this, 24), UiKit.dp(this, 32));
+        root.setGravity(1);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(UiKit.C_0A0E17);
+        sv.addView(root);
+        setContentView(sv);
+
+        // 返回条
+        TextView back = new TextView(this);
+        back.setText("‹  返回");
+        back.setTextSize(15.0f);
+        back.setTextColor(accent);
+        back.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
+        back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
+        UiKit.press(back);
+        root.addView(back, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView title = new TextView(this);
+        title.setText("编辑资料");
+        title.setTextSize(24.0f);
+        title.setTextColor(accent);
+        title.setTypeface(null, 1);
+        title.setGravity(17);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = UiKit.dp(this, 20);
+        root.addView(title, tlp);
+
         this.avatarPreview = new ImageView(this);
-        int dp = dp(160);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp, dp);
-        layoutParams.topMargin = 32;
-        layoutParams.bottomMargin = 20;
-        layoutParams.gravity = 17;
+        int size = UiKit.dp(this, 150);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.topMargin = UiKit.dp(this, 28);
+        lp.bottomMargin = UiKit.dp(this, 16);
+        lp.gravity = 17;
         this.avatarPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         this.avatarPreview.setClipToOutline(true);
-        this.avatarPreview.setOutlineProvider(new ViewOutlineProvider() { // from class: com.yuegchat.app.activities.EditProfileActivity.1
-            @Override // android.view.ViewOutlineProvider
-            public void getOutline(View view, Outline outline) {
+        this.avatarPreview.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
                 outline.setOval(0, 0, view.getWidth(), view.getHeight());
             }
         });
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
-        gradientDrawable.setShape(1);
-        this.avatarPreview.setBackground(gradientDrawable);
-        linearLayout.addView(this.avatarPreview, layoutParams);
-        TextView textView2 = new TextView(this);
-        textView2.setText("更换头像");
-        textView2.setTextColor(UiKit.C_00E5FF);
-        textView2.setGravity(17);
-        textView2.setTextSize(13.0f);
-        textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.EditProfileActivity$$ExternalSyntheticLambda0
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                EditProfileActivity.this.m52xe9f25b45(view);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColors(new int[]{accent, UiKit.C_7C4DFF});
+        gd.setShape(1);
+        this.avatarPreview.setBackground(gd);
+        root.addView(this.avatarPreview, lp);
+
+        TextView pick = new TextView(this);
+        pick.setText("更换头像");
+        pick.setTextColor(accent);
+        pick.setGravity(17);
+        pick.setTextSize(13.0f);
+        pick.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 10));
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, PICK_IMAGE);
+                } catch (Throwable t) { UiKit.toast(EditProfileActivity.this, "无法打开相册"); }
             }
         });
-        linearLayout.addView(textView2);
-        final DatabaseHelper databaseHelper = DatabaseHelper.getInstance(this);
-        Cursor userByAccount = databaseHelper.getUserByAccount(this.currentAccount);
-        if (userByAccount.moveToFirst()) {
-            charSequence = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            charSequence2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
-            this.avatarPath = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_AVATAR_PATH));
-        } else {
-            charSequence = "";
-            charSequence2 = charSequence;
-        }
-        userByAccount.close();
-        if (!this.avatarPath.isEmpty()) {
-            try {
-                this.avatarPreview.setImageURI(Uri.parse(this.avatarPath));
-            } catch (Exception unused) {
-                this.avatarPath = "";
-            }
-        }
-        EditText makeInput = makeInput("用户名字");
-        this.nameInput = makeInput;
-        makeInput.setText(charSequence);
-        EditText makeInput2 = makeInput("个性签名");
-        this.sigInput = makeInput2;
-        makeInput2.setText(charSequence2);
-        linearLayout.addView(this.nameInput);
-        linearLayout.addView(this.sigInput);
-        Button button = new Button(this);
-        button.setText("保存");
-        button.setTextColor(UiKit.C_0A0E17);
-        button.setTextSize(16.0f);
-        button.setTypeface(null, 1);
-        button.setBackground(makeGradient());
-        button.setPadding(0, 32, 0, 32);
-        button.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.EditProfileActivity$$ExternalSyntheticLambda1
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                EditProfileActivity.this.m53xe97bf546(databaseHelper, view);
-            }
+        UiKit.press(pick);
+        root.addView(pick);
+
+        ProfileStore.Profile p = ProfileStore.get(this, currentAccount);
+        avatarPath = p.avatar;
+        showAvatar();
+
+        nameInput = makeInput("用户名字");
+        nameInput.setText(p.name.isEmpty() ? ProfileStore.displayName(this, currentAccount) : p.name);
+        sigInput = makeInput("个性签名");
+        sigInput.setText(p.signature);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
+        ilp.topMargin = UiKit.dp(this, 26);
+        root.addView(nameInput, ilp);
+        root.addView(sigInput);
+
+        Button save = new Button(this);
+        save.setText("保存");
+        save.setTextColor(UiKit.C_0A0E17);
+        save.setTextSize(16.0f);
+        save.setTypeface(null, 1);
+        save.setBackground(makeGradient());
+        save.setPadding(0, UiKit.dp(this, 18), 0, UiKit.dp(this, 18));
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { doSave(); }
         });
-        linearLayout.addView(button, new LinearLayout.LayoutParams(-1, -2));
+        UiKit.press(save);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.topMargin = UiKit.dp(this, 16);
+        root.addView(save, slp);
+
+        TextView tip = new TextView(this);
+        tip.setText("资料与头像只保存在本机，不上传任何服务器");
+        tip.setTextColor(UiKit.C_868FB8);
+        tip.setTextSize(11.0f);
+        tip.setGravity(17);
+        tip.setPadding(0, UiKit.dp(this, 12), 0, 0);
+        root.addView(tip);
     }
 
-    /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-EditProfileActivity, reason: not valid java name */
-    public /* synthetic */ void m52xe9f25b45(View view) {
-        startActivityForResult(new Intent("android.intent.action.PICK", MediaStore.Images.Media.EXTERNAL_CONTENT_URI), 100);
+    private void showAvatar() {
+        Bitmap b = ProfileStore.avatarBitmap(avatarPath, 512);
+        if (b != null) avatarPreview.setImageBitmap(b);
+        else avatarPreview.setImageBitmap(null);
     }
 
-    /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-EditProfileActivity, reason: not valid java name */
-    public /* synthetic */ void m53xe97bf546(DatabaseHelper databaseHelper, View view) {
-        String trim = this.nameInput.getText().toString().trim();
-        String trim2 = this.sigInput.getText().toString().trim();
-        if (trim.isEmpty()) {
-            Toast.makeText(this, "用户名字不能为空", 0).show();
-            return;
-        }
-        databaseHelper.updateUserProfile(this.currentAccount, trim, trim2, this.avatarPath);
-        SessionManager.getInstance(this).updateUsername(trim);
-        Toast.makeText(this, "保存成功", 0).show();
-        finish();
+    private void doSave() {
+        String name = nameInput.getText().toString().trim();
+        String sig = sigInput.getText().toString().trim();
+        if (name.isEmpty()) { Toast.makeText(this, "用户名字不能为空", 0).show(); return; }
+        boolean ok = ProfileStore.save(this, currentAccount, name, sig, avatarPath);
+        if (ok) {
+            setResult(RESULT_OK);
+            Toast.makeText(this, "保存成功", 0).show();
+            finish();
+        } else Toast.makeText(this, "保存失败，请重试", 0).show();
     }
 
-    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
-    protected void onActivityResult(int i, int i2, Intent intent) {
-        Uri data;
-        super.onActivityResult(i, i2, intent);
-        if (i != 100 || i2 != -1 || intent == null || (data = intent.getData()) == null) {
-            return;
-        }
-        this.avatarPath = data.toString();
-        this.avatarPreview.setImageURI(data);
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_IMAGE || res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        String path = ProfileStore.importAvatar(this, currentAccount, uri);
+        if (path.isEmpty()) { UiKit.toast(this, "头像读取失败"); return; }
+        avatarPath = path;
+        showAvatar();
+        UiKit.toast(this, "头像已更新，点保存生效");
     }
 
-    private EditText makeInput(String str) {
-        EditText editText = new EditText(this);
-        editText.setHint(str);
-        editText.setHintTextColor(UiKit.C_44FFFFFF);
-        editText.setTextColor(-1);
-        editText.setBackground(makeBg());
-        editText.setPadding(32, 28, 32, 28);
-        editText.setSingleLine(true);
-        editText.setTextSize(15.0f);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams.bottomMargin = 12;
-        editText.setLayoutParams(layoutParams);
-        return editText;
+    private EditText makeInput(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setHintTextColor(UiKit.C_44FFFFFF);
+        e.setTextColor(Color.WHITE);
+        e.setBackground(makeBg());
+        e.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 16), UiKit.dp(this, 18), UiKit.dp(this, 16));
+        e.setSingleLine(true);
+        e.setTextSize(15.0f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = UiKit.dp(this, 12);
+        e.setLayoutParams(lp);
+        return e;
     }
 
     private Drawable makeBg() {
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(UiKit.C_1E2838);
-        gradientDrawable.setCornerRadius(32.0f);
-        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
-        return gradientDrawable;
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(UiKit.C_1E2838);
+        g.setCornerRadius(UiKit.dp(this, 16));
+        g.setStroke(1, UiKit.accent(this) & 0x00FFFFFF | 0x33000000);
+        return g;
     }
 
     private Drawable makeGradient() {
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
-        gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        gradientDrawable.setCornerRadius(32.0f);
-        return gradientDrawable;
-    }
-
-    private Drawable makeCircle() {
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
-        gradientDrawable.setShape(1);
-        return gradientDrawable;
-    }
-
-    private int dp(int i) {
-        return (int) (i * getResources().getDisplayMetrics().density);
+        GradientDrawable g = new GradientDrawable();
+        g.setColors(new int[]{UiKit.accent(this), UiKit.BLUE});
+        g.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+        g.setCornerRadius(UiKit.dp(this, 18));
+        return g;
     }
 }

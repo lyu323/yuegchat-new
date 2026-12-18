@@ -219,7 +219,25 @@ public class UserProfileActivity extends AppCompatActivity {
 
     /* renamed from: lambda$buildButtonGrid$2$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m142xdd8578f7(String str, View view) {
-        Toast.makeText(this, str + " 开发中", 0).show();
+        if (str.contains("二维码")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
+            return;
+        }
+        if (str.contains("设置")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.SettingsActivity.class));
+            return;
+        }
+        if (str.contains("文件")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class));
+            return;
+        }
+        if (str.contains("会员") || str.contains("装扮") || str.contains("钱包")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
+            return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(str)
+                .setMessage("本地版未收录该模块（远程后端已关闭）。功能入口集中在「终端工具箱」。")
+                .setPositiveButton("知道了", null).show();
     }
 
     private LinearLayout buildBottomBar() {

@@ -25,14 +25,46 @@ import java.io.InputStreamReader;
  * 的显式 transaction code 手工 transact，连 Stub 类都不需要加载。
  *
  * IShizukuService.aidl 的 code：
- *   2 getVersion / 3 getUid / 4 checkPermission(String) / 7 newProcess
- *   8 getSELinuxContext / 14 requestPermission(int) / 15 checkSelfPermission
+ * transaction code 由 detectCodes() 依据 getVersion/getUid 返回值自适应（两套 aidl 口径）
  */
 public class ShizukuBridge {
 
     public interface Callback { void onLog(String s); }
 
     private static final String IFACE = "moe.shizuku.server.IShizukuService";
+
+    /** IShizukuService.aidl 在不同 server 版本里存在两套 transaction 编号口径，运行时自适应 */
+    private static final int[][] CODE_SETS = {
+            {2, 3, 4, 7, 8, 14, 15},  // 计入内部方法的较新 server（14.x）
+            {1, 2, 3, 4, 5, 6, 7}    // 只数公开方法的旧版 aidl
+    };
+    private static final int I_VER = 0, I_UID = 1, I_CHECK = 2, I_PROC = 3,
+            I_SELINUX = 4, I_REQUEST = 5, I_SELF = 6;
+    private static volatile int[] CODES = CODE_SETS[0];
+    private static volatile boolean detected = false;
+    public static String codeSetName() { return CODES == CODE_SETS[0] ? "新版(14.x)" : "旧版(公开方法序)"; }
+
+    /** 用 getVersion/getUid 的返回值挑出正确编号集，避免把 transact 打到错误方法上 */
+    private void detectCodes() {
+        if (detected || binder() == null) return;
+        for (int[] set : CODE_SETS) {
+            try {
+                int v = readInt(set[I_VER], null);
+                int u = readInt(set[I_UID], null);
+                if (v >= 1 && v <= 1000 && (u == 0 || u == 2000 || u == -1)) {
+                    CODES = set;
+                    detected = true;
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private int readInt(int code, ParcelWriter w) {
+        Parcel r = transactRaw(code, w);
+        if (r == null) return -1;
+        try { return r.readInt(); } catch (Throwable t) { return -1; } finally { r.recycle(); }
+    }
     private static final String[] PKGS = {"moe.shizuku.privileged.api", "moe.shizuku.manager"};
 
     private final Context ctx;
@@ -54,7 +86,7 @@ public class ShizukuBridge {
     }
 
     /** 手工 AIDL 调用 */
-    private Parcel transact(int code, ParcelWriter w) {
+    private Parcel transactRaw(int code, ParcelWriter w) {
         IBinder b = binder();
         if (b == null) return null;
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
@@ -70,6 +102,10 @@ public class ShizukuBridge {
         } finally {
             data.recycle();
         }
+    }
+    private Parcel transact(int code, ParcelWriter w) {
+        detectCodes();
+        return transactRaw(code, w);
     }
     private interface ParcelWriter { void write(Parcel p); }
 
@@ -99,33 +135,33 @@ public class ShizukuBridge {
     }
 
     public int getVersion() {
-        Parcel r = transact(2, null);
+        Parcel r = transact(CODES[I_VER], null);
         if (r == null) return -1;
         try { return r.readInt(); } finally { r.recycle(); }
     }
 
     public int getUid() {
-        Parcel r = transact(3, null);
+        Parcel r = transact(CODES[I_UID], null);
         if (r == null) return -1;
         try { return r.readInt(); } finally { r.recycle(); }
     }
 
     public String getSELinuxContext() {
-        Parcel r = transact(8, null);
+        Parcel r = transact(CODES[I_SELINUX], null);
         if (r == null) return "";
         try { return r.readString(); } finally { r.recycle(); }
     }
 
     /** checkSelfPermission() = 15，返回 boolean */
     public boolean checkSelfPermission() {
-        Parcel r = transact(15, null);
+        Parcel r = transact(CODES[I_SELF], null);
         if (r == null) return false;
         try { return r.readInt() != 0; } finally { r.recycle(); }
     }
 
     /** checkPermission(String) = 4，0 = PERMISSION_GRANTED */
     public boolean checkPermission(String perm) {
-        Parcel r = transact(4, new ParcelWriter() {
+        Parcel r = transact(CODES[I_CHECK], new ParcelWriter() {
             public void write(Parcel p) { p.writeString(perm); }
         });
         if (r == null) return false;
@@ -143,7 +179,7 @@ public class ShizukuBridge {
         }
         if (granted) { say("Shizuku 已授权本应用，无需再弹窗"); if (onGranted != null) onGranted.run(); return true; }
         final int REQ = 9527;
-        Parcel r = transact(14, new ParcelWriter() {
+        Parcel r = transact(CODES[I_REQUEST], new ParcelWriter() {
             public void write(Parcel p) { p.writeInt(REQ); }
         });
         if (r != null) r.recycle();
@@ -167,7 +203,7 @@ public class ShizukuBridge {
 
     /** newProcess(String[] cmd, String[] env, String dir) = 7 */
     public IBinder newProcess(String[] cmd) {
-        Parcel r = transact(7, new ParcelWriter() {
+        Parcel r = transact(CODES[I_PROC], new ParcelWriter() {
             public void write(Parcel p) {
                 p.writeStringArray(cmd);
                 p.writeStringArray(null);

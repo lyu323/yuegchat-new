@@ -143,6 +143,12 @@ public class PluginMarketActivity extends AppCompatActivity {
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(4), 0, 0);
         linearLayout.addView(textView3);
+        TextView tag = new TextView(this);
+        tag.setText(PluginChannels.tagLine(str));
+        tag.setTextColor(PluginChannels.needsShell(str) ? UiKit.C_FFD700 : UiKit.C_868FB8);
+        tag.setTextSize(10.0f);
+        tag.setPadding(0, dp(4), 0, 0);
+        linearLayout.addView(tag);
         final boolean z = this.pm.findPlugin(str) != null;
         if ("内置".equals(str6)) {
             TextView textView4 = new TextView(this);
@@ -190,7 +196,14 @@ public class PluginMarketActivity extends AppCompatActivity {
             if (this.pm.findPlugin(id) == null) this.pm.loadedPlugins.add(info);
             this.pm.enablePlugin(id);
             Toast.makeText(this, "已安装并启用「" + name + "」", 0).show();
-            recreate();
+            new android.app.AlertDialog.Builder(PluginMarketActivity.this)
+                    .setTitle("安装完成 · 怎么使用？")
+                    .setMessage(PluginChannels.usage(id, name))
+                    .setPositiveButton("知道了", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) { recreate(); }
+                    }).setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                        @Override public void onCancel(android.content.DialogInterface d) { recreate(); }
+                    }).show();
         } catch (Exception e) {
             Toast.makeText(this, "安装失败: " + e.getMessage(), 0).show();
         }

@@ -74,8 +74,12 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
         box.addView(UiKit.row(this, "② App 内直接输码", "配对弹窗保持打开时，可在这里输入 6 位码", "输入",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCode(); } }));
         addGap();
-        box.addView(UiKit.row(this, "③ 验证 ADB shell", "用内置通道执行 id，确认通道真的可用", "测试",
-                new View.OnClickListener() { @Override public void onClick(View v) { testShell(); } }));
+        box.addView(UiKit.row(this, "③ 安全只读通道", "只放行只读查询命令，已移除重启/改写系统状态的操作", "说明",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    new AlertDialog.Builder(WirelessActivity.this).setTitle("只读通道安全说明")
+                            .setMessage(AdbBridge.safePolicy() + "\n\n测试结果：" + ShellHub.reject("reboot"))
+                            .setPositiveButton("知道了", null).show();
+                } }));
         addGap();
         box.addView(UiKit.row(this, "④ 重新搜索端口", "刷新 mDNS 发现与本机 LISTEN 端口", "刷新",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -166,7 +170,7 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                 statusBox.addView(t);
             }
             TextView ch = UiKit.text(this,
-                    "当前执行通道：" + (w.connected ? "内置无线调试 ADB shell（点测试可验证）" : "无（基础功能不受影响）"),
+                    "当前执行通道：" + (w.connected ? "内置无线调试 ADB shell" : "无（基础功能不受影响）"),
                     12, UiKit.TEXT_MUTED);
             ch.setPadding(0, UiKit.dp(this, 8), 0, 0);
             statusBox.addView(ch);
@@ -212,19 +216,6 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                 } });
             }
         }, "adb-pair-local").start();
-    }
-
-    private void testShell() {
-        UiKit.toast(this, "正在验证…");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final String r = ShellHub.exec(WirelessActivity.this, "id", 6000);
-                h.post(new Runnable() { @Override public void run() {
-                    onLog("$ id\n" + (r == null || r.isEmpty() ? "（无输出）" : r));
-                    UiKit.toast(WirelessActivity.this, r.contains("uid=") ? "✔ shell 通道可用" : "✘ 暂无可用通道");
-                } });
-            }
-        }, "adb-test").start();
     }
 
     @Override public void onLog(final String s) {

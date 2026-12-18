@@ -146,12 +146,27 @@ public class ShizukuManager {
         return sb.toString();
     }
 
+    /** 会触发软重启 / adbd 重启 / USB 重配置的命令黑名单 */
+    private static String dangerous(String c) {
+        if (c == null) return "空命令";
+        String s = c.toLowerCase();
+        String[] bad = {"reboot", "sys.powerctl", "stop adbd", "start adbd",
+                "setprop sys.usb.config", "setprop service.adb.tcp.port",
+                "settings put global adb_wifi_enabled", "am restart", "pkill system_server",
+                "killall system_server", "svc power", "fastboot", "recovery", "factory_reset"};
+        for (String b : bad) if (s.contains(b)) return b;
+        return null;
+    }
+
     public static boolean checkShizukuAvailable(Context context) {
         String execute = execute(context, "echo SHIZUKU_OK", 5000);
         return execute != null && execute.contains("SHIZUKU_OK");
     }
 
     public static String execute(Context context, String str, int i) {
+        // 软重启防护：终端允许执行 shell，但拦截会重启 adbd / system_server / 整机的命令
+        String danger = dangerous(str);
+        if (danger != null) return "✘ 已拦截：" + danger + "\n（此操作会触发系统重启或 adbd 重启，已禁用）";
         StringBuilder sb = new StringBuilder();
         try {
             if (!isAvailable(context)) {
