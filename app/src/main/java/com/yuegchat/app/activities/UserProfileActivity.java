@@ -1,0 +1,310 @@
+package com.yuegchat.app.activities;
+
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import com.yuegchat.app.database.DatabaseHelper;
+import com.yuegchat.app.utils.SessionManager;
+
+/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+public class UserProfileActivity extends AppCompatActivity {
+    private static final String BG = "#090E1B";
+    private static final String CYAN = "#00E5FF";
+    private static final String PURPLE = "#7C4DFF";
+    private String currentAccount;
+    private TextView tvAccount;
+    private TextView tvBigName;
+    private TextView tvSig;
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+    protected void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        this.currentAccount = SessionManager.getInstance(this).getAccountId();
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        linearLayout.setBackgroundColor(Color.parseColor(BG));
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(linearLayout);
+        setContentView(scrollView);
+        linearLayout.addView(buildTopBar());
+        linearLayout.addView(buildProfileHeader());
+        linearLayout.addView(buildInfoCard());
+        linearLayout.addView(buildButtonGrid());
+        linearLayout.addView(buildBottomBar());
+    }
+
+    private LinearLayout buildTopBar() {
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(0);
+        linearLayout.setPadding(dp(16), dp(40), dp(16), dp(8));
+        linearLayout.setGravity(16);
+        linearLayout.setBackgroundColor(Color.parseColor("#0A0A12"));
+        TextView textView = new TextView(this);
+        textView.setText("← 返回");
+        textView.setTextColor(Color.parseColor(CYAN));
+        textView.setTextSize(16.0f);
+        textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda0
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                UserProfileActivity.this.m143xe69ba8db(view);
+            }
+        });
+        linearLayout.addView(textView);
+        linearLayout.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1.0f));
+        TextView textView2 = new TextView(this);
+        textView2.setText("编辑资料");
+        textView2.setTextColor(Color.parseColor(CYAN));
+        textView2.setTextSize(14.0f);
+        textView2.setPadding(dp(16), dp(8), dp(16), dp(8));
+        textView2.setBackground(makeStroke(CYAN));
+        textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda1
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                UserProfileActivity.this.m144xe62542dc(view);
+            }
+        });
+        linearLayout.addView(textView2);
+        return linearLayout;
+    }
+
+    /* renamed from: lambda$buildTopBar$0$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
+    public /* synthetic */ void m143xe69ba8db(View view) {
+        finish();
+    }
+
+    /* renamed from: lambda$buildTopBar$1$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
+    public /* synthetic */ void m144xe62542dc(View view) {
+        startActivity(new Intent(this, (Class<?>) EditProfileActivity.class));
+    }
+
+    private LinearLayout buildProfileHeader() {
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(0);
+        linearLayout.setPadding(dp(20), dp(20), dp(20), dp(20));
+        linearLayout.setGravity(16);
+        LinearLayout linearLayout2 = new LinearLayout(this);
+        linearLayout2.setLayoutParams(new LinearLayout.LayoutParams(dp(100), dp(100)));
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColors(new int[]{Color.parseColor(CYAN), Color.parseColor(PURPLE)});
+        gradientDrawable.setShape(1);
+        linearLayout2.setBackground(gradientDrawable);
+        linearLayout2.setGravity(17);
+        TextView textView = new TextView(this);
+        textView.setText("👤");
+        textView.setTextSize(36.0f);
+        textView.setGravity(17);
+        linearLayout2.addView(textView);
+        linearLayout.addView(linearLayout2);
+        LinearLayout linearLayout3 = new LinearLayout(this);
+        linearLayout3.setOrientation(1);
+        linearLayout3.setPadding(dp(16), 0, 0, 0);
+        TextView textView2 = new TextView(this);
+        this.tvBigName = textView2;
+        textView2.setText("加载中...");
+        this.tvBigName.setTextColor(-1);
+        this.tvBigName.setTextSize(26.0f);
+        this.tvBigName.setTypeface(null, 1);
+        linearLayout3.addView(this.tvBigName);
+        TextView textView3 = new TextView(this);
+        this.tvAccount = textView3;
+        textView3.setText("");
+        this.tvAccount.setTextColor(Color.parseColor("#7788AA"));
+        this.tvAccount.setTextSize(13.0f);
+        linearLayout3.addView(this.tvAccount);
+        TextView textView4 = new TextView(this);
+        this.tvSig = textView4;
+        textView4.setText("");
+        this.tvSig.setTextColor(Color.parseColor("#A1B4D8"));
+        this.tvSig.setTextSize(15.0f);
+        this.tvSig.setPadding(0, dp(6), 0, 0);
+        linearLayout3.addView(this.tvSig);
+        linearLayout.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        loadUserInfo();
+        return linearLayout;
+    }
+
+    private LinearLayout buildInfoCard() {
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        linearLayout.setPadding(dp(18), dp(16), dp(18), dp(16));
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColor(Color.parseColor("#152238"));
+        gradientDrawable.setCornerRadius(dp(16));
+        gradientDrawable.setStroke(1, Color.parseColor("#1A00E5FF"));
+        linearLayout.setBackground(gradientDrawable);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.setMargins(dp(16), dp(8), dp(16), dp(8));
+        linearLayout.setLayoutParams(layoutParams);
+        TextView textView = new TextView(this);
+        textView.setText("账号信息");
+        textView.setTextColor(Color.parseColor(CYAN));
+        textView.setTextSize(16.0f);
+        textView.setTypeface(null, 1);
+        linearLayout.addView(textView);
+        LinearLayout linearLayout2 = new LinearLayout(this);
+        linearLayout2.setOrientation(0);
+        linearLayout2.setPadding(0, dp(12), 0, 0);
+        linearLayout2.setGravity(17);
+        addMiniIcon(linearLayout2, "💳", "钱包");
+        addMiniIcon(linearLayout2, "🎨", "装扮");
+        addMiniIcon(linearLayout2, "📱", "二维码");
+        addMiniIcon(linearLayout2, "👑", "会员");
+        linearLayout.addView(linearLayout2);
+        return linearLayout;
+    }
+
+    private void addMiniIcon(LinearLayout linearLayout, String str, String str2) {
+        LinearLayout linearLayout2 = new LinearLayout(this);
+        linearLayout2.setOrientation(1);
+        linearLayout2.setGravity(17);
+        linearLayout2.setPadding(dp(12), 0, dp(12), 0);
+        TextView textView = new TextView(this);
+        textView.setText(str);
+        textView.setTextSize(22.0f);
+        textView.setGravity(17);
+        linearLayout2.addView(textView);
+        TextView textView2 = new TextView(this);
+        textView2.setText(str2);
+        textView2.setTextColor(Color.parseColor("#A1B4D8"));
+        textView2.setTextSize(11.0f);
+        textView2.setGravity(17);
+        linearLayout2.addView(textView2);
+        linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
+    }
+
+    private LinearLayout buildButtonGrid() {
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.setMargins(dp(16), dp(16), dp(16), 0);
+        linearLayout.setLayoutParams(layoutParams);
+        String[][] strArr = {new String[]{"📷 我的相册", "🎨 个性装扮"}, new String[]{"⭐ 我的收藏", "☁️ 云端装扮"}, new String[]{"📁 文件中心", "📱 我的二维码"}, new String[]{"👑 会员中心", "⚙️ 系统设置"}};
+        for (int i = 0; i < 4; i++) {
+            String[] strArr2 = strArr[i];
+            LinearLayout linearLayout2 = new LinearLayout(this);
+            linearLayout2.setOrientation(0);
+            linearLayout2.setPadding(0, 0, 0, dp(10));
+            for (final String str : strArr2) {
+                TextView textView = new TextView(this);
+                textView.setText(str);
+                textView.setTextColor(Color.parseColor(CYAN));
+                textView.setTextSize(13.0f);
+                textView.setGravity(17);
+                textView.setPadding(0, dp(16), 0, dp(16));
+                textView.setBackground(makeGlassBg());
+                textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda2
+                    @Override // android.view.View.OnClickListener
+                    public final void onClick(View view) {
+                        UserProfileActivity.this.m142xdd8578f7(str, view);
+                    }
+                });
+                LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(0, -2, 1.0f);
+                layoutParams2.setMargins(0, 0, dp(6), 0);
+                textView.setLayoutParams(layoutParams2);
+                linearLayout2.addView(textView);
+            }
+            linearLayout.addView(linearLayout2);
+        }
+        return linearLayout;
+    }
+
+    /* renamed from: lambda$buildButtonGrid$2$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
+    public /* synthetic */ void m142xdd8578f7(String str, View view) {
+        Toast.makeText(this, str + " 开发中", 0).show();
+    }
+
+    private LinearLayout buildBottomBar() {
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(0);
+        linearLayout.setGravity(17);
+        linearLayout.setPadding(0, dp(14), 0, dp(14));
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColors(new int[]{Color.parseColor("#1A00E5FF"), Color.parseColor("#1A7C4DFF")});
+        linearLayout.setBackground(gradientDrawable);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.setMargins(dp(16), dp(24), dp(16), dp(16));
+        linearLayout.setLayoutParams(layoutParams);
+        addBarBtn(linearLayout, "开通会员");
+        addBarDiv(linearLayout);
+        addBarBtn(linearLayout, "专属装扮");
+        addBarDiv(linearLayout);
+        addBarBtn(linearLayout, "云端数据");
+        return linearLayout;
+    }
+
+    private void addBarBtn(LinearLayout linearLayout, String str) {
+        TextView textView = new TextView(this);
+        textView.setText(str);
+        textView.setTextColor(-1);
+        textView.setTextSize(13.0f);
+        textView.setGravity(17);
+        textView.setPadding(dp(8), 0, dp(8), 0);
+        linearLayout.addView(textView, new LinearLayout.LayoutParams(0, -2, 1.0f));
+    }
+
+    private void addBarDiv(LinearLayout linearLayout) {
+        View view = new View(this);
+        view.setLayoutParams(new LinearLayout.LayoutParams(dp(1), dp(24)));
+        view.setBackgroundColor(Color.parseColor("#33FFFFFF"));
+        linearLayout.addView(view);
+    }
+
+    private void loadUserInfo() {
+        String str;
+        if (this.currentAccount == null) {
+            return;
+        }
+        Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(this.currentAccount);
+        String str2 = this.currentAccount;
+        if (userByAccount.moveToFirst()) {
+            str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
+            str = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
+        } else {
+            str = "";
+        }
+        userByAccount.close();
+        TextView textView = this.tvBigName;
+        if (textView != null) {
+            textView.setText(str2);
+        }
+        TextView textView2 = this.tvAccount;
+        if (textView2 != null) {
+            textView2.setText("账号: " + this.currentAccount);
+        }
+        TextView textView3 = this.tvSig;
+        if (textView3 != null) {
+            if (str.isEmpty()) {
+                str = "未设置个性签名";
+            }
+            textView3.setText(str);
+        }
+    }
+
+    private GradientDrawable makeStroke(String str) {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColor(0);
+        gradientDrawable.setCornerRadius(dp(14));
+        gradientDrawable.setStroke(1, Color.parseColor(str));
+        return gradientDrawable;
+    }
+
+    private GradientDrawable makeGlassBg() {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColor(Color.parseColor("#152238"));
+        gradientDrawable.setCornerRadius(dp(12));
+        gradientDrawable.setStroke(1, Color.parseColor("#1A00E5FF"));
+        return gradientDrawable;
+    }
+
+    private int dp(int i) {
+        return (int) (i * getResources().getDisplayMetrics().density);
+    }
+}

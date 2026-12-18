@@ -1,0 +1,267 @@
+package com.yuegchat.app.activities;
+
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import com.yuegchat.app.database.DatabaseHelper;
+import com.yuegchat.app.utils.QRCodeGenerator;
+import com.yuegchat.app.utils.SessionManager;
+
+/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+public class AddFriendActivity extends AppCompatActivity {
+    private EditText accountInput;
+    private LinearLayout mainLayout;
+
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+    protected void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        ScrollView scrollView = new ScrollView(this);
+        LinearLayout linearLayout = new LinearLayout(this);
+        this.mainLayout = linearLayout;
+        linearLayout.setOrientation(1);
+        this.mainLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        this.mainLayout.setPadding(36, 60, 36, 32);
+        this.mainLayout.setGravity(1);
+        scrollView.addView(this.mainLayout);
+        setContentView(scrollView);
+        this.mainLayout.setAlpha(0.0f);
+        this.mainLayout.animate().alpha(1.0f).setDuration(500L).start();
+        addTitle("添加好友");
+        addSpace(20);
+        addSectionLabel("🔍 搜索账号");
+        EditText makeInput = makeInput("请输入好友账号 (如 teg00000001)");
+        this.accountInput = makeInput;
+        this.mainLayout.addView(makeInput);
+        Button makeGradientBtn = makeGradientBtn("搜索并添加");
+        makeGradientBtn.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda1
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                AddFriendActivity.this.m29lambda$onCreate$0$comyuegchatappactivitiesAddFriendActivity(view);
+            }
+        });
+        this.mainLayout.addView(makeGradientBtn, mt(8));
+        addDivider();
+        addSectionLabel("📱 二维码添加");
+        TextView textView = new TextView(this);
+        textView.setText("生成我的二维码或扫描对方二维码");
+        textView.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView.setTextSize(13.0f);
+        textView.setGravity(17);
+        this.mainLayout.addView(textView, mt(8));
+        LinearLayout linearLayout2 = new LinearLayout(this);
+        linearLayout2.setOrientation(0);
+        linearLayout2.setGravity(17);
+        Button makeOutlineBtn = makeOutlineBtn("我的二维码");
+        makeOutlineBtn.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda2
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                AddFriendActivity.this.m30lambda$onCreate$1$comyuegchatappactivitiesAddFriendActivity(view);
+            }
+        });
+        linearLayout2.addView(makeOutlineBtn);
+        TextView textView2 = new TextView(this);
+        textView2.setText("  ");
+        linearLayout2.addView(textView2);
+        Button makeOutlineBtn2 = makeOutlineBtn("扫描添加");
+        makeOutlineBtn2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda3
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                AddFriendActivity.this.m31lambda$onCreate$2$comyuegchatappactivitiesAddFriendActivity(view);
+            }
+        });
+        linearLayout2.addView(makeOutlineBtn2);
+        this.mainLayout.addView(linearLayout2, mt(16));
+    }
+
+    /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
+    public /* synthetic */ void m29lambda$onCreate$0$comyuegchatappactivitiesAddFriendActivity(View view) {
+        searchAndAdd();
+    }
+
+    /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
+    public /* synthetic */ void m30lambda$onCreate$1$comyuegchatappactivitiesAddFriendActivity(View view) {
+        showMyQR();
+    }
+
+    /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
+    public /* synthetic */ void m31lambda$onCreate$2$comyuegchatappactivitiesAddFriendActivity(View view) {
+        startActivity(new Intent(this, (Class<?>) ScanQRActivity.class));
+    }
+
+    private void searchAndAdd() {
+        final String trim = this.accountInput.getText().toString().trim();
+        if (TextUtils.isEmpty(trim)) {
+            toast("请输入好友账号");
+            return;
+        }
+        final String accountId = SessionManager.getInstance(this).getAccountId();
+        if (trim.equals(accountId)) {
+            toast("不能添加自己");
+            return;
+        }
+        final DatabaseHelper databaseHelper = DatabaseHelper.getInstance(this);
+        if (!databaseHelper.accountExists(trim)) {
+            toast("该账号不存在");
+            return;
+        }
+        Cursor userByAccount = databaseHelper.getUserByAccount(trim);
+        final String string = userByAccount.moveToFirst() ? userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME)) : trim;
+        userByAccount.close();
+        new AlertDialog.Builder(this).setTitle("添加好友").setMessage("确定添加 " + string + " (" + trim + ") 吗？").setPositiveButton("确认", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda0
+            @Override // android.content.DialogInterface.OnClickListener
+            public final void onClick(DialogInterface dialogInterface, int i) {
+                AddFriendActivity.this.m32x537cc4ff(databaseHelper, accountId, trim, string, dialogInterface, i);
+            }
+        }).setNegativeButton("取消", (DialogInterface.OnClickListener) null).show();
+    }
+
+    /* renamed from: lambda$searchAndAdd$3$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
+    public /* synthetic */ void m32x537cc4ff(DatabaseHelper databaseHelper, String str, String str2, String str3, DialogInterface dialogInterface, int i) {
+        if (databaseHelper.addFriendRequest(str, str2, str3)) {
+            toast("添加成功！");
+            finish();
+        } else {
+            toast("可能已经是好友");
+        }
+    }
+
+    private void showMyQR() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        linearLayout.setGravity(17);
+        linearLayout.setPadding(40, 30, 40, 30);
+        linearLayout.setBackgroundColor(Color.parseColor("#141A26"));
+        String accountId = SessionManager.getInstance(this).getAccountId();
+        Bitmap generateQRCode = QRCodeGenerator.generateQRCode("YUEGCHAT_ADD:" + accountId, (int) (getResources().getDisplayMetrics().widthPixels * 0.5d));
+        ImageView imageView = new ImageView(this);
+        imageView.setImageBitmap(generateQRCode);
+        linearLayout.addView(imageView);
+        TextView textView = new TextView(this);
+        textView.setText("账号: " + accountId);
+        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setGravity(17);
+        linearLayout.addView(textView, mt(12));
+        builder.setView(linearLayout);
+        builder.setPositiveButton("关闭", (DialogInterface.OnClickListener) null);
+        builder.show();
+    }
+
+    private void toast(String str) {
+        Toast.makeText(this, str, 0).show();
+    }
+
+    private void addTitle(String str) {
+        TextView textView = new TextView(this);
+        textView.setText(str);
+        textView.setTextSize(26.0f);
+        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTypeface(null, 1);
+        textView.setGravity(17);
+        this.mainLayout.addView(textView);
+    }
+
+    private void addSpace(int i) {
+        View view = new View(this);
+        view.setLayoutParams(new LinearLayout.LayoutParams(1, i));
+        this.mainLayout.addView(view);
+    }
+
+    private void addSectionLabel(String str) {
+        TextView textView = new TextView(this);
+        textView.setText(str);
+        textView.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView.setTextSize(14.0f);
+        textView.setTypeface(null, 1);
+        this.mainLayout.addView(textView, mt(20));
+    }
+
+    private void addDivider() {
+        View view = new View(this);
+        view.setBackgroundColor(Color.parseColor("#22FFFFFF"));
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, 1);
+        layoutParams.setMargins(0, 20, 0, 8);
+        view.setLayoutParams(layoutParams);
+        this.mainLayout.addView(view);
+    }
+
+    private EditText makeInput(String str) {
+        EditText editText = new EditText(this);
+        editText.setHint(str);
+        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setTextColor(-1);
+        editText.setBackground(rndBg());
+        editText.setPadding(32, 24, 32, 24);
+        editText.setSingleLine(true);
+        editText.setTextSize(15.0f);
+        editText.setLayoutParams(mt(8));
+        return editText;
+    }
+
+    private Button makeGradientBtn(String str) {
+        Button button = new Button(this);
+        button.setText(str);
+        button.setTextColor(Color.parseColor("#0A0E17"));
+        button.setTextSize(15.0f);
+        button.setTypeface(null, 1);
+        button.setBackground(grad());
+        button.setPadding(0, 28, 0, 28);
+        return button;
+    }
+
+    private Button makeOutlineBtn(String str) {
+        Button button = new Button(this);
+        button.setText(str);
+        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setTextSize(13.0f);
+        button.setBackground(outline());
+        button.setPadding(24, 16, 24, 16);
+        return button;
+    }
+
+    private Drawable rndBg() {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setCornerRadius(28.0f);
+        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        return gradientDrawable;
+    }
+
+    private Drawable grad() {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+        gradientDrawable.setCornerRadius(28.0f);
+        return gradientDrawable;
+    }
+
+    private Drawable outline() {
+        GradientDrawable gradientDrawable = new GradientDrawable();
+        gradientDrawable.setColor(0);
+        gradientDrawable.setCornerRadius(24.0f);
+        gradientDrawable.setStroke(2, Color.parseColor("#00E5FF"));
+        return gradientDrawable;
+    }
+
+    private LinearLayout.LayoutParams mt(int i) {
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.topMargin = i;
+        return layoutParams;
+    }
+}

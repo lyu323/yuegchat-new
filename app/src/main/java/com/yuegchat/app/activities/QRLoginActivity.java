@@ -1,0 +1,72 @@
+package com.yuegchat.app.activities;
+
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+import com.yuegchat.app.utils.QRCodeGenerator;
+import com.yuegchat.app.utils.SessionManager;
+
+/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+public class QRLoginActivity extends AppCompatActivity {
+    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+    protected void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setPadding(40, 80, 40, 32);
+        linearLayout.setGravity(1);
+        setContentView(linearLayout);
+        TextView textView = new TextView(this);
+        textView.setText("扫码登录");
+        textView.setTextSize(24.0f);
+        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTypeface(null, 1);
+        textView.setGravity(17);
+        linearLayout.addView(textView);
+        TextView textView2 = new TextView(this);
+        textView2.setText("使用其他设备的YUegChat扫描此二维码登录");
+        textView2.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView2.setTextSize(13.0f);
+        textView2.setGravity(17);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams.bottomMargin = 30;
+        linearLayout.addView(textView2, layoutParams);
+        String accountId = SessionManager.getInstance(this).getAccountId();
+        Bitmap generateQRCode = QRCodeGenerator.generateQRCode("YUEGCHAT:" + accountId + ":" + System.currentTimeMillis(), (int) (getResources().getDisplayMetrics().widthPixels * 0.7d));
+        ImageView imageView = new ImageView(this);
+        imageView.setImageBitmap(generateQRCode);
+        linearLayout.addView(imageView);
+        TextView textView3 = new TextView(this);
+        textView3.setText("账号: " + accountId);
+        textView3.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView3.setTextSize(13.0f);
+        textView3.setGravity(17);
+        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-1, -2);
+        layoutParams2.topMargin = 16;
+        linearLayout.addView(textView3, layoutParams2);
+        Button button = new Button(this);
+        button.setText("扫描其他设备二维码");
+        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setBackgroundColor(0);
+        button.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.QRLoginActivity$$ExternalSyntheticLambda0
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                QRLoginActivity.this.m101lambda$onCreate$0$comyuegchatappactivitiesQRLoginActivity(view);
+            }
+        });
+        linearLayout.addView(button);
+    }
+
+    /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-QRLoginActivity, reason: not valid java name */
+    public /* synthetic */ void m101lambda$onCreate$0$comyuegchatappactivitiesQRLoginActivity(View view) {
+        startActivity(new Intent(this, (Class<?>) ScanQRActivity.class));
+    }
+}
