@@ -15,8 +15,8 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:stripReleaseDebugSymbols NO-SOURCE
 > Task :app:extractReleaseNativeSymbolTables NO-SOURCE
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:javaPreCompileRelease
 > Task :app:checkReleaseDuplicateClasses
+> Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
 > Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
@@ -36,86 +36,23 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
 > Task :app:collectReleaseDependencies
-> Task :app:processReleaseResources
 > Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:processReleaseResources
 > Task :app:mergeReleaseJavaResource
 > Task :app:mergeExtDexRelease
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
-            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
-                                          ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
-            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
-                                                                             ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
-            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
-                                                                                                                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
-            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
-                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
-            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
-                                                                    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
-            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
-                                                                                                              ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
-            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
-                                           ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
-            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
-                                                                                      ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
-            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
-                                                                                                                                  ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:342: error: constructor HomeActivity$$ExternalSyntheticLambda18 in class HomeActivity$$ExternalSyntheticLambda18 cannot be applied to given types;
-        textView6.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda18(this));
-                                     ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:401: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
-        addDrawerItem(linearLayout, "Shizuku终端", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                 ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:402: error: constructor HomeActivity$$ExternalSyntheticLambda21 in class HomeActivity$$ExternalSyntheticLambda21 cannot be applied to given types;
-        addDrawerItem(linearLayout, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
-                                            ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:728: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
-        addTerminalCard("🖥 图形终端", "对接Termux/自研终端控制台", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                       ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:729: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
-        addTerminalCard("⚙️ Shizuku工具箱", "Shizuku权限管理、ADB Shell", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                                  ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:809: error: constructor HomeActivity$$ExternalSyntheticLambda18 in class HomeActivity$$ExternalSyntheticLambda18 cannot be applied to given types;
-        addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
-                                                     ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:810: error: constructor HomeActivity$$ExternalSyntheticLambda21 in class HomeActivity$$ExternalSyntheticLambda21 cannot be applied to given types;
-        addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
-                                                     ^
-  required: no arguments
-  found:    HomeActivity
-  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/BackupManager.java:62: error: variable accountId might not have been initialized
+                if (accountId != null && !accountId.isEmpty()) {
+                    ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-16 errors
+1 error
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -313,5 +250,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 58s
-23 actionable tasks: 23 executed
+BUILD FAILED in 1m 6s
+26 actionable tasks: 26 executed
