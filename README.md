@@ -73,3 +73,7 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
   `PluginManager.startPlugin` 读脚本并输出中文状态
 - **其他 UI**：添加好友页 / 扫码登录页补返回按钮；运维脚本库 10 组命令可实际执行；
   清理死代码与无效轮询
+
+- **QR 实证验证**：用等价实现生成矩阵后由 OpenCV QRCodeDetector 解码，
+  `YUEGCHAT_ADD:` / `YUEGCHAT:` / `yuegchat://add?account=` 三种内容在无 logo 与中心 logo 遮挡下均 100% 解出；
+  过程中发现并修掉 `placeData` 的 `idx < cw.length * 8` 越界（会让编码器异常回落到占位图）

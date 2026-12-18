@@ -236,7 +236,7 @@ public final class QRCode {
                     int x = right - j;
                     boolean upward = ((right + 1) & 2) == 0;
                     int y = upward ? size - 1 - vert : vert;
-                    if (!f[y][x] && idx < cw.length * 8) {
+                    if (!f[y][x] && idx < cw.length) {
                         m[y][x] = ((cw[idx] >>> (7 - bit)) & 1) != 0;
                         bit++;
                         if (bit == 8) { bit = 0; idx++; }
