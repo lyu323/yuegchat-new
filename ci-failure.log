@@ -29,114 +29,93 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeReleaseResources
 > Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseShaders
+> Task :app:processReleaseManifestForPackage
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:processReleaseManifestForPackage
 > Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
+> Task :app:sdkReleaseDependencyData
 > Task :app:mergeReleaseJavaResource
 > Task :app:mergeExtDexRelease
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/AccountGenerator.java:22: error: variable i might not have been initialized
-            return String.format("%s%08d", "teg", Integer.valueOf(i + 1));
-                                                                  ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/QRCodeGenerator.java:89: error: cannot find symbol
-        canvas.drawRect(i + i3, i2 + i3, r8 - i3, r9 - i3, paint);
-                                         ^
-  symbol:   variable r8
-  location: class QRCodeGenerator
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/QRCodeGenerator.java:89: error: cannot find symbol
-        canvas.drawRect(i + i3, i2 + i3, r8 - i3, r9 - i3, paint);
-                                                  ^
-  symbol:   variable r9
-  location: class QRCodeGenerator
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/QRCodeGenerator.java:92: error: cannot find symbol
-        canvas.drawRect(i + i5, i2 + i5, r8 - i5, r9 - i5, paint);
-                                         ^
-  symbol:   variable r8
-  location: class QRCodeGenerator
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/QRCodeGenerator.java:92: error: cannot find symbol
-        canvas.drawRect(i + i5, i2 + i5, r8 - i5, r9 - i5, paint);
-                                                  ^
-  symbol:   variable r9
-  location: class QRCodeGenerator
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/MomentsActivity.java:78: error: cannot assign a value to final variable i
-        for (final int i = 0; i < this.filterLabels.length; i++) {
-                                                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/ChatActivity.java:436: error: cannot assign a value to final variable str2
-            str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:342: error: cannot find symbol
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
+            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
+                                          ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
+            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
+                                                                             ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:28: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
+            Object invoke2 = Class.forName("rikka.shizuku.Shizuku").getMethod("pingBinder", new Class[0]).invoke(null, new Object[0]);
+                                                                                                                ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
+            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
+                         ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
+            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
+                                                                    ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:52: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
+            Class.forName("moe.shizuku.api.ShizukuClient").getMethod("requestPermission", Integer.TYPE).invoke(null, 10086);
+                                                                                                              ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception ClassNotFoundException; must be caught or declared to be thrown
+            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
+                                           ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception NoSuchMethodException; must be caught or declared to be thrown
+            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
+                                                                                      ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/utils/ShizukuApiHelper.java:64: error: unreported exception IllegalAccessException; must be caught or declared to be thrown
+            return ((Integer) Class.forName("moe.shizuku.api.ShizukuClient").getMethod("checkSelfPermission", new Class[0]).invoke(null, new Object[0])).intValue() == 0;
+                                                                                                                                  ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:342: error: constructor HomeActivity$$ExternalSyntheticLambda18 in class HomeActivity$$ExternalSyntheticLambda18 cannot be applied to given types;
         textView6.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda18(this));
-                                         ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda18
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:401: error: cannot find symbol
-        addDrawerItem(linearLayout, "Shizuku终端", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                     ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda20
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:402: error: cannot find symbol
-        addDrawerItem(linearLayout, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
-                                                ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda21
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:421: error: cannot find symbol
-        textView9.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda22(this));
-                                         ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda22
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:728: error: cannot find symbol
-        addTerminalCard("🖥 图形终端", "对接Termux/自研终端控制台", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                           ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda20
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:729: error: cannot find symbol
-        addTerminalCard("⚙️ Shizuku工具箱", "Shizuku权限管理、ADB Shell", new HomeActivity$$ExternalSyntheticLambda20(this));
-                                                                      ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda20
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:809: error: cannot find symbol
-        addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
-                                                         ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda18
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:810: error: cannot find symbol
-        addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
-                                                         ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda21
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:817: error: cannot find symbol
-        addProfileRow(this.profileLayout, "🚪 退出登录", new HomeActivity$$ExternalSyntheticLambda22(this));
-                                                         ^
-  symbol:   class HomeActivity$$ExternalSyntheticLambda22
-  location: class HomeActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/PostMomentActivity.java:65: error: cannot assign a value to final variable i
-        for (final int i = 0; i < 3; i++) {
                                      ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/ShizukuTerminalActivity.java:485: error: cannot find symbol
-        this.outScroll.post(new ShizukuTerminalActivity$$ExternalSyntheticLambda6(this));
-                                ^
-  symbol:   class ShizukuTerminalActivity$$ExternalSyntheticLambda6
-  location: class ShizukuTerminalActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/ShizukuTerminalActivity.java:517: error: cannot find symbol
-        this.outScroll.post(new ShizukuTerminalActivity$$ExternalSyntheticLambda6(this));
-                                ^
-  symbol:   class ShizukuTerminalActivity$$ExternalSyntheticLambda6
-  location: class ShizukuTerminalActivity
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:401: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
+        addDrawerItem(linearLayout, "Shizuku终端", new HomeActivity$$ExternalSyntheticLambda20(this));
+                                                 ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:402: error: constructor HomeActivity$$ExternalSyntheticLambda21 in class HomeActivity$$ExternalSyntheticLambda21 cannot be applied to given types;
+        addDrawerItem(linearLayout, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
+                                            ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:728: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
+        addTerminalCard("🖥 图形终端", "对接Termux/自研终端控制台", new HomeActivity$$ExternalSyntheticLambda20(this));
+                                                       ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:729: error: constructor HomeActivity$$ExternalSyntheticLambda20 in class HomeActivity$$ExternalSyntheticLambda20 cannot be applied to given types;
+        addTerminalCard("⚙️ Shizuku工具箱", "Shizuku权限管理、ADB Shell", new HomeActivity$$ExternalSyntheticLambda20(this));
+                                                                  ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:809: error: constructor HomeActivity$$ExternalSyntheticLambda18 in class HomeActivity$$ExternalSyntheticLambda18 cannot be applied to given types;
+        addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
+                                                     ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:810: error: constructor HomeActivity$$ExternalSyntheticLambda21 in class HomeActivity$$ExternalSyntheticLambda21 cannot be applied to given types;
+        addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
+                                                     ^
+  required: no arguments
+  found:    HomeActivity
+  reason: actual and formal argument lists differ in length
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-19 errors
+16 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -334,5 +313,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 53s
-26 actionable tasks: 26 executed
+BUILD FAILED in 58s
+23 actionable tasks: 23 executed
