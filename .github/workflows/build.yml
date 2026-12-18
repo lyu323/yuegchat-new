@@ -13,11 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - uses: android-actions/setup-android@v3
       - name: 安装 SDK 与 Gradle
         run: |
           set -e
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" | tail -5
+          ls "$ANDROID_HOME/build-tools" | tail -5
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           curl -sSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.2-bin.zip
           unzip -q /tmp/gradle.zip -d /opt
@@ -32,7 +34,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk YUegChat-全新版.apk
           sha256sum YUegChat-全新版.apk
           apksigner verify --verbose YUegChat-全新版.apk
-          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging YUegChat-全新版.apk | head -4
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging YUegChat-全新版.apk | head -4 || true
       - name: 自查
         run: |
           set -e
@@ -59,3 +61,10 @@ jobs:
         with:
           name: YUegChat-全新版
           path: YUegChat-全新版.apk
+
+      - name: 失败时上传构建日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-failure-log
+          path: build.log
