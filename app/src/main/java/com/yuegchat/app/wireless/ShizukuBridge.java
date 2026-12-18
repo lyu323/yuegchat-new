@@ -125,7 +125,7 @@ public class ShizukuBridge {
             if (!installed) { installed = true; pkg = PKGS[0]; }
             int v = getVersion();
             if (v > 0) version += " / API " + v;
-            granted = checkSelfPermission() || canExecShell();
+            granted = checkSelfPermission();
             reason = "OK（" + pkg + " " + version + "）" + (granted ? " 已授权本应用" : " 待授权本应用");
         } else {
             reason = installed
@@ -227,11 +227,8 @@ public class ShizukuBridge {
         finally { d.recycle(); r.recycle(); }
     }
 
-    public boolean canExecShell() {
-        ExecChannel c = channel();
-        if (c == null) return false;
-        return c.exec("echo SHIZUKU_SHELL_OK", 5000).contains("SHIZUKU_SHELL_OK");
-    }
+    /** 不再用「跑一条 echo」探测通道，避免无谓 fork 与测试 shell 残留 */
+    public boolean canExecShell() { return serviceOnline && granted; }
 
     public ExecChannel channel() {
         if (!serviceOnline) return null;
@@ -252,17 +249,8 @@ public class ShizukuBridge {
     public static class ExecChannel {
         public String name;
         ShizukuBridge bridge;
-        String[] suPrefix;
-
-        public static ExecChannel su() {
-            ExecChannel c = new ExecChannel();
-            c.name = "已有 root：su -c";
-            c.suPrefix = new String[]{"su", "-c"};
-            return c;
-        }
 
         public String exec(String cmd, int timeoutMs) {
-            if (suPrefix != null) return nativeExec(cmd, timeoutMs);
             if (bridge == null) return "";
             IBinder proc = bridge.newProcess(new String[]{"sh", "-c", cmd});
             if (proc == null) return "newProcess 失败（可能未授权）";
@@ -286,17 +274,5 @@ public class ShizukuBridge {
             }
         }
 
-        private String nativeExec(String cmd, int timeoutMs) {
-            BufferedReader r = null;
-            try {
-                Process p = Runtime.getRuntime().exec(new String[]{suPrefix[0], suPrefix[1], cmd});
-                r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-                StringBuilder sb = new StringBuilder(); String s;
-                long end = System.currentTimeMillis() + timeoutMs;
-                while ((s = r.readLine()) != null) { sb.append(s).append('\n'); if (System.currentTimeMillis() > end) break; }
-                return sb.toString();
-            } catch (Throwable t) { return "执行失败：" + t.getClass().getSimpleName(); }
-            finally { if (r != null) try { r.close(); } catch (Exception ignored) {} }
-        }
     }
 }

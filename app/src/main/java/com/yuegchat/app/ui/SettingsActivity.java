@@ -77,7 +77,7 @@ public class SettingsActivity extends Activity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("accent", 0);
-                        UiKit.prefs(SettingsActivity.this).edit().putInt("accent", (cur + 1) % 3).apply();
+                        UiKit.prefs(SettingsActivity.this).edit().putInt("accent", (cur + 1) % UiKit.ACCENT_COUNT).apply();
                         UiKit.applyTheme(SettingsActivity.this);
                         setRowValue(v, UiKit.accentName(SettingsActivity.this));
                         UiKit.toast(SettingsActivity.this, "已切换为「" + UiKit.accentName(SettingsActivity.this) + "」");
@@ -85,6 +85,15 @@ public class SettingsActivity extends Activity {
                     }
                 }));
         addGap();
+        box.addView(UiKit.row(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = UiKit.prefs(SettingsActivity.this).getInt("radius", 1);
+                        UiKit.prefs(SettingsActivity.this).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).apply();
+                        setRowValue(v, UiKit.radiusName(SettingsActivity.this));
+                        recreate();
+                    }
+                }));
         box.addView(UiKit.row(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {

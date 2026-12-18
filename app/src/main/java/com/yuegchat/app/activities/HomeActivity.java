@@ -58,6 +58,9 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout profileLayout;
     private View[] tabViews;
     private LinearLayout terminalLayout;
+    private LinearLayout terminalInner;
+    private LinearLayout profileInner;
+    private FrameLayout drawerAvatarFrame;
     private TextView tvName;
     private TextView tvStatus;
     private long lastBack;
@@ -80,14 +83,12 @@ public class HomeActivity extends AppCompatActivity {
                 linearLayout.addView(buildCyberTopBar());
                 FrameLayout frameLayout = new FrameLayout(this);
                 linearLayout.addView(frameLayout, new LinearLayout.LayoutParams(-1, 0, 1.0f));
-                this.chatListLayout = buildChatsPage();
-                this.communityLayout = buildCommunityPage();
-                this.terminalLayout = buildTerminalPage();
-                this.contactLayout = buildContactsPage();
-                this.momentLayout = buildMomentPage();
-                LinearLayout buildProfilePage = buildProfilePage();
-                this.profileLayout = buildProfilePage;
-                this.contentViews = new LinearLayout[]{this.chatListLayout, this.contactLayout, this.communityLayout, this.momentLayout, this.terminalLayout, buildProfilePage};
+                // 容器根因修复：build*Page() 内部把字段指向 ScrollView 的内容容器，
+                // 旧版 onCreate 又用返回值覆盖成外层容器，导致 refresh*() 把内容加在
+                // ScrollView 之后（页面不能上下滑动）。这里只用局部数组持有外层页面。
+                LinearLayout[] pages = {buildChatsPage(), buildContactsPage(),
+                        buildCommunityPage(), buildMomentPage(), buildTerminalPage(), buildProfilePage()};
+                this.contentViews = pages;
                 int i = 0;
                 while (true) {
                     LinearLayout[] linearLayoutArr = this.contentViews;
@@ -156,8 +157,6 @@ public class HomeActivity extends AppCompatActivity {
                 refreshCommunity();
                 refreshMoments();
                 refreshTerminal();
-            loadUserInfo();
-            refreshProfile();
                 refreshProfile();
             }
         } catch (Throwable t) {
@@ -251,6 +250,17 @@ public class HomeActivity extends AppCompatActivity {
         if (this.drawerName != null) this.drawerName.setText(name);
         if (this.drawerAccount != null) this.drawerAccount.setText("账号: " + this.currentAccount);
         if (this.drawerSig != null) this.drawerSig.setText(sig);
+        // 抽屉头像在 onCreate 时只建一次，资料改动后要主动刷新，否则仍是默认渐变头像
+        if (drawerAvatarFrame != null && drawerAvatarFrame.getChildCount() >= 2) {
+            try {
+                drawerAvatarFrame.removeViewAt(1);
+                View av = makeSimpleAvatar(dp(80));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(80), dp(80));
+                lp.gravity = 17;
+                av.setLayoutParams(lp);
+                drawerAvatarFrame.addView(av, 1);
+            } catch (Throwable ignored) {}
+        }
     }
 
     private LinearLayout buildDrawer() {
@@ -297,6 +307,7 @@ public class HomeActivity extends AppCompatActivity {
         layoutParams.gravity = 17;
         makeSimpleAvatar.setLayoutParams(layoutParams);
         frameLayout.addView(makeSimpleAvatar);
+        this.drawerAvatarFrame = frameLayout;
         linearLayout2.addView(frameLayout);
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(1);
@@ -398,6 +409,17 @@ public class HomeActivity extends AppCompatActivity {
         layoutParams4.setMargins(0, dp(12), 0, dp(8));
         view3.setLayoutParams(layoutParams4);
         linearLayout.addView(view3);
+        addDrawerItem(linearLayout, "插件快捷动作", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this,
+                        com.yuegchat.app.plugins.PluginHubActivity.class));
+            }
+        });
+        addDrawerItem(linearLayout, "联网服务", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class));
+            }
+        });
         addDrawerItem(linearLayout, "二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class));
@@ -583,9 +605,11 @@ public class HomeActivity extends AppCompatActivity {
     public /* synthetic */ void m59lambda$addDrawerItem$10$comyuegchatappactivitiesHomeActivity(String str, View view) {
         String label = str.replaceAll("[\\u2600-\\u27BF]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]", "").trim();
         if (label.contains("插件")) { startActivity(new Intent(this, PluginActivity.class)); return; }
-        if (label.contains("文件")) { startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class)); return; }
-        if (label.contains("钱包") || label.contains("会员")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class)); return;
+        if (label.contains("文件") || label.contains("联网")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.NetworkActivity.class)); return;
+        }
+        if (label.contains("钱包") || label.contains("会员") || label.contains("装扮")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.MemberCenterActivity.class)); return;
         }
         new android.app.AlertDialog.Builder(this).setTitle(label)
                 .setMessage("本地版未收录「" + label + "」模块（远程后端已关闭）。\n功能入口集中在「终端工具箱」。")
@@ -642,7 +666,7 @@ public class HomeActivity extends AppCompatActivity {
             return true;
         }
         if (itemId == 2131231088) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class));
+            startActivity(new Intent(this, com.yuegchat.app.ui.NetworkActivity.class));
             return true;
         }
         if (itemId == 2131231046) {
@@ -654,7 +678,7 @@ public class HomeActivity extends AppCompatActivity {
                     .setMessage("本地版没有通话信令后端，语音/视频通话不可用；可用「近场通信」在同一 Wi-Fi 或蓝牙下发消息。")
                     .setPositiveButton("去近场通信", new android.content.DialogInterface.OnClickListener() {
                         @Override public void onClick(android.content.DialogInterface d, int w) {
-                            startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+                            startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class));
                         }
                     }).setNegativeButton("取消", null).show();
             return true;
@@ -840,35 +864,38 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private LinearLayout buildTerminalPage() {
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        this.terminalLayout = linearLayout2;
-        linearLayout2.setOrientation(1);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(this.terminalLayout);
-        linearLayout.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
-        return linearLayout;
+        // 根因修复：旧版把 this.terminalLayout 同时指向「外层容器」和「ScrollView 内容」，
+        // onCreate 里再覆盖成外层容器，导致 Toolbox.build 把几十张卡片加在 ScrollView 之后，
+        // 页面只有一个占满屏的空 ScrollView → 看起来完全不能上下滑动。
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(1);
+        terminalInner = new LinearLayout(this);
+        terminalInner.setOrientation(1);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(terminalInner, new ScrollView.LayoutParams(-1, -2));
+        outer.addView(sv, new LinearLayout.LayoutParams(-1, -1));
+        return outer;
     }
 
     private LinearLayout buildProfilePage() {
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        this.profileLayout = linearLayout2;
-        linearLayout2.setOrientation(1);
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(this.profileLayout);
-        linearLayout.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
-        return linearLayout;
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(1);
+        profileInner = new LinearLayout(this);
+        profileInner.setOrientation(1);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(profileInner, new ScrollView.LayoutParams(-1, -2));
+        outer.addView(sv, new LinearLayout.LayoutParams(-1, -1));
+        return outer;
     }
 
     private void refreshTerminal() {
         // 终端工具箱页：设置中心的全部功能已整合进 Toolbox（外观 / 功能 / 权限 / 诊断 / 脚本库）
-        com.yuegchat.app.ui.Toolbox.build(this, this.terminalLayout);
+        com.yuegchat.app.ui.Toolbox.build(this, this.terminalInner);
     }
 
     private void refreshProfile() {
+        if (profileInner == null) return;
+        this.profileLayout = profileInner;
         this.profileLayout.removeAllViews();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
@@ -895,6 +922,22 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
         addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
+        addProfileRow(this.profileLayout, "🧩 我的插件", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this,
+                        com.yuegchat.app.plugins.PluginHubActivity.class));
+            }
+        });
+        addProfileRow(this.profileLayout, "🌐 联网服务", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class));
+            }
+        });
+        addProfileRow(this.profileLayout, "👑 会员中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class));
+            }
+        });
         addProfileRow(this.profileLayout, "💾 备份恢复", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda3
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -1126,6 +1169,18 @@ public class HomeActivity extends AppCompatActivity {
         textView.setTextSize(18.0f);
         textView.setTypeface(null, 1);
         linearLayout.addView(textView, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        TextView pluginEntry = new TextView(this);
+        pluginEntry.setText("🧩 插件");
+        pluginEntry.setTextColor(UiKit.accent(this));
+        pluginEntry.setTextSize(14.0f);
+        pluginEntry.setPadding(dp(12), dp(6), dp(12), dp(6));
+        pluginEntry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this,
+                        com.yuegchat.app.plugins.PluginHubActivity.class));
+            }
+        });
+        linearLayout.addView(pluginEntry);
         this.momentLayout.addView(linearLayout);
         Cursor moments = DatabaseHelper.getInstance(this).getMoments(this.currentAccount);
         boolean z = false;

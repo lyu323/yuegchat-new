@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="8" android:versionName="1.0.6-ui">
+    android:versionCode="9" android:versionName="1.0.7-ui">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -45,12 +45,16 @@
         <activity android:name="com.yuegchat.app.activities.BackupRestoreActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.QRLoginActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.ScanQRActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.activities.CameraScanActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.AccountSettingsActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.SettingsActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.WirelessActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.ShizukuActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.QRCenterActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.NearbyActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.ui.NetworkActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.ui.MemberCenterActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.plugins.PluginHubActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.ShizukuTerminalActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.UserProfileActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.plugins.PluginActivity" android:exported="false"/>

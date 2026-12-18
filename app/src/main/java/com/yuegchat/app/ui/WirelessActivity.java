@@ -17,6 +17,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.yuegchat.app.wireless.AdbBridge;
+import com.yuegchat.app.wireless.ShizukuClientProvider;
 import com.yuegchat.app.wireless.ShellHub;
 import com.yuegchat.app.wireless.WirelessAdb;
 import com.yuegchat.app.wireless.WirelessAdbService;
@@ -28,7 +29,7 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
     private final Handler h = new Handler(Looper.getMainLooper());
     private WirelessAdb w;
     private final Runnable refresh = new Runnable() {
-        @Override public void run() { renderStatus(); h.postDelayed(this, 2000L); }
+        @Override public void run() { renderStatus(); h.postDelayed(this, 3000L); }
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -56,10 +57,10 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
         setContentView(sv);
 
         box.addView(UiKit.header(this, "内置无线调试",
-                "通知栏输 6 位配对码 · 不需要电脑、不需要 Shizuku",
+                "通知栏输 6 位配对码 · 不需要电脑 · 可选 Shizuku binder",
                 new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
 
-        box.addView(UiKit.section(this, "连接状态（每 2 秒刷新）"));
+        box.addView(UiKit.section(this, "连接状态（每 3 秒刷新）"));
         LinearLayout card = UiKit.card(this);
         statusBox = new LinearLayout(this);
         statusBox.setOrientation(LinearLayout.VERTICAL);
@@ -118,6 +119,11 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                     UiKit.copy(WirelessActivity.this, "Shizuku 启动命令", ShellHub.shizukuStartCommand());
                 } }));
         addGap();
+        box.addView(UiKit.row(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.go(WirelessActivity.this, NetworkActivity.class);
+                } }));
+        addGap();
         box.addView(UiKit.row(this, "复制 adb pair / connect", "本机 IP + 当前端口生成命令", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     String ip = AdbBridge.localIp();
@@ -170,7 +176,8 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                 statusBox.addView(t);
             }
             TextView ch = UiKit.text(this,
-                    "当前执行通道：" + (w.connected ? "内置无线调试 ADB shell" : "无（基础功能不受影响）"),
+                    "当前执行通道：" + (w.connected ? "内置无线调试 ADB shell" : "无（基础功能不受影响）")
+                    + "\nShizuku binder：" + (ShizukuClientProvider.getBinder() == null ? "未送达（切回前台一次）" : "已接收"),
                     12, UiKit.TEXT_MUTED);
             ch.setPadding(0, UiKit.dp(this, 8), 0, 0);
             statusBox.addView(ch);

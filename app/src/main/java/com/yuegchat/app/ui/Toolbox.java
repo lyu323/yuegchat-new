@@ -64,7 +64,9 @@ public final class Toolbox {
                     });
             featureCard(a, root, "▣", "二维码中心", "加好友码 / 扫码登录码 / 付款码 / 自定义码", "打开",
                     go(a, QRCenterActivity.class));
-            featureCard(a, root, "📡", "近场通信", "本地局域网 + 蓝牙发消息，不经过服务器", "打开",
+            featureCard(a, root, "🌐", "联网服务", "本机即服务器 · HTTP API + TCP 长连接收发消息", "打开",
+                    go(a, NetworkActivity.class));
+            featureCard(a, root, "📡", "近场通信", "局域网 UDP 广播 + 蓝牙 RFCOMM 发消息", "打开",
                     go(a, NearbyActivity.class));
 
             // ---- 外观（原设置中心）----
@@ -73,9 +75,18 @@ public final class Toolbox {
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
                             int cur = UiKit.prefs(a).getInt("accent", 0);
-                            UiKit.prefs(a).edit().putInt("accent", (cur + 1) % 3).commit();
+                            UiKit.prefs(a).edit().putInt("accent", (cur + 1) % UiKit.ACCENT_COUNT).commit();
                             UiKit.applyTheme(a);
                             UiKit.toast(a, "已切换为「" + UiKit.accentName(a) + "」");
+                            a.recreate();
+                        }
+                    });
+            addRow(a, root, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊，全 App 卡片统一", UiKit.radiusName(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            int cur = UiKit.prefs(a).getInt("radius", 1);
+                            UiKit.prefs(a).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).commit();
+                            UiKit.toast(a, "已切换为「" + UiKit.radiusName(a) + "」");
                             a.recreate();
                         }
                     });
@@ -111,12 +122,18 @@ public final class Toolbox {
             addRow(a, root, "备份与还原", "导出 / 导入本地数据", "打开", go(a, BackupRestoreActivity.class));
             addRow(a, root, "插件管理", "安装、启用、卸载本地插件", "打开", go(a, PluginActivity.class));
             addRow(a, root, "插件开发指南", "插件结构与 API 说明", "打开", go(a, PluginDevGuideActivity.class));
+            addRow(a, root, "插件快捷动作", "聊天 / 我的 / 动态页可直接执行已装插件", "打开",
+                    go(a, com.yuegchat.app.plugins.PluginHubActivity.class));
             addRow(a, root, "插件使用说明", "安装后怎么用、哪些插件需要 Shizuku / ADB 通道", "查看",
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { showPluginGuide(a); }
                     });
             addRow(a, root, "二维码中心", "全局二维码：加好友、扫码登录、付款码", "打开",
                     go(a, QRCenterActivity.class));
+            addRow(a, root, "联网服务", "本机做成服务器，HTTP / TCP 收发消息进聊天列表", "打开",
+                    go(a, NetworkActivity.class));
+            addRow(a, root, "会员中心", "本地装扮权益、主题与圆角档位", "打开",
+                    go(a, MemberCenterActivity.class));
             addRow(a, root, "近场通信", "局域网 UDP + 蓝牙 RFCOMM 发消息", "打开",
                     go(a, NearbyActivity.class));
             addRow(a, root, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",

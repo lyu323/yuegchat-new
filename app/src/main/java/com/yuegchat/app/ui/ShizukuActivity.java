@@ -57,6 +57,9 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         renderStatus();
 
         box.addView(UiKit.section(this, "授权与执行"));
+        box.addView(UiKit.row(this, "刷新状态", "重新读取 binder / 授权 / AIDL 口径，不执行任何命令", "刷新",
+                new View.OnClickListener() { @Override public void onClick(View v) { renderStatus(); } }));
+        addGap();
         box.addView(UiKit.row(this, "一键申请授权", "调用官方 requestPermission 弹窗", "申请",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (bridge != null) bridge.requestPermission(new Runnable() {
@@ -82,6 +85,11 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                     UiKit.go(ShizukuActivity.this, WirelessActivity.class);
                 } }));
         addGap();
+        box.addView(UiKit.row(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.go(ShizukuActivity.this, NetworkActivity.class);
+                } }));
+        addGap();
         box.addView(UiKit.row(this, "复制 Shizuku 启动命令", "无线调试 shell 启动 server 用", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(ShizukuActivity.this, "Shizuku 启动命令", ShellHub.shizukuStartCommand());
@@ -102,7 +110,8 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
               + "· 若显示「binder 未送达」：在 Shizuku 里点「通过无线调试启动」，再切回本 App 前台一次。\n"
               + "· 授权走官方 requestPermission(14)，权限判定走 checkSelfPermission(15)，"
               + "命令执行走 IShizukuService.newProcess 返回的 IRemoteProcess 输出流；\n"
-              + "· 已删除「执行示例 shell」等测试入口与所有改写系统状态的命令，避免误触软重启。\n"
+              + "· 已删除「执行示例 shell」等测试入口、su 通道与所有改写系统状态的命令，避免误触软重启。\n"
+              + "· 安全策略：" + com.yuegchat.app.wireless.AdbBridge.safePolicy() + "\n"
               + "· 官方现行 server 启动入口是 nativeLibraryDir/libshizuku.so（旧版 start.sh 仅作兜底）。\n"
               + "· 已有 root 或内置无线调试 ADB shell 时，即使 Shizuku 不可用也能执行 shell。",
                 12, UiKit.TEXT_SUB));
@@ -134,7 +143,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         try {
             bridge = new ShizukuBridge(this, this);
             line("① " + bridge.summary(), bridge.serviceOnline ? UiKit.C_00E5FF : UiKit.TEXT_SUB);
-            line("② binder：" + (ShizukuClientProvider.getBinder() == null ? "未送达"
+            line("② binder：" + (ShizukuClientProvider.getBinder() == null ? "未送达（官方机制：server 在 App 进程启动时经 .shizuku provider 注入，切回本 App 前台一次即可）"
                     : "已接收（" + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
                         .format(new java.util.Date(ShizukuClientProvider.receivedAt())) + "）"), UiKit.TEXT_SUB);
             line("③ server 版本：" + (bridge.version.isEmpty() ? "未知" : bridge.version)

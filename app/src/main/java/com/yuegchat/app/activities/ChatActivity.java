@@ -200,6 +200,14 @@ public class ChatActivity extends AppCompatActivity {
             }
         });
         linearLayout2.addView(textView);
+        TextView pluginBtn = new TextView(this);
+        pluginBtn.setText("🧩");
+        pluginBtn.setTextSize(20.0f);
+        pluginBtn.setPadding(dp(8), 0, dp(8), 0);
+        pluginBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showPluginMenu(); }
+        });
+        linearLayout2.addView(pluginBtn);
         EditText editText = new EditText(this);
         this.input = editText;
         editText.setHint("输入消息...");
@@ -236,6 +244,51 @@ public class ChatActivity extends AppCompatActivity {
         });
         linearLayout2.addView(textView2);
         linearLayout.addView(linearLayout2);
+    }
+
+    /** 聊天页插件菜单：已启用插件点一下立即执行，可把文本插回输入框 */
+    private void showPluginMenu() {
+        final java.util.List<com.yuegchat.app.plugins.PluginInfo> all =
+                com.yuegchat.app.plugins.PluginActions.enabled(this);
+        if (all.isEmpty()) {
+            new android.app.AlertDialog.Builder(this).setTitle("聊天插件")
+                    .setMessage("还没有已启用的插件。
+到「终端工具箱 → 插件市场」安装后即可在这里使用。")
+                    .setPositiveButton("去插件市场", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            startActivity(new Intent(ChatActivity.this,
+                                    com.yuegchat.app.plugins.PluginMarketActivity.class));
+                        }
+                    }).setNegativeButton("取消", null).show();
+            return;
+        }
+        java.util.Collections.sort(all, new java.util.Comparator<com.yuegchat.app.plugins.PluginInfo>() {
+            @Override public int compare(com.yuegchat.app.plugins.PluginInfo a, com.yuegchat.app.plugins.PluginInfo b) {
+                String sa = com.yuegchat.app.plugins.PluginChannels.scene(a.id);
+                String sb = com.yuegchat.app.plugins.PluginChannels.scene(b.id);
+                return ("聊天".equals(sa) ? 0 : 1) - ("聊天".equals(sb) ? 0 : 1);
+            }
+        });
+        CharSequence[] items = new CharSequence[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            com.yuegchat.app.plugins.PluginInfo p = all.get(i);
+            items[i] = "[" + com.yuegchat.app.plugins.PluginChannels.scene(p.id) + "] " + p.name;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("插件快捷动作")
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        final com.yuegchat.app.plugins.PluginInfo p = all.get(w);
+                        String cur = input == null ? "" : input.getText().toString();
+                        com.yuegchat.app.plugins.PluginActions.Result r =
+                                com.yuegchat.app.plugins.PluginActions.run(ChatActivity.this, p.id, cur);
+                        if (r.insert != null && !r.insert.isEmpty() && input != null)
+                            input.setText(r.insert);
+                        if (r.toast != null && !r.toast.isEmpty()) UiKit.toast(ChatActivity.this, r.toast);
+                        if (r.message != null && !r.message.isEmpty())
+                            new android.app.AlertDialog.Builder(ChatActivity.this).setTitle(p.name)
+                                    .setMessage(r.message).setPositiveButton("关闭", null).show();
+                    }
+                }).show();
     }
 
     /* renamed from: lambda$buildInputBar$4$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */

@@ -24,6 +24,7 @@ public class UserProfileActivity extends AppCompatActivity {
     private TextView tvAccount;
     private TextView tvBigName;
     private TextView tvSig;
+    private android.widget.ImageView avatarView;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -98,11 +99,19 @@ public class UserProfileActivity extends AppCompatActivity {
         gradientDrawable.setShape(1);
         linearLayout2.setBackground(gradientDrawable);
         linearLayout2.setGravity(17);
-        TextView textView = new TextView(this);
-        textView.setText("👤");
-        textView.setTextSize(36.0f);
-        textView.setGravity(17);
-        linearLayout2.addView(textView);
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(100), dp(100)));
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            iv.setClipToOutline(true);
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+        }
+        this.avatarView = iv;
+        linearLayout2.addView(iv);
         linearLayout.addView(linearLayout2);
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(1);
@@ -228,11 +237,11 @@ public class UserProfileActivity extends AppCompatActivity {
             return;
         }
         if (str.contains("文件")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.NearbyActivity.class));
+            startActivity(new Intent(this, com.yuegchat.app.ui.NetworkActivity.class));
             return;
         }
         if (str.contains("会员") || str.contains("装扮") || str.contains("钱包")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
+            startActivity(new Intent(this, com.yuegchat.app.ui.MemberCenterActivity.class));
             return;
         }
         new android.app.AlertDialog.Builder(this).setTitle(str)
@@ -262,6 +271,13 @@ public class UserProfileActivity extends AppCompatActivity {
     private void addBarBtn(LinearLayout linearLayout, String str) {
         TextView textView = new TextView(this);
         textView.setText(str);
+        com.yuegchat.app.ui.UiKit.press(textView);
+        textView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(UserProfileActivity.this,
+                        com.yuegchat.app.ui.MemberCenterActivity.class));
+            }
+        });
         textView.setTextColor(-1);
         textView.setTextSize(13.0f);
         textView.setGravity(17);
@@ -277,34 +293,23 @@ public class UserProfileActivity extends AppCompatActivity {
     }
 
     private void loadUserInfo() {
-        String str;
-        if (this.currentAccount == null) {
-            return;
+        if (this.currentAccount == null) return;
+        com.yuegchat.app.utils.ProfileStore.Profile p =
+                com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount);
+        String name = p.name.isEmpty()
+                ? com.yuegchat.app.utils.ProfileStore.displayName(this, this.currentAccount) : p.name;
+        if (this.tvBigName != null) this.tvBigName.setText(name);
+        if (this.tvAccount != null) this.tvAccount.setText("账号: " + this.currentAccount);
+        if (this.tvSig != null) this.tvSig.setText(p.signature.isEmpty() ? "未设置个性签名" : p.signature);
+        if (this.avatarView != null) {
+            android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(p.avatar, 512);
+            this.avatarView.setImageBitmap(bmp);
         }
-        Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(this.currentAccount);
-        String str2 = this.currentAccount;
-        if (userByAccount.moveToFirst()) {
-            str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            str = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
-        } else {
-            str = "";
-        }
-        userByAccount.close();
-        TextView textView = this.tvBigName;
-        if (textView != null) {
-            textView.setText(str2);
-        }
-        TextView textView2 = this.tvAccount;
-        if (textView2 != null) {
-            textView2.setText("账号: " + this.currentAccount);
-        }
-        TextView textView3 = this.tvSig;
-        if (textView3 != null) {
-            if (str.isEmpty()) {
-                str = "未设置个性签名";
-            }
-            textView3.setText(str);
-        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        try { loadUserInfo(); } catch (Throwable ignored) {}
     }
 
     private GradientDrawable makeStroke(String str) {

@@ -98,7 +98,7 @@ public class ScanQRActivity extends AppCompatActivity {
         this.mainLayout.addView(makeGradientBtn2);
         addSpace(8);
         TextView textView3 = new TextView(this);
-        textView3.setText("支持格式：\n• YUEGCHAT_ADD:teg00000001 → 添加好友\n• YUEGCHAT:teg00000001:xxxx → 扫码登录\n• 或直接输入账号ID添加");
+        textView3.setText("内置相机解码（任意标准 QR 码）· 支持格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号\n• YUEGCHAT:账号:票据 → 扫码登录\n• 或直接输入账号 ID");
         textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(8), 0, 0);
@@ -131,25 +131,19 @@ public class ScanQRActivity extends AppCompatActivity {
         finish();
     }
 
+    /** 启动 App 内置相机扫码（ZXing core 解码），不再依赖外部扫码应用 */
     private void launchScanner() {
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission("android.permission.CAMERA") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.CAMERA"}, 4100);
+        }
         try {
-            try {
-                Intent intent = new Intent("com.google.zxing.client.android.SCAN");
-                intent.putExtra("SCAN_MODE", "QR_CODE_MODE");
-                intent.setPackage("com.google.zxing.client.android");
-                startActivityForResult(intent, SCAN_REQUEST);
-            } catch (ActivityNotFoundException unused) {
-                Intent intent2 = new Intent("com.google.zxing.client.android.SCAN");
-                intent2.putExtra("SCAN_MODE", "QR_CODE_MODE");
-                startActivityForResult(Intent.createChooser(intent2, "选择扫码应用"), SCAN_REQUEST);
-            }
-        } catch (ActivityNotFoundException unused2) {
-            new AlertDialog.Builder(this).setTitle("未找到扫码应用").setMessage("建议安装「ZXing Barcode Scanner」或使用下方手动输入功能。\n\n是否前往应用商店？").setPositiveButton("前往安装", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ScanQRActivity$$ExternalSyntheticLambda0
-                @Override // android.content.DialogInterface.OnClickListener
-                public final void onClick(DialogInterface dialogInterface, int i) {
-                    ScanQRActivity.this.m112x908ca07d(dialogInterface, i);
-                }
-            }).setNegativeButton("手动输入", (DialogInterface.OnClickListener) null).show();
+            startActivityForResult(new Intent(this, CameraScanActivity.class), SCAN_REQUEST);
+        } catch (Throwable t) {
+            new AlertDialog.Builder(this).setTitle("相机扫码不可用")
+                    .setMessage("无法打开内置相机：" + t.getClass().getSimpleName()
+                            + "\n可使用下方「手动输入扫描结果」。")
+                    .setPositiveButton("知道了", null).show();
         }
     }
 
@@ -166,7 +160,10 @@ public class ScanQRActivity extends AppCompatActivity {
     protected void onActivityResult(int i, int i2, Intent intent) {
         String stringExtra;
         super.onActivityResult(i, i2, intent);
-        if (i != SCAN_REQUEST || i2 != -1 || intent == null || (stringExtra = intent.getStringExtra("SCAN_RESULT")) == null) {
+        if (i != SCAN_REQUEST || i2 != -1 || intent == null) return;
+        stringExtra = intent.getStringExtra("SCAN_RESULT");
+        if (stringExtra == null) stringExtra = intent.getStringExtra(CameraScanActivity.EXTRA_RESULT);
+        if (stringExtra == null) {
             return;
         }
         this.manualInput.setText(stringExtra);

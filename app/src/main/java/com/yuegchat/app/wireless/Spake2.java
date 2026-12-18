@@ -133,7 +133,7 @@ public class Spake2 {
 
     private final byte[] myName, theirName;
     private final Pt maskPoint, peerMaskPoint;
-    private byte[] priv, pwdScalar, pwdHash, myMsg;
+    private byte[] priv, pwdScalar, pwdHash, pwdRaw, myMsg;
     private Cipher encCipher, decCipher;
     private long encSeq = 0, decSeq = 0;
 
@@ -149,6 +149,7 @@ public class Spake2 {
         priv = scReduce(rnd);
         leftShift3(priv);
 
+        pwdRaw = password;   // AOSP transcript 末尾用的是原始 password（6位码 + 64B exporter）
         pwdHash = sha512(password);
         byte[] w = scReduce(pwdHash);
         // password_scalar hack：把低 3 位清掉（加 L / 2L / 4L），等价于加小阶点
@@ -175,7 +176,7 @@ public class Spake2 {
 
         MessageDigest sha = sha512Digest();
         lp(sha, myName); lp(sha, theirName); lp(sha, myMsg); lp(sha, theirMsg);
-        lp(sha, dh); lp(sha, pwdHash);
+        lp(sha, dh); lp(sha, pwdRaw);
         byte[] keyMaterial = sha.digest();
 
         byte[] aesKey = hkdfSha256(keyMaterial, HKDF_INFO, 16);

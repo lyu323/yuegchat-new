@@ -32,10 +32,10 @@ public final class UiKit {
     public static final int CARD_2 = 0xFF1C2333;
     public static final int CARD_3 = 0xFF141A26;
     public static final int DIVIDER = 0xFF1E243F;
-    public static final int CYAN = 0xFF00D8C6;
-    public static final int CYAN_BRIGHT = 0xFF00E5FF;
-    public static final int BLUE = 0xFF297BFF;
-    public static final int PURPLE = 0xFF7C4DFF;
+    public static int CYAN = 0xFF00D8C6;
+    public static int CYAN_BRIGHT = 0xFF00E5FF;
+    public static int BLUE = 0xFF297BFF;
+    public static int PURPLE = 0xFF7C4DFF;
     public static final int ORANGE = 0xFFFF9100;
     public static final int DANGER = 0xFFFF3C4D;
     public static final int SUCCESS = 0xFF00E676;
@@ -92,9 +92,13 @@ public final class UiKit {
     public static int C_FFFFFF = 0xFFFFFFFF;
 
     /** 按主题色档位刷新主色，设置中心切换后调用（随后 recreate 当前页） */
+    public static final int ACCENT_COUNT = 6;
+    public static final int RADIUS_COUNT = 4;
+
     public static void applyTheme(Context c) {
-        int a = prefs(c).getInt("accent", 0);
+        int a = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
         // 先恢复默认青蓝色板
+        CYAN = 0xFF00D8C6; CYAN_BRIGHT = 0xFF00E5FF; BLUE = 0xFF297BFF; PURPLE = 0xFF7C4DFF;
         C_00D8C6 = 0xFF00D8C6;
         C_00E5FF = 0xFF00E5FF;
         C_00E676 = 0xFF00E676;
@@ -160,7 +164,21 @@ public final class UiKit {
             C_2200E5FF = 0x2269F0AE;
             C_7C4DFF = 0xFF00B0FF;
             C_6600E5FF = 0x6669F0AE;
+        } else if (a == 3 || a == 4 || a == 5) {
+            int main, bright, dim, grad;
+            if (a == 3) { main = 0xFFFF80AB; bright = 0xFFFFB2C6; dim = 0xFFFF4081; grad = 0xFFFF9100; } // 樱粉
+            else if (a == 4) { main = 0xFFFFB74D; bright = 0xFFFFD54F; dim = 0xFFFF9100; grad = 0xFFFF5252; } // 琥珀橙
+            else { main = 0xFF40C4FF; bright = 0xFF80D8FF; dim = 0xFF00B0FF; grad = 0xFF7C4DFF; } // 冰蓝
+            C_00E5FF = main; C_00F0FF = bright; C_00D8C6 = dim;
+            C_3300E5FF = (0x33000000) | (main & 0xFFFFFF);
+            C_1A00E5FF = (0x1A000000) | (main & 0xFFFFFF);
+            C_4400E5FF = (0x44000000) | (main & 0xFFFFFF);
+            C_2200E5FF = (0x22000000) | (main & 0xFFFFFF);
+            C_6600E5FF = (0x66000000) | (main & 0xFFFFFF);
+            C_7C4DFF = grad;
         }
+        CYAN = C_00D8C6; CYAN_BRIGHT = C_00E5FF; PURPLE = C_7C4DFF;
+        BLUE = (a == 1) ? 0xFFFF9100 : (a == 3 ? 0xFFFF5252 : 0xFF297BFF);
     }
 
     private UiKit() {}
@@ -185,20 +203,51 @@ public final class UiKit {
         }
     }
 
-    /** 主题强调色档位：0 青蓝 / 1 紫 / 2 绿 */
+    /** 主题强调色档位：0 青蓝 / 1 紫 / 2 绿 / 3 樱粉 / 4 琥珀 / 5 冰蓝 */
     public static int accent(Context c) {
-        int i = prefs(c).getInt("accent", 0);
-        switch (i) { case 1: return PURPLE; case 2: return SUCCESS; default: return CYAN; }
+        int i = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
+        switch (i) {
+            case 1: return 0xFFA56EFF;
+            case 2: return SUCCESS;
+            case 3: return 0xFFFF4081;
+            case 4: return 0xFFFF9100;
+            case 5: return 0xFF00B0FF;
+            default: return 0xFF00D8C6;
+        }
     }
 
     public static int accentBright(Context c) {
-        int i = prefs(c).getInt("accent", 0);
-        switch (i) { case 1: return 0xFF9C7BFF; case 2: return 0xFF69F0AE; default: return CYAN_BRIGHT; }
+        int i = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
+        switch (i) {
+            case 1: return 0xFF9C7BFF;
+            case 2: return 0xFF69F0AE;
+            case 3: return 0xFFFF80AB;
+            case 4: return 0xFFFFB74D;
+            case 5: return 0xFF40C4FF;
+            default: return CYAN_BRIGHT;
+        }
     }
 
     public static String accentName(Context c) {
-        int i = prefs(c).getInt("accent", 0);
-        switch (i) { case 1: return "霓虹紫"; case 2: return "荧光绿"; default: return "赛博青蓝"; }
+        int i = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
+        switch (i) {
+            case 1: return "霓虹紫";
+            case 2: return "荧光绿";
+            case 3: return "樱花粉";
+            case 4: return "琥珀橙";
+            case 5: return "冰川蓝";
+            default: return "赛博青蓝";
+        }
+    }
+
+    public static String radiusName(Context c) {
+        int i = prefs(c).getInt("radius", 1) % RADIUS_COUNT;
+        switch (i) { case 0: return "紧凑"; case 2: return "圆润"; case 3: return "胶囊"; default: return "标准"; }
+    }
+
+    private static float radiusScale(Context c) {
+        int i = prefs(c).getInt("radius", 1) % RADIUS_COUNT;
+        switch (i) { case 0: return 0.55f; case 2: return 1.45f; case 3: return 2.0f; default: return 1.0f; }
     }
 
     public static String textScaleName(Context c) {
@@ -250,21 +299,21 @@ public final class UiKit {
     public static GradientDrawable round(int color, int radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(c, radiusDp));
+        d.setCornerRadius(dp(c, (int) (radiusDp * radiusScale(c))));
         return d;
     }
 
     public static GradientDrawable stroke(int strokeColor, int widthDp, int radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(Color.TRANSPARENT);
-        d.setCornerRadius(dp(c, radiusDp));
+        d.setCornerRadius(dp(c, (int) (radiusDp * radiusScale(c))));
         d.setStroke(dp(c, widthDp), strokeColor);
         return d;
     }
 
     public static GradientDrawable gradient(int c1, int c2, int radiusDp, Context c) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{c1, c2});
-        d.setCornerRadius(dp(c, radiusDp));
+        d.setCornerRadius(dp(c, (int) (radiusDp * radiusScale(c))));
         return d;
     }
 

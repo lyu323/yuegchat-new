@@ -102,3 +102,31 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
   市场与管理页显示标签，安装后弹「怎么用」，管理页加「使用」按钮与说明
 - **近场通信** `NearbyActivity` + `LanHub`（UDP 47831 广播发现/单播文本）
   + `BtHub`（已配对设备 RFCOMM）：局域网与蓝牙发消息，纯本地不经过服务器
+
+## 1.0.7-ui 修复（扫码 / 滚动 / 资料同步 / 联网服务 / 插件 / 主题）
+- **内置相机扫码**：接入 ZXing core 3.5.3，Camera1 预览 + MultiFormatReader 解码，
+  ScanQRActivity 不再依赖外部 ZXing App（修「没有应用可执行此操作」），保留手动输入兜底。
+- **滚动根因修复**：build*Page() 把字段指向 ScrollView 内容容器，onCreate 又用返回值覆盖成
+  外层容器，refresh*() 把内容加在 ScrollView 之后 → 消息/联系人/社区/动态/终端/我的 6 个页面
+  全部不能上下滑。改为用局部数组持有外层页面，字段保持内容容器。
+- **资料全局同步**：抽屉头像改为随 loadUserInfo 重建、UserProfileActivity 头像/名字/签名
+  读 ProfileStore 且 onResume 刷新；本地访客缺行自动 INSERT 逻辑保留。
+- **联网服务（重做）**：LocalNetworkServer 把本机做成服务器，47832 HTTP API
+  （/、/api/status、/api/peers、/api/messages、/api/message、/api/friend）+ 47833 TCP
+  JSON 行协议（hello/msg/ping）；LocalNetworkClient 连接远端；NetworkActivity 提供开关、
+  复制地址、连接远端、TCP/HTTP 发送。收到的消息写入 messages 表并自动建好友，
+  「消息」页能直接看到并回聊。局域网/端口映射后公网皆可用，无外部云服务器。
+- **会员中心**：新增 MemberCenterActivity，修「点会员中心却跳二维码中心」；
+  钱包/装扮/会员统一到会员中心，文件/联网统一到联网服务。
+- **主题外观**：6 套强调色（赛博青蓝/霓虹紫/荧光绿/樱花粉/琥珀橙/冰川蓝）
+  + 4 档卡片圆角（紧凑/标准/圆润/胶囊），全 App 卡片与按钮统一生效。
+- **插件**：市场扩到 32 个，按「终端/聊天/我的/动态/二维码联网」场景标记；
+  新增 PluginActions 动作引擎与 PluginHubActivity，聊天页 🧩、我的页、动态页、抽屉、
+  工具箱都能直接执行插件（插入文本/统计/切主题/发动态/生成码/只读 shell 等），
+  不再全挤在终端用。
+- **Shizuku/无线调试继续优化**：配对 transcript 末尾按 AOSP 改用原始 password
+  （6 位码 + 64B exporter）而非 SHA512(password)；删除 ShizukuBridge 残留的 su 通道与
+  「跑 echo 探通道」的测试 shell；状态说明补官方 binder 注入机制与只读安全策略；
+  刷新频率 2s→3s，新增刷新状态/联网服务入口。
+- **软重启再加固**：su 通道默认关闭 + 30s 缓存、只读白名单逐段校验、危险命令黑名单，
+  全工程已无自动触发的 su / reboot / adbd 重启命令。
