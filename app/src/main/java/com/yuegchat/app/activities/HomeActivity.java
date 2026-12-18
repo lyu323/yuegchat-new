@@ -577,7 +577,7 @@ public class HomeActivity extends AppCompatActivity {
         }
         Intent intent = new Intent("android.intent.action.SEND");
         intent.setType("text/plain");
-        intent.putExtra("android.intent.extra.TEXT", "加入YUegChat！我的账号：" + this.currentAccount + "\n下载：https://yuegchat.huanyu1823.asia");
+        intent.putExtra("android.intent.extra.TEXT", "加入YUegChat！我的账号：" + this.currentAccount + "\n下载：http://127.0.0.1");
         startActivity(Intent.createChooser(intent, "分享邀请"));
         return true;
     }

@@ -69,6 +69,7 @@ jobs:
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
           cp build.log ci-failure.log 2>/dev/null || true
-          git add -f ci-failure.log
+          cp YUegChat-全新版.apk ci-apk.bin 2>/dev/null || true
+          git add -f ci-failure.log ci-apk.bin
           git commit -m "CI 失败日志 [skip ci]" || echo 无变更
           git push || true

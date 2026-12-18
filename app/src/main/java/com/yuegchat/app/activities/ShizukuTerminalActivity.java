@@ -31,7 +31,7 @@ import org.json.JSONObject;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ShizukuTerminalActivity extends AppCompatActivity {
-    private static final String SERVER_URL = "http://yuegchat.huanyu1823.asia";
+    private static final String SERVER_URL = "http://127.0.0.1";
     private EditText input;
     private ScrollView outScroll;
     private TextView output;
@@ -539,7 +539,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         /* renamed from: lambda$run$2$com-yuegchat-app-activities-ShizukuTerminalActivity$1, reason: not valid java name */
         public /* synthetic */ void m141x67c98a40() {
             try {
-                HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("http://yuegchat.huanyu1823.asia/api/app_sync").openConnection();
+                HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("http://127.0.0.1/api/app_sync").openConnection();
                 httpURLConnection.setRequestMethod("POST");
                 httpURLConnection.setRequestProperty("Content-Type", "application/json");
                 httpURLConnection.setDoOutput(true);
@@ -599,7 +599,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
     public void syncOutput(String str) {
         try {
             String jSONObject = new JSONObject().put("output", str).toString();
-            HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("http://yuegchat.huanyu1823.asia/api/app_sync").openConnection();
+            HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("http://127.0.0.1/api/app_sync").openConnection();
             httpURLConnection.setRequestMethod("POST");
             httpURLConnection.setRequestProperty("Content-Type", "application/json");
             httpURLConnection.setDoOutput(true);
