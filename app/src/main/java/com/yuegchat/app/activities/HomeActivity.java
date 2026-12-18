@@ -945,6 +945,7 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
         addProfileRow(this.profileLayout, "🚪 退出登录", new HomeActivity$$ExternalSyntheticLambda22(this));
+        try { UiKit.applyTextScale(this, profileLayout); } catch (Throwable ignored) {}
     }
 
     /* renamed from: lambda$refreshProfile$19$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */

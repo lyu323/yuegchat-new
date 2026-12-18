@@ -187,6 +187,8 @@ public final class Toolbox {
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);
+            // 工具箱在 onResume 动态重建，App 的 onActivityCreated 字号钩子覆盖不到
+            try { UiKit.applyTextScale(a, root); } catch (Throwable ignored) {}
         } catch (Throwable t) {
             android.util.Log.e("YUegChat", "Toolbox.build", t);
             TextView tv = UiKit.text(a, "工具箱加载失败：" + android.util.Log.getStackTraceString(t),
