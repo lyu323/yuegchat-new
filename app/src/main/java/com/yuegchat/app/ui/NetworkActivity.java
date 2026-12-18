@@ -137,7 +137,7 @@ public class NetworkActivity extends Activity
         String s = msgInput.getText().toString().trim();
         if (s.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         if (!client.isConnected()) { UiKit.toast(this, "请先连接远端服务"); return; }
-        if (client.send("", s)) { msgInput.setText(); log("我 → " + client.host() + "：" + s); }
+        if (client.send("", s)) { msgInput.setText(""); log("我 → " + client.host() + "：" + s); }
         else UiKit.toast(this, "发送失败");
     }
 

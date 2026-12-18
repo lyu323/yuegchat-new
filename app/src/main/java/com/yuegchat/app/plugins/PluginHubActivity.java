@@ -23,8 +23,8 @@ public class PluginHubActivity extends Activity {
         sv.setBackgroundColor(UiKit.BG);
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = UiKit.dp(this, 16);
-        box.setPadding(p, UiKit.dp(this, 24), p, UiKit.dp(this, 40));
+        int pad = UiKit.dp(this, 16);
+        box.setPadding(pad, UiKit.dp(this, 24), pad, UiKit.dp(this, 40));
         sv.addView(box, new ScrollView.LayoutParams(-1, -2));
         setContentView(sv);
 
