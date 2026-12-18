@@ -63,6 +63,7 @@ public class PostMomentActivity extends AppCompatActivity {
         linearLayout2.setOrientation(0);
         String[] strArr = {"🌍 公开", "👥 好友", "🔒 私密"};
         for (int i = 0; i < 3; i++) {
+            final int idx = i;
             TextView textView3 = new TextView(this);
             textView3.setText(strArr[i]);
             textView3.setTextSize(12.0f);
@@ -73,7 +74,7 @@ public class PostMomentActivity extends AppCompatActivity {
             textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.PostMomentActivity$$ExternalSyntheticLambda0
                 @Override // android.view.View.OnClickListener
                 public final void onClick(View view3) {
-                    PostMomentActivity.this.m98lambda$onCreate$0$comyuegchatappactivitiesPostMomentActivity(i, linearLayout2, view3);
+                    PostMomentActivity.this.m98lambda$onCreate$0$comyuegchatappactivitiesPostMomentActivity(idx, linearLayout2, view3);
                 }
             });
             if (i == 0) {

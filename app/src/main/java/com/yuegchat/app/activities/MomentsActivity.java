@@ -76,6 +76,7 @@ public class MomentsActivity extends AppCompatActivity {
         linearLayout3.setBackgroundColor(Color.parseColor("#141A26"));
         linearLayout3.setPadding(dp(8), dp(6), dp(8), dp(8));
         for (int i = 0; i < this.filterLabels.length; i++) {
+            final int idx = i;
             TextView textView4 = new TextView(this);
             textView4.setText(this.filterLabels[i]);
             textView4.setTextSize(12.0f);
@@ -86,7 +87,7 @@ public class MomentsActivity extends AppCompatActivity {
             textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda3
                 @Override // android.view.View.OnClickListener
                 public final void onClick(View view) {
-                    MomentsActivity.this.m93lambda$onCreate$2$comyuegchatappactivitiesMomentsActivity(i, view);
+                    MomentsActivity.this.m93lambda$onCreate$2$comyuegchatappactivitiesMomentsActivity(idx, view);
                 }
             });
             linearLayout3.addView(textView4);
