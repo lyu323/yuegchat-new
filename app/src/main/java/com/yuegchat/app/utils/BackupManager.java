@@ -40,7 +40,7 @@ public class BackupManager {
         Code decompiled incorrectly, please refer to instructions dump.
     */
     public static void exportData(Context context, BackupCallback backupCallback) {
-        String accountId;
+        String accountId = "";
         String str;
         String str2;
         Cursor rawQuery;
