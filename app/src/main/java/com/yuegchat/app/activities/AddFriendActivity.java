@@ -43,6 +43,22 @@ public class AddFriendActivity extends AppCompatActivity {
         setContentView(scrollView);
         this.mainLayout.setAlpha(0.0f);
         this.mainLayout.animate().alpha(1.0f).setDuration(500L).start();
+        // 返回条：与设置中心 / 无线调试页一致的中文顶栏
+        LinearLayout back = new LinearLayout(this);
+        back.setOrientation(0);
+        back.setGravity(16);
+        back.setPadding(0, 0, 0, UiKit.dp(this, 12));
+        TextView bt = new TextView(this);
+        bt.setText("‹  返回");
+        bt.setTextSize(15.0f);
+        bt.setTextColor(UiKit.accent(this));
+        bt.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
+        bt.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        UiKit.press(bt);
+        back.addView(bt);
+        this.mainLayout.addView(back, new LinearLayout.LayoutParams(-1, -2));
         addTitle("添加好友");
         addSpace(20);
         addSectionLabel("🔍 搜索账号");
@@ -159,8 +175,19 @@ public class AddFriendActivity extends AppCompatActivity {
         textView.setTextColor(UiKit.C_00E5FF);
         textView.setGravity(17);
         linearLayout.addView(textView, mt(12));
+        TextView tip = new TextView(this);
+        tip.setText("用对方 YUegChat「扫描添加」扫此码即可\n标准 QR 码 · 纠错等级 H · 支持任意扫码器");
+        tip.setTextColor(UiKit.C_868FB8);
+        tip.setTextSize(11.0f);
+        tip.setGravity(17);
+        linearLayout.addView(tip, mt(10));
         builder.setView(linearLayout);
         builder.setPositiveButton("关闭", (DialogInterface.OnClickListener) null);
+        builder.setNeutralButton("复制邀请内容", new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                UiKit.copy(AddFriendActivity.this, "邀请内容", "YUEGCHAT_ADD:" + accountId);
+            }
+        });
         builder.show();
     }
 

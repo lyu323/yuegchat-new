@@ -75,6 +75,11 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                 new View.OnClickListener() { @Override public void onClick(View v) { diagnose(); } }));
 
         box.addView(UiKit.section(this, "启动与联动"));
+        box.addView(UiKit.row(this, "一键启动 Shizuku 服务", "经当前 shell 通道执行 start.sh，无需打开其他 App", "启动",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { startServer(); }
+                }));
+        gap();
         box.addView(UiKit.row(this, "去内置无线调试", "不依赖 Shizuku 直接拿 ADB shell", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(ShizukuActivity.this, WirelessActivity.class);
@@ -141,6 +146,26 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
             line("⑥ 当前通道：" + (ShellHub.hasRoot() ? "已有 root：su -c" : (bridge.granted ? "Shizuku shell" : "待获取")),
                     UiKit.TEXT_SUB);
         } catch (Throwable t) { line("检测异常：" + t.getClass().getSimpleName(), UiKit.DANGER); }
+    }
+
+    private void gap() {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1, UiKit.dp(this, 8)));
+        box.addView(v);
+    }
+
+    private void startServer() {
+        onLog("$ 启动 Shizuku 服务…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String r = ShellHub.startShizuku(ShizukuActivity.this);
+                h.post(new Runnable() { @Override public void run() {
+                    onLog(r);
+                    UiKit.toast(ShizukuActivity.this, r);
+                    renderStatus();
+                } });
+            }
+        }, "start-shizuku").start();
     }
 
     private void testShell() {

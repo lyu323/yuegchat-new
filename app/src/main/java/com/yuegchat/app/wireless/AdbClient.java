@@ -55,8 +55,11 @@ public class AdbClient implements Closeable {
             out = new DataOutputStream(tls.getOutputStream());
             useTls = true;
             m = read();
-        } else if (m.command == A_AUTH) {
-            if (tlsOnly) throw new Exception("该端口要求 TLS，需先完成无线调试配对");
+        }
+        // 关键修复：A_STLS 建立 TLS 之后，adbd 仍会走 A_AUTH 挑战。
+        // 旧代码只在明文分支处理 A_AUTH，TLS 分支直接要求 CNXN，
+        // 导致"配对成功但 shell 通道拿不到"——这就是内置无线调试没效果的第二个根因。
+        if (m.command == A_AUTH) {
             if (m.arg0 != ADB_AUTH_TOKEN) throw new Exception("非 A_AUTH TOKEN");
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(m.data));
             m = read();

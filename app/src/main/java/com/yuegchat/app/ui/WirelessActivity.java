@@ -83,6 +83,22 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                 } }));
 
         box.addView(UiKit.section(this, "系统入口与命令"));
+        box.addView(UiKit.row(this, "一键启动 Shizuku 服务", "配对后用 ADB shell 直接启动 server", "启动",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        UiKit.toast(WirelessActivity.this, "正在启动…");
+                        new Thread(new Runnable() {
+                            @Override public void run() {
+                                final String r = ShellHub.startShizuku(WirelessActivity.this);
+                                h.post(new Runnable() { @Override public void run() {
+                                    onLog(r);
+                                    UiKit.toast(WirelessActivity.this, r);
+                                } });
+                            }
+                        }, "start-shizuku").start();
+                    }
+                }));
+        addGap();
         box.addView(UiKit.row(this, "开发者选项", "打开系统开发者设置", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     new AdbBridge(WirelessActivity.this, null).openDeveloperSettings();

@@ -41,7 +41,9 @@ public class AdbPairingClient {
         DataOutputStream out = new DataOutputStream(ssl.getOutputStream());
 
         byte[] km = AdbKey.exportKeyingMaterial(ssl, LABEL, null, 64);
-        if (km == null || km.length != 64) throw new Exception("TLS exporter 不可用（需 Android 11+ Conscrypt）");
+        if (km == null || km.length != 64)
+            throw new Exception("TLS exporter 不可用：" + (AdbKey.lastExporterError.isEmpty()
+                    ? "系统未提供 android.net.ssl.SSLSockets（需 Android 11+）" : AdbKey.lastExporterError));
         byte[] codeB = code.getBytes("UTF-8");
         byte[] password = Arrays.copyOf(codeB, codeB.length + km.length);
         System.arraycopy(km, 0, password, codeB.length, km.length);

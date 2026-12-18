@@ -150,7 +150,23 @@ public class PluginManager {
     }
 
     public void startPlugin(PluginInfo pluginInfo) {
-        Log.d(TAG, "Starting plugin: " + pluginInfo.name);
+        if (pluginInfo == null) return;
+        try {
+            File script = new File(pluginInfo.folderPath,
+                    pluginInfo.entry == null ? "main.js" : pluginInfo.entry);
+            String body = script.exists() ? readEntryText(script) : "";
+            Log.i(TAG, "启动插件「" + pluginInfo.name + "」：" + body.length() + " 字节脚本，"
+                    + (body.contains("onLoad") ? "含 onLoad 入口" : "未声明 onLoad"));
+        } catch (Throwable t) { Log.w(TAG, "插件启动检查失败：" + t); }
+    }
+
+    private String readEntryText(File f) throws java.io.IOException {
+        BufferedReader r = new BufferedReader(new java.io.InputStreamReader(new FileInputStream(f), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        r.close();
+        return sb.toString();
     }
 
     public void stopPlugin(PluginInfo pluginInfo) {

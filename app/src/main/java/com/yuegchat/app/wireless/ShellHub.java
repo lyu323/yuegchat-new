@@ -102,6 +102,16 @@ public final class ShellHub {
         return all;
     }
 
+    /** 用当前可用 shell 通道一键启动 Shizuku server（不需要打开其他 App） */
+    public static String startShizuku(Context c) {
+        String r = exec(c, shizukuStartCommand(), 20000);
+        if (r == null) return "无输出";
+        if (r.contains("SHIZUKU_STARTED")) return "✔ 已启动 Shizuku 服务，切回本 App 前台一次等待 binder 送达";
+        if (r.contains("NO_START_SCRIPT_FOUND"))
+            return "未找到 start.sh：请先在 Shizuku 里点一次「通过无线调试启动」生成脚本，或用无线调试页配对后重试";
+        return r.trim().isEmpty() ? "已提交启动命令（无输出），请切回本 App 前台查看 binder 状态" : r.trim();
+    }
+
     /** 内置无线调试启动 Shizuku server 的标准命令（供复制/执行） */
     public static String shizukuStartCommand() {
         return AdbBridge.shizukuStartCommand();

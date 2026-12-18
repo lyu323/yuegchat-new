@@ -25,6 +25,17 @@ public class QRLoginActivity extends AppCompatActivity {
         linearLayout.setPadding(40, 80, 40, 32);
         linearLayout.setGravity(1);
         setContentView(linearLayout);
+        TextView back = new TextView(this);
+        back.setText("‹  返回");
+        back.setTextSize(15.0f);
+        back.setTextColor(UiKit.accent(this));
+        back.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        UiKit.press(back);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        linearLayout.addView(back, blp);
         TextView textView = new TextView(this);
         textView.setText("扫码登录");
         textView.setTextSize(24.0f);
@@ -33,7 +44,7 @@ public class QRLoginActivity extends AppCompatActivity {
         textView.setGravity(17);
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
-        textView2.setText("使用其他设备的YUegChat扫描此二维码登录");
+        textView2.setText("标准 QR 码 · 纠错等级 H · 可用任意扫码器识别");
         textView2.setTextColor(UiKit.C_66FFFFFF);
         textView2.setTextSize(13.0f);
         textView2.setGravity(17);

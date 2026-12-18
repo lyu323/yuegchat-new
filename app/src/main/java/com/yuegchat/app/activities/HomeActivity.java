@@ -805,78 +805,8 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void refreshTerminal() {
-        this.terminalLayout.removeAllViews();
-        TextView textView = new TextView(this);
-        textView.setText("🖥 终端工具箱");
-        textView.setTextColor(Color.parseColor(WHITE));
-        textView.setTextSize(20.0f);
-        textView.setTypeface(null, 1);
-        textView.setPadding(dp(16), dp(16), dp(16), dp(8));
-        this.terminalLayout.addView(textView);
-        addTerminalCard("🖥 图形终端", "对接Termux/自研终端控制台", new HomeActivity$$ExternalSyntheticLambda20(this));
-        addTerminalCard("⚙️ Shizuku工具箱", "Shizuku权限管理、ADB Shell", new HomeActivity$$ExternalSyntheticLambda20(this));
-        addTerminalCard("🧩 插件市场", "安装、管理自定义JS插件", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda4
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m79xab6be06d(view);
-            }
-        });
-        addTerminalCard("📜 运维脚本库", "一键执行常用玩机命令", null);
-    }
-
-    /* renamed from: lambda$refreshTerminal$15$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
-    public /* synthetic */ void m79xab6be06d(View view) {
-        startActivity(new Intent(this, (Class<?>) PluginActivity.class));
-    }
-
-    private void addTerminalCard(final String str, String str2, View.OnClickListener onClickListener) {
-        if (onClickListener == null) {
-            onClickListener = new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda10
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
-                    HomeActivity.this.m60x49d30502(str, view);
-                }
-            };
-        }
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(0);
-        linearLayout.setGravity(16);
-        linearLayout.setPadding(dp(20), dp(18), dp(20), dp(18));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor(BG_CARD));
-        gradientDrawable.setCornerRadius(dp(16));
-        gradientDrawable.setStroke(1, UiKit.C_1A00D8C6);
-        linearLayout.setBackground(gradientDrawable);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams.setMargins(dp(14), dp(6), dp(14), dp(6));
-        linearLayout.setLayoutParams(layoutParams);
-        linearLayout.setOnClickListener(onClickListener);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextColor(Color.parseColor(CYAN));
-        textView.setTextSize(16.0f);
-        textView.setTypeface(null, 1);
-        linearLayout2.addView(textView);
-        TextView textView2 = new TextView(this);
-        textView2.setText(str2);
-        textView2.setTextColor(Color.parseColor(GRAY_SUB));
-        textView2.setTextSize(12.0f);
-        textView2.setPadding(0, dp(4), 0, 0);
-        linearLayout2.addView(textView2);
-        linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        TextView textView3 = new TextView(this);
-        textView3.setText(">");
-        textView3.setTextColor(Color.parseColor(CYAN));
-        textView3.setTextSize(20.0f);
-        linearLayout.addView(textView3);
-        this.terminalLayout.addView(linearLayout);
-    }
-
-    /* renamed from: lambda$addTerminalCard$16$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
-    public /* synthetic */ void m60x49d30502(String str, View view) {
-        Toast.makeText(this, str + "开发中", 0).show();
+        // 终端工具箱页：设置中心的全部功能已整合进 Toolbox（外观 / 功能 / 权限 / 诊断 / 脚本库）
+        com.yuegchat.app.ui.Toolbox.build(this, this.terminalLayout);
     }
 
     private void refreshProfile() {

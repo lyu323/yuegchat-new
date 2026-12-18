@@ -121,8 +121,13 @@ public class WirelessAdb {
                 String host = "127.0.0.1";
                 try {
                     InetAddress a = i.getHost();
-                    if (a != null && (a.isLoopbackAddress() || isLocal(a)))
-                        host = a.getHostAddress();
+                    if (a != null && (a.isLoopbackAddress() || isLocal(a))) {
+                        String got = a.getHostAddress();
+                        // mDNS 偶尔给出公网/隧道地址，忽略并回落到回环
+                        if (got != null && (got.startsWith("127.") || got.startsWith("192.168.")
+                                || got.startsWith("10.") || got.startsWith("172.") || isLocalAddr(got)))
+                            host = got;
+                    }
                 } catch (Throwable ignored) {}
                 if (isPair) {
                     pairingPort = p; pairingSeenAt = System.currentTimeMillis(); pairingHost = host;
@@ -171,21 +176,40 @@ public class WirelessAdb {
 
     public List<String> hostCandidates() {
         List<String> r = new ArrayList<String>();
-        // mDNS 广播出来的地址优先（adbd pairing server 常只绑该地址或 [::] ）
-        if (!pairingHost.equals("127.0.0.1")) r.add(pairingHost);
+        // 只保留本机真实地址：此前把 NetworkInterface 枚举到的公网/隧道地址（如 40.x）
+        // 也当成候选，日志里出现十几个无效连接尝试，配对必然超时。
+        if (isLocalAddr(pairingHost)) r.add(pairingHost);
         r.add("127.0.0.1");
         r.add("::1");
         r.add("localhost");
         try {
             for (Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
-                for (Enumeration<InetAddress> x = e.nextElement().getInetAddresses(); x.hasMoreElements();) {
+                NetworkInterface ni = e.nextElement();
+                for (Enumeration<InetAddress> x = ni.getInetAddresses(); x.hasMoreElements();) {
                     InetAddress a = x.nextElement();
-                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()
-                            && !r.contains(a.getHostAddress())) r.add(a.getHostAddress());
+                    if (!(a instanceof java.net.Inet4Address) || a.isLoopbackAddress()) continue;
+                    String ip = a.getHostAddress();
+                    if (ip == null || ip.startsWith("0.") || !isLocalAddr(ip) || r.contains(ip)) continue;
+                    r.add(ip);
                 }
             }
         } catch (Throwable ignored) {}
         return r;
+    }
+
+    /** adbd 只在本机监听，排除公网/运营商隧道地址与明显非本机地址 */
+    private static boolean isLocalAddr(String ip) {
+        if (ip == null || ip.isEmpty()) return false;
+        if (ip.equals("127.0.0.1") || ip.equals("::1") || ip.equals("localhost")) return false;
+        try {
+            for (Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
+                for (Enumeration<InetAddress> x = e.nextElement().getInetAddresses(); x.hasMoreElements();) {
+                    InetAddress a = x.nextElement();
+                    if (a.getHostAddress() != null && a.getHostAddress().equals(ip)) return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     /** 用通知栏输入的配对码完成配对：实扫端口 + 多地址 + 快速失败重试 */
@@ -238,16 +262,16 @@ public class WirelessAdb {
                         say("✘ " + host + ":" + p + " 握手成功但密钥协商失败：配对码可能错误");
                     }
                     if (m.contains("TLS exporter") || m.contains("exporter")) {
-                        lastResult = "TLS 密钥导出不可用（需 Android 11+ Conscrypt）；本版提权无需此通道，可忽略配对失败";
+                        lastResult = "TLS exporter 失败：" + AdbKey.lastExporterError;
                     }
                 }
             }
         }
-        if (lastResult.startsWith("TLS 密钥导出不可用")) { say("✘ " + lastResult); return false; }
+        if (lastResult.startsWith("TLS exporter 失败")) { say("✘ " + lastResult); return false; }
         lastResult = handshake
                 ? "配对码错误：端口与 TLS 握手都正常，请重新打开「使用配对码配对设备」拿新码"
-                : "可选通道配对未完成（系统弹窗关闭后 adbd 不再监听配对端口，且 /proc/net/tcp 对普通 App 有 UID 过滤）。"
-                  + "本版提权已不依赖此通道，可直接回「一键提权」；需要备用通道时保持弹窗打开再点通知的「重新搜索」";
+                : "配对未完成：请打开「开发者选项 → 无线调试 → 使用配对码配对设备」并保持弹窗不关，"
+                  + "确认码为 6 位后点通知的「重新搜索」再输一次";
         say("✘ " + lastResult);
         return false;
     }

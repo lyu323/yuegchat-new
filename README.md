@@ -51,3 +51,25 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
 - **全代码排查**：45 色板最后一处字面量收敛、顶栏与选中态跟随主题色、
   空状态提亮、顶栏按压反馈；修复 Shizuku 终端页 1.5s 无限轮询的 Handler 泄漏与
   后端关闭后的无效 HTTP 同步请求；三个 Handler 均有生命周期清理
+
+## 1.0.5-ui 工具箱整合与核心修复
+- **终端工具箱页整合设置中心全部功能**（`ui/Toolbox.java`）：快捷工具 4 卡（图形终端 /
+  Shizuku 工具箱 / 插件市场 / 运维脚本库）全部接上真实功能；外观、功能入口、通道与权限、
+  诊断、关于分组；统一主题色与按压反馈
+- **内置无线调试根因修复**：`AdbKey.exportKeyingMaterial` 改为优先 Android 11+ 公开 API
+  `android.net.ssl.SSLSockets`（旧版只反射 hidden API `com.android.org.conscrypt.Conscrypt`，
+  被非 SDK 接口限制挡住 → 日志 "TLS exporter 不可用"）；`AdbClient` 补上 A_STLS 之后的
+  A_AUTH 挑战处理（旧版 TLS 分支直接要 CNXN，配对成功也拿不到 shell）；
+  `hostCandidates` 只保留本机真实地址，去掉公网/隧道地址无效尝试；真实异常原因替代
+  从提权项目误搬的兜底文案
+- **Shizuku 增强**：新增「一键启动 Shizuku 服务」经当前 shell 通道执行 start.sh
+  （`ShellHub.startShizuku`），启动命令去掉 `adb shell` 前缀并做多路径探测
+- **二维码**：新增 `utils/QRCode.java` 真正的 QR Model 2 编码器（byte 模式、纠错 H、
+  自动版本、RS 纠错、8 掩码选优、格式/版本信息、定位/校正/时序图案）；
+  `QRCodeGenerator` 重写绘制（4 模块静区、logo 缩至 1/8）；扫码结果支持
+  `YUEGCHAT_ADD:` / `yuegchat://add?account=` / `YUEGCHAT:` 协议与 teg 账号格式校验
+- **插件**：市场扩到 14 个内置插件，每个生成独立 plugin.json 与 main.js；
+  `YuegPluginBridge.execShell` 改为经 ShellHub 真执行（保留危险命令黑名单）；
+  `PluginManager.startPlugin` 读脚本并输出中文状态
+- **其他 UI**：添加好友页 / 扫码登录页补返回按钮；运维脚本库 10 组命令可实际执行；
+  清理死代码与无效轮询

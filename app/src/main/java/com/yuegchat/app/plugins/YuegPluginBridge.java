@@ -33,7 +33,11 @@ public class YuegPluginBridge {
                 return "Error: Command blocked for security";
             }
         }
-        return (this.pluginInfo.permissions == null || !this.pluginInfo.permissions.contains("shizuku.shell")) ? "Error: Plugin lacks shizuku.shell permission" : "Shell command executed (mock)";
+        if (this.pluginInfo.permissions == null || !this.pluginInfo.permissions.contains("shizuku.shell"))
+            return "插件缺少 shizuku.shell 权限";
+        // 真执行：走 ShellHub 的 root / Shizuku / 内置无线调试 ADB shell 三级通道
+        String r = com.yuegchat.app.wireless.ShellHub.exec(this.context, str, 15000);
+        return r == null ? "无可用 shell 通道" : r.trim();
     }
 
     public void toast(String str) {

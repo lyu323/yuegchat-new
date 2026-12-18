@@ -173,8 +173,13 @@ public class AdbBridge {
         return "adb pair " + ip + ":" + port + (code.isEmpty() ? "" : " " + code);
     }
     public static String connectCommand(String ip, int port) { return "adb connect " + ip + ":" + port; }
+    /** 可直接丢进 ADB shell 执行的启动脚本（不含 adb shell 前缀，供 App 内通道调用） */
     public static String shizukuStartCommand() {
-        return "adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh";
+        return "for f in /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh "
+             + "/data/user_de/0/moe.shizuku.privileged.api/start.sh "
+             + "/data/local/tmp/shizuku/start.sh; do "
+             + "if [ -f \"$f\" ]; then sh \"$f\" && echo SHIZUKU_STARTED && exit 0; fi; done; "
+             + "echo NO_START_SCRIPT_FOUND";
     }
 
     /**

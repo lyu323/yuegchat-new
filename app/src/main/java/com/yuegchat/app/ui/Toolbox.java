@@ -1,0 +1,323 @@
+package com.yuegchat.app.ui;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.yuegchat.app.activities.BackupRestoreActivity;
+import com.yuegchat.app.activities.ShizukuTerminalActivity;
+import com.yuegchat.app.plugins.PluginActivity;
+import com.yuegchat.app.plugins.PluginDevGuideActivity;
+import com.yuegchat.app.plugins.PluginMarketActivity;
+import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.wireless.ShellHub;
+
+import java.io.File;
+
+/**
+ * 「终端工具箱」页构建器：把设置中心的全部功能搬到这里，统一分组、卡片、主题色与按压反馈。
+ * 纯代码 UI，与原有界面风格一致；所有入口都是 App 内已有能力，无新增外部依赖。
+ */
+public final class Toolbox {
+
+    private Toolbox() {}
+
+    public static void build(final Activity a, LinearLayout root) {
+        if (a == null || root == null) return;
+        root.removeAllViews();
+        try {
+            root.setBackgroundColor(UiKit.BG);
+            int pad = UiKit.dp(a, 16);
+            root.setPadding(pad, UiKit.dp(a, 18), pad, UiKit.dp(a, 32));
+
+            // 页头
+            LinearLayout head = new LinearLayout(a);
+            head.setOrientation(LinearLayout.VERTICAL);
+            head.setBackground(UiKit.round(UiKit.CARD_2, 16, a));
+            head.setPadding(UiKit.dp(a, 18), UiKit.dp(a, 20), UiKit.dp(a, 18), UiKit.dp(a, 20));
+            TextView t = UiKit.text(a, "🖥  终端工具箱", 22, UiKit.TEXT);
+            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            head.addView(t);
+            TextView sub = UiKit.text(a, "外观 · 功能 · 权限 · 诊断 · 脚本，全部本地运行不联网", 12, UiKit.TEXT_MUTED);
+            sub.setPadding(0, UiKit.dp(a, 6), 0, 0);
+            head.addView(sub);
+            root.addView(head);
+
+            // ---- 快捷工具（图二原有 4 张卡片，全部接上真实功能）----
+            root.addView(UiKit.section(a, "快捷工具"));
+            featureCard(a, root, "🖥", "图形终端", "对接 Termux / 自研终端控制台", "打开",
+                    go(a, ShizukuTerminalActivity.class));
+            featureCard(a, root, "⚙", "Shizuku 工具箱", "binder 接收 · 官方授权弹窗 · ADB Shell", "打开",
+                    go(a, ShizukuActivity.class));
+            featureCard(a, root, "🧩", "插件市场", "安装、管理自定义 JS 插件", "打开",
+                    go(a, PluginMarketActivity.class));
+            featureCard(a, root, "📜", "运维脚本库", "一键执行常用玩机命令", "打开",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { showScripts(a); }
+                    });
+
+            // ---- 外观（原设置中心）----
+            root.addView(UiKit.section(a, "外观"));
+            addRow(a, root, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            int cur = UiKit.prefs(a).getInt("accent", 0);
+                            UiKit.prefs(a).edit().putInt("accent", (cur + 1) % 3).commit();
+                            UiKit.applyTheme(a);
+                            UiKit.toast(a, "已切换为「" + UiKit.accentName(a) + "」");
+                            a.recreate();
+                        }
+                    });
+            addRow(a, root, "界面字号", "影响所有页面的文字大小", UiKit.textScaleName(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            int cur = UiKit.prefs(a).getInt("text_scale", 1);
+                            UiKit.prefs(a).edit().putInt("text_scale", (cur + 1) % 4).commit();
+                            UiKit.toast(a, "已切换为「" + UiKit.textScaleName(a) + "」");
+                            a.recreate();
+                        }
+                    });
+            addRow(a, root, "界面动效", "开屏 3D 与页面切换动画", bool(UiKit.animation(a)),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            boolean b = !UiKit.animation(a);
+                            UiKit.prefs(a).edit().putBoolean("animation", b).commit();
+                            UiKit.toast(a, "界面动效：" + bool(b));
+                        }
+                    });
+            addRow(a, root, "沉浸式状态栏", "统一状态栏与导航栏配色", bool(UiKit.immersive(a)),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            boolean b = !UiKit.immersive(a);
+                            UiKit.prefs(a).edit().putBoolean("immersive", b).commit();
+                            UiKit.applyImmersive(a);
+                            UiKit.toast(a, "沉浸式状态栏：" + bool(b));
+                        }
+                    });
+
+            // ---- 功能入口 ----
+            root.addView(UiKit.section(a, "功能"));
+            addRow(a, root, "备份与还原", "导出 / 导入本地数据", "打开", go(a, BackupRestoreActivity.class));
+            addRow(a, root, "插件管理", "安装、启用、卸载本地插件", "打开", go(a, PluginActivity.class));
+            addRow(a, root, "插件开发指南", "插件结构与 API 说明", "打开", go(a, PluginDevGuideActivity.class));
+            addRow(a, root, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",
+                    go(a, WirelessActivity.class));
+            addRow(a, root, "Shizuku 增强", "binder 接收 · 官方授权弹窗 · shell 通道", "打开",
+                    go(a, ShizukuActivity.class));
+            addRow(a, root, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
+                    go(a, ShizukuTerminalActivity.class));
+            addRow(a, root, "设置中心", "完整设置与关于信息", "打开", go(a, SettingsActivity.class));
+
+            // ---- 通道与权限 ----
+            root.addView(UiKit.section(a, "通道与权限"));
+            addRow(a, root, "一键启动 Shizuku 服务", "经当前 shell 通道执行 start.sh，无需打开其他 App", "启动",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { startShizuku(a); }
+                    });
+            addRow(a, root, "通道诊断", "root / Shizuku / 无线调试 ADB 三级状态", "查看",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { showDiagnose(a); }
+                    });
+            addRow(a, root, "通知权限", "Android 13+ 需要运行时授权", notifyName(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { requestNotify(a); }
+                    });
+            addRow(a, root, "本地身份", "免注册访客账号", SessionManager.getInstance(a).getAccountId(), null);
+            addRow(a, root, "本地数据库", "聊天 / 好友 / 动态均存本机", dbSize(a), null);
+            addRow(a, root, "崩溃日志", "上次异常的堆栈记录", crashState(a),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { showCrashLog(a); }
+                    });
+            addRow(a, root, "运行状态", "网络后端已关闭，数据不出本机", "离线", null);
+
+            // ---- 关于 ----
+            root.addView(UiKit.section(a, "关于"));
+            LinearLayout about = UiKit.card(a);
+            about.addView(UiKit.text(a, "YUegChat · 本地版", 16, UiKit.TEXT));
+            TextView d = UiKit.text(a,
+                    "由反编译取回的核心与 UI 源码重建的全新工程。\n"
+                  + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
+                  + "邮箱注册、验证码、远程后端与域名同步已关闭。", 12, UiKit.TEXT_SUB);
+            d.setPadding(0, UiKit.dp(a, 8), 0, 0);
+            about.addView(d);
+            root.addView(about);
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "Toolbox.build", t);
+            TextView tv = UiKit.text(a, "工具箱加载失败：" + android.util.Log.getStackTraceString(t),
+                    12, UiKit.DANGER);
+            tv.setTextIsSelectable(true);
+            root.addView(tv);
+        }
+    }
+
+    /** 带图标的功能卡：贴近图三的卡片视觉 */
+    private static void featureCard(Context c, LinearLayout root, String icon, String title,
+                                    String sub, String value, View.OnClickListener click) {
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setBackground(UiKit.round(UiKit.CARD_2, 16, c));
+        int p = UiKit.dp(c, 16);
+        card.setPadding(p, UiKit.dp(c, 18), p, UiKit.dp(c, 18));
+        TextView ic = UiKit.text(c, icon, 26, UiKit.accentBright(c));
+        ic.setGravity(android.view.Gravity.CENTER);
+        ic.setLayoutParams(new LinearLayout.LayoutParams(UiKit.dp(c, 40), -2));
+        card.addView(ic);
+        LinearLayout mid = new LinearLayout(c);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setPadding(UiKit.dp(c, 10), 0, 0, 0);
+        TextView t = UiKit.text(c, title, 17, UiKit.accent(c));
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mid.addView(t);
+        TextView s = UiKit.text(c, sub, 12, UiKit.TEXT_MUTED);
+        s.setPadding(0, UiKit.dp(c, 4), 0, 0);
+        mid.addView(s);
+        card.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView v = UiKit.text(c, "›", 24, UiKit.accent(c));
+        card.addView(v);
+        if (click != null) card.setOnClickListener(click);
+        UiKit.press(card);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = UiKit.dp(c, 10);
+        root.addView(card, lp);
+    }
+
+    private static void addRow(Context c, LinearLayout root, String title, String sub, String value,
+                               View.OnClickListener click) {
+        LinearLayout r = UiKit.row(c, title, sub, value, click);
+        UiKit.press(r);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = UiKit.dp(c, 8);
+        root.addView(r, lp);
+    }
+
+    private static View.OnClickListener go(final Activity a, final Class<?> cls) {
+        return new View.OnClickListener() {
+            @Override public void onClick(View v) { UiKit.go(a, cls); }
+        };
+    }
+
+    private static String bool(boolean b) { return b ? "已开启" : "已关闭"; }
+
+    private static String notifyName(Activity a) {
+        if (Build.VERSION.SDK_INT < 33) return "无需申请";
+        try {
+            return a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == PackageManager.PERMISSION_GRANTED ? "已授权" : "未授权";
+        } catch (Throwable t) { return "未知"; }
+    }
+
+    private static void requestNotify(final Activity a) {
+        if (Build.VERSION.SDK_INT < 33) { UiKit.toast(a, "当前系统无需申请"); return; }
+        try {
+            if (a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1003);
+            else UiKit.toast(a, "已授权");
+        } catch (Throwable t) { UiKit.toast(a, "申请失败"); }
+    }
+
+    private static String dbSize(Context c) {
+        try {
+            File f = c.getDatabasePath("yuegchat.db");
+            if (f != null && f.exists()) return (f.length() / 1024) + " KB";
+        } catch (Throwable ignored) {}
+        return "首次使用后创建";
+    }
+
+    private static String crashState(Context c) {
+        return new File(c.getFilesDir(), "yueg_crash.txt").exists() ? "有记录 · 点击查看" : "无记录";
+    }
+
+    private static void dialog(Context c, String title, String body) {
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.setBackgroundColor(UiKit.BG);
+        TextView tv = UiKit.text(c, body, 12, UiKit.TEXT_SUB);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(UiKit.dp(c, 16), UiKit.dp(c, 18), UiKit.dp(c, 16), UiKit.dp(c, 18));
+        sv.addView(tv);
+        new AlertDialog.Builder(c).setTitle(title).setView(sv)
+                .setPositiveButton("关闭", null).show();
+    }
+
+    private static void showDiagnose(final Activity a) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (String s : ShellHub.diagnose(a)) sb.append(s).append('\n');
+        } catch (Throwable t) { sb.append("诊断异常：").append(t); }
+        dialog(a, "通道诊断", sb.toString());
+    }
+
+    private static void startShizuku(final Activity a) {
+        UiKit.toast(a, "正在启动 Shizuku 服务…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String r = ShellHub.startShizuku(a);
+                a.runOnUiThread(new Runnable() {
+                    @Override public void run() { dialog(a, "启动 Shizuku 服务", r); }
+                });
+            }
+        }, "start-shizuku").start();
+    }
+
+    private static void showCrashLog(final Activity a) {
+        File f = new File(a.getFilesDir(), "yueg_crash.txt");
+        String s;
+        if (!f.exists()) s = "暂无崩溃记录，运行状态良好。";
+        else {
+            try {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                StringBuilder sb = new StringBuilder();
+                String line; int n = 0;
+                while ((line = r.readLine()) != null && n++ < 200) sb.append(line).append('\n');
+                r.close(); s = sb.toString();
+            } catch (Throwable t) { s = "读取失败：" + t; }
+        }
+        dialog(a, "崩溃日志", s);
+    }
+
+    /** 运维脚本库：真正经当前 shell 通道执行，不再只弹「开发中」 */
+    private static void showScripts(final Activity a) {
+        final String[][] scripts = new String[][]{
+                {"设备信息", "getprop ro.product.model; getprop ro.build.version.release; uname -r"},
+                {"内核与 KMI", "uname -a; getprop ro.boot.bootloader"},
+                {"内存占用", "cat /proc/meminfo | head -8"},
+                {"CPU 信息", "cat /proc/cpuinfo | head -12"},
+                {"电池状态", "dumpsys battery | head -14"},
+                {"SELinux 状态", "getenforce; id"},
+                {"已装应用数", "pm list packages | wc -l"},
+                {"磁盘占用", "df -h /data /system /sdcard 2>/dev/null"},
+                {"网络接口", "ip addr 2>/dev/null || netcfg"},
+                {"当前进程", "ps -A | head -20"}
+        };
+        CharSequence[] names = new CharSequence[scripts.length];
+        for (int i = 0; i < scripts.length; i++) names[i] = scripts[i][0];
+        new AlertDialog.Builder(a).setTitle("运维脚本库 · 点击执行")
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        final String cmd = scripts[which][1];
+                        final String name = scripts[which][0];
+                        UiKit.toast(a, "执行中：" + name);
+                        new Thread(new Runnable() {
+                            @Override public void run() {
+                                final String r = ShellHub.exec(a, cmd, 12000);
+                                a.runOnUiThread(new Runnable() {
+                                    @Override public void run() {
+                                        dialog(a, name + " · 输出",
+                                                "$ " + cmd + "\n\n" + (r == null || r.trim().isEmpty()
+                                                        ? "（无输出：当前可能没有可用 shell 通道，请先到「内置无线调试」或「Shizuku 增强」获取权限）"
+                                                        : r));
+                                    }
+                                });
+                            }
+                        }, "script-run").start();
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+}

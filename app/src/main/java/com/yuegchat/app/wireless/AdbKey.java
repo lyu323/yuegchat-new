@@ -204,36 +204,67 @@ public class AdbKey {
                 public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
                 public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
             };
-            SSLContext sc = SSLContext.getInstance("TLSv1.3");
+            SSLContext sc;
+            try { sc = SSLContext.getInstance("TLSv1.3"); }
+            catch (Throwable t) { sc = SSLContext.getInstance("TLS"); }
             sc.init(kmf.getKeyManagers(), new TrustManager[]{acceptAll}, new SecureRandom());
             return sc;
         } catch (Throwable t) { return null; }
     }
 
-    /** 反射调用 Android Conscrypt 的 TLS exporter（ADB pairing 的 password 材料） */
+    /** 最近一次导出失败原因，供 UI 显示真实诊断而非笼统"不可用" */
+    public static volatile String lastExporterError = "";
+
+    /**
+     * TLS exporter（ADB pairing 的 password 材料）。
+     * 优先用 Android 11(API 30)+ 的公开 API android.net.ssl.SSLSockets.exportKeyingMaterial；
+     * 之前只反射 com.android.org.conscrypt.Conscrypt，该类在 Android 9+ 属于 hidden API
+     * 黑名单，普通 App 的 Class.forName 直接被拒 —— 这就是日志里
+     * "TLS exporter 不可用（需 Android 11+ Conscrypt）"的真正原因。
+     */
     public static byte[] exportKeyingMaterial(javax.net.ssl.SSLSocket sock, String label, byte[] context, int len) {
+        lastExporterError = "";
+        // 1) 公开 API（Android 11+）
+        try {
+            Class<?> c = Class.forName("android.net.ssl.SSLSockets");
+            java.lang.reflect.Method m = c.getMethod("exportKeyingMaterial",
+                    javax.net.ssl.SSLSocket.class, String.class, byte[].class, int.class);
+            Object r = m.invoke(null, sock, label, context, len);
+            if (r instanceof byte[]) return (byte[]) r;
+            lastExporterError = "SSLSockets.exportKeyingMaterial 返回空";
+        } catch (Throwable t) {
+            lastExporterError = "公开 API 不可用：" + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : " " + t.getMessage());
+        }
+        // 2) Conscrypt hidden 反射（部分 ROM 仍开放）
         try {
             Class<?> c = Class.forName("com.android.org.conscrypt.Conscrypt");
             for (java.lang.reflect.Method m : c.getMethods()) {
-                if (m.getName().equals("exportKeyingMaterial")) {
-                    Class<?>[] ps = m.getParameterTypes();
-                    Object[] a = new Object[ps.length];
-                    for (int i = 0; i < ps.length; i++) {
-                        if (javax.net.ssl.SSLSocket.class.isAssignableFrom(ps[i])) a[i] = sock;
-                        else if (ps[i] == String.class) a[i] = label;
-                        else if (ps[i] == byte[].class) a[i] = context;
-                        else if (ps[i] == int.class || ps[i] == Integer.class) a[i] = len;
-                    }
-                    Object r = m.invoke(null, a);
-                    if (r instanceof byte[]) return (byte[]) r;
+                if (!m.getName().equals("exportKeyingMaterial")) continue;
+                Class<?>[] ps = m.getParameterTypes();
+                Object[] a = new Object[ps.length];
+                for (int i = 0; i < ps.length; i++) {
+                    if (javax.net.ssl.SSLSocket.class.isAssignableFrom(ps[i])) a[i] = sock;
+                    else if (ps[i] == String.class) a[i] = label;
+                    else if (ps[i] == byte[].class) a[i] = context;
+                    else if (ps[i] == int.class || ps[i] == Integer.class) a[i] = len;
                 }
+                Object r = m.invoke(null, a);
+                if (r instanceof byte[]) return (byte[]) r;
             }
-        } catch (Throwable ignored) {}
-        // 备用：直接调 socket 上的实例方法
+        } catch (Throwable t) {
+            lastExporterError += " / Conscrypt：" + t.getClass().getSimpleName();
+        }
+        // 3) socket 实例方法兜底
         try {
-            java.lang.reflect.Method m = sock.getClass().getMethod("exportKeyingMaterial", String.class, byte[].class, int.class);
-            return (byte[]) m.invoke(sock, label, context, len);
-        } catch (Throwable ignored) {}
+            java.lang.reflect.Method m = sock.getClass().getMethod(
+                    "exportKeyingMaterial", String.class, byte[].class, int.class);
+            Object r = m.invoke(sock, label, context, len);
+            if (r instanceof byte[]) return (byte[]) r;
+        } catch (Throwable t) {
+            lastExporterError += " / 实例方法：" + t.getClass().getSimpleName();
+        }
+        if (lastExporterError.isEmpty()) lastExporterError = "未知原因";
         return null;
     }
 }

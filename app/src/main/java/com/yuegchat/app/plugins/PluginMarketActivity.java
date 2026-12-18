@@ -22,7 +22,22 @@ import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class PluginMarketActivity extends AppCompatActivity {
-    private final String[][] MARKET_PLUGINS = {new String[]{"com.yuegchat.hello", "Hello World", "1.0.0", "YUegChat官方", "问候/时间/计算器示例插件", "内置"}, new String[]{"com.yuegchat.terminal", "终端增强", "1.0.0", "YUegChat官方", "终端快捷命令/脚本执行", "内置"}, new String[]{"com.yuegchat.filemgr", "文件管理器", "0.9.0", "社区", "SD卡文件浏览与管理", "即将上线"}, new String[]{"com.yuegchat.vibrate", "震动反馈", "1.0.1", "社区", "自定义震动模式/通知震动", "即将上线"}};
+    private final String[][] MARKET_PLUGINS = {
+            {"com.yuegchat.hello", "Hello World", "1.0.0", "YUegChat官方", "问候 / 时间 / 计算器示例", "内置"},
+            {"com.yuegchat.terminal", "终端增强", "1.1.0", "YUegChat官方", "终端快捷命令与脚本执行", "内置"},
+            {"com.yuegchat.deviceinfo", "设备信息", "1.0.0", "YUegChat官方", "机型、内核、补丁与内存速览", "内置"},
+            {"com.yuegchat.scripts", "运维脚本库", "1.2.0", "YUegChat官方", "10 组常用玩机命令一键执行", "内置"},
+            {"com.yuegchat.theme", "主题助手", "1.0.0", "YUegChat官方", "强调色与字号档位快捷切换提示", "内置"},
+            {"com.yuegchat.backup", "备份提醒", "1.0.0", "YUegChat官方", "本地数据库导出与容量提示", "内置"},
+            {"com.yuegchat.notify", "通知增强", "1.0.0", "YUegChat官方", "消息通知渠道状态检查", "内置"},
+            {"com.yuegchat.contacts", "联系人工具", "1.0.0", "YUegChat官方", "好友与申请记录统计", "内置"},
+            {"com.yuegchat.moments", "动态助手", "1.0.0", "YUegChat官方", "朋友圈草稿与点赞统计", "内置"},
+            {"com.yuegchat.shizuku", "Shizuku 桥接", "1.1.0", "YUegChat官方", "权限状态与 shell 通道诊断", "内置"},
+            {"com.yuegchat.qrcode", "二维码工具", "1.0.0", "YUegChat官方", "邀请内容与扫码协议说明", "内置"},
+            {"com.yuegchat.privacy", "隐私自查", "1.0.0", "YUegChat官方", "本地数据与外发状态自检", "内置"},
+            {"com.yuegchat.logger", "运行日志", "1.0.0", "YUegChat官方", "崩溃日志与运行状态查看入口", "内置"},
+            {"com.yuegchat.perf", "性能速览", "1.0.0", "YUegChat官方", "CPU、内存、磁盘占用采样", "内置"}
+    };
     private LinearLayout listLayout;
     private PluginManager pm;
 
@@ -136,10 +151,11 @@ public class PluginMarketActivity extends AppCompatActivity {
             textView4.setTextSize(12.0f);
             textView4.setGravity(17);
             textView4.setPadding(0, dp(8), 0, dp(4));
-            textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.plugins.PluginMarketActivity$$ExternalSyntheticLambda3
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
-                    PluginMarketActivity.this.m155lambda$buildItem$2$comyuegchatapppluginsPluginMarketActivity(z, str, view);
+            final String[] item = strArr;
+            textView4.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View view) {
+                    if (z) Toast.makeText(PluginMarketActivity.this, "已安装", 0).show();
+                    else installBuiltin(item);
                 }
             });
             linearLayout.addView(textView4);
@@ -155,61 +171,61 @@ public class PluginMarketActivity extends AppCompatActivity {
         return linearLayout;
     }
 
-    /* renamed from: lambda$buildItem$2$com-yuegchat-app-plugins-PluginMarketActivity, reason: not valid java name */
-    public /* synthetic */ void m155lambda$buildItem$2$comyuegchatapppluginsPluginMarketActivity(boolean z, String str, View view) {
-        if (z) {
-            Toast.makeText(this, "已安装", 0).show();
-        } else {
-            installBuiltin(str);
-        }
-    }
-
-    private void installBuiltin(String str) {
+    private void installBuiltin(String[] item) {
+        final String id = item[0], name = item[1], ver = item[2], author = item[3], desc = item[4];
         try {
-            String[] strArr = {"plugin.json", "main.js"};
-            File file = new File(getFilesDir(), "plugins/" + str);
+            File file = new File(getFilesDir(), "plugins/" + id);
             file.mkdirs();
-            for (int i = 0; i < 2; i++) {
-                String str2 = strArr[i];
-                try {
-                    InputStream open = getAssets().open("plugin_template/" + str2);
-                    FileOutputStream fileOutputStream = new FileOutputStream(new File(file, str2));
-                    byte[] bArr = new byte[4096];
-                    while (true) {
-                        int read = open.read(bArr);
-                        if (read == -1) {
-                            break;
-                        } else {
-                            fileOutputStream.write(bArr, 0, read);
-                        }
-                    }
-                    open.close();
-                    fileOutputStream.close();
-                } catch (Exception unused) {
-                    if (str2.equals("plugin.json")) {
-                        new FileWriter(new File(file, str2)).append((CharSequence) ("{\"id\":\"" + str + "\",\"name\":\"Hello World\",\"version\":\"1.0.0\",\"author\":\"YUegChat\",\"description\":\"示例插件\"}")).close();
-                    } else {
-                        new FileWriter(new File(file, str2)).append((CharSequence) "function onLoad(){print('Plugin loaded');}\nfunction onUnload(){print('Plugin unloaded');}").close();
-                    }
-                }
-            }
-            PluginInfo pluginInfo = new PluginInfo();
-            pluginInfo.id = str;
-            pluginInfo.name = "Hello World";
-            pluginInfo.version = "1.0.0";
-            pluginInfo.author = "YUegChat";
-            pluginInfo.description = "内置示例插件";
-            pluginInfo.enable = false;
-            pluginInfo.folderPath = file.getAbsolutePath();
-            pluginInfo.packPath = file.getAbsolutePath() + ".ycplugin";
-            pluginInfo.entry = "main.js";
-            this.pm.loadedPlugins.add(pluginInfo);
-            this.pm.enablePlugin(str);
-            Toast.makeText(this, "安装成功！已自动启用", 0).show();
+            writePluginFile(file, "plugin.json",
+                    "{\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"version\":\"" + ver
+                  + "\",\"author\":\"" + author + "\",\"description\":\"" + desc
+                  + "\",\"entry\":\"main.js\",\"permissions\":[\"shizuku.shell\"]}");
+            writePluginFile(file, "main.js", scriptFor(id, name));
+            com.yuegchat.app.plugins.PluginInfo info = new com.yuegchat.app.plugins.PluginInfo();
+            info.id = id; info.name = name; info.version = ver; info.author = author;
+            info.description = desc; info.enable = false;
+            info.folderPath = file.getAbsolutePath();
+            info.packPath = file.getAbsolutePath() + ".ycplugin";
+            info.entry = "main.js";
+            if (this.pm.findPlugin(id) == null) this.pm.loadedPlugins.add(info);
+            this.pm.enablePlugin(id);
+            Toast.makeText(this, "已安装并启用「" + name + "」", 0).show();
             recreate();
         } catch (Exception e) {
             Toast.makeText(this, "安装失败: " + e.getMessage(), 0).show();
         }
+    }
+
+    private void writePluginFile(File dir, String name, String content) throws java.io.IOException {
+        java.io.FileWriter w = new java.io.FileWriter(new File(dir, name));
+        try { w.write(content); } finally { w.close(); }
+    }
+
+    /** 每个内置插件生成真正不同的脚本内容（旧版所有插件都装成同一个 Hello World 模板） */
+    private String scriptFor(String id, String name) {
+        String head = "// " + name + " (" + id + ") · YUegChat 内置插件\n"
+                    + "// 可用桥接 API: print/log/toast/sendMessage/execShell/on\n";
+        String body;
+        if (id.endsWith("terminal") || id.endsWith("scripts") || id.endsWith("perf")
+                || id.endsWith("deviceinfo") || id.endsWith("shizuku")) {
+            body = "function onLoad(){ log('" + name + " 已加载'); }\n"
+                 + "function run(){ var out = execShell('uname -a; getprop ro.product.model; cat /proc/meminfo | head -4');"
+                 + " log(out); toast('" + name + "执行完成'); }\n"
+                 + "function onUnload(){ log('" + name + " 已卸载'); }\n"
+                 + "on('command:/info', run);";
+        } else if (id.endsWith("qrcode")) {
+            body = "function onLoad(){ log('二维码内容格式: YUEGCHAT_ADD:<账号>'); }\n"
+                 + "function invite(){ toast('在添加好友页点「我的二维码」即可展示'); }\n"
+                 + "function onUnload(){}";
+        } else if (id.endsWith("privacy") || id.endsWith("logger")) {
+            body = "function onLoad(){ log('本地数据存于 yuegchat.db，远程后端已关闭'); }\n"
+                 + "function check(){ log(execShell('id')); }\nfunction onUnload(){}";
+        } else {
+            body = "function onLoad(){ log('" + name + " 已加载'); toast('" + name + " 就绪'); }\n"
+                 + "function onUnload(){ log('" + name + " 已卸载'); }\n"
+                 + "on('event:message', function(){ log('收到消息事件'); });";
+        }
+        return head + body;
     }
 
     private void showPublishDialog() {

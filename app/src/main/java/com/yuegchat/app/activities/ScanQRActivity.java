@@ -173,28 +173,42 @@ public class ScanQRActivity extends AppCompatActivity {
         processResult(stringExtra);
     }
 
-    private void processResult(String str) {
-        if (TextUtils.isEmpty(str)) {
+    private void processResult(String raw) {
+        if (TextUtils.isEmpty(raw)) {
             Toast.makeText(this, "请输入或扫描内容", 0).show();
             return;
         }
+        final String str = raw.trim();
+        String account = null;
         if (str.startsWith("YUEGCHAT_ADD:")) {
-            addFriend(str.substring(13));
-            return;
-        }
-        if (str.startsWith("YUEGCHAT:")) {
-            String[] split = str.split(":");
-            if (split.length >= 2) {
-                Toast.makeText(this, "扫码登录账号: " + split[1] + "\n(需后端支持)", 1).show();
-                return;
+            account = str.substring(13).trim();
+        } else if (str.toLowerCase().startsWith("yuegchat://add")) {
+            int i = str.indexOf("account=");
+            if (i >= 0) {
+                account = str.substring(i + 8);
+                int amp = account.indexOf('&');
+                if (amp > 0) account = account.substring(0, amp);
             }
+        } else if (str.startsWith("YUEGCHAT:")) {
+            String[] parts = str.split(":");
+            if (parts.length >= 2) {
+                Toast.makeText(this, "扫码登录账号：" + parts[1] + "\n本地版登录后端已关闭，可直接添加为好友", 1).show();
+                account = parts[1];
+            }
+        } else if (str.toLowerCase().startsWith("teg")) {
+            account = str;
+        }
+        if (account == null) {
+            new AlertDialog.Builder(this).setTitle("无法识别的二维码")
+                    .setMessage("内容：\n" + str + "\n\n仅支持 YUEGCHAT_ADD:账号、yuegchat://add?account=… 或 teg 开头的账号格式。")
+                    .setPositiveButton("确定", null).show();
             return;
         }
-        if (str.toLowerCase().startsWith("teg")) {
-            addFriend(str);
-        } else {
-            addFriend(str);
+        if (!account.matches("(?i)teg[0-9]{8,}")) {
+            Toast.makeText(this, "账号格式不正确：" + account, 1).show();
+            return;
         }
+        addFriend(account);
     }
 
     private void addFriend(final String str) {
