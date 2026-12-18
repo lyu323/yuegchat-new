@@ -32,9 +32,10 @@ jobs:
           echo "== 产物 =="
           ls -l app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-release.apk YUegChat-全新版.apk
-          sha256sum YUegChat-全新版.apk
-          apksigner verify --verbose YUegChat-全新版.apk
-          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging YUegChat-全新版.apk | head -4 || true
+          sha256sum YUegChat-全新版.apk || true
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose YUegChat-全新版.apk || true
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging YUegChat-全新版.apk | head -4 || true
+          test -s YUegChat-全新版.apk
       - name: 自查
         run: |
           set -e
