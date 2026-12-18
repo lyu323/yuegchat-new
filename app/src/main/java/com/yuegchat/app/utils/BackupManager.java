@@ -49,7 +49,7 @@ public class BackupManager {
         Cursor rawQuery4;
         File file;
         File file2;
-        ?? r1 = "UTF-8";
+        BackupCallback r1 = backupCallback;  // jadx 类型推断残留已修正
         try {
             SQLiteDatabase readableDatabase = DatabaseHelper.getInstance(context).getReadableDatabase();
             SessionManager sessionManager = SessionManager.getInstance(context);
@@ -63,7 +63,7 @@ public class BackupManager {
                     if (CryptoUtils.getMasterKey() != null && !CryptoUtils.getMasterKey().isEmpty()) {
                         str = "UTF-8";
                         str2 = DatabaseHelper.COL_IS_ENCRYPTED;
-                        ?? jSONObject = new JSONObject();
+                        JSONObject jSONObject = new JSONObject();
                         String str3 = DatabaseHelper.COL_RECEIVER_ID;
                         jSONObject.put("version", "2.0");
                         String str4 = DatabaseHelper.COL_SENDER_ID;
@@ -159,7 +159,7 @@ public class BackupManager {
                     str2 = DatabaseHelper.COL_IS_ENCRYPTED;
                     sb.append(sessionManager.getPasswordHash());
                     CryptoUtils.setMasterKey(CryptoUtils.sha256(sb.toString()));
-                    ?? jSONObject7 = new JSONObject();
+                    JSONObject jSONObject7 = new JSONObject();
                     String str32 = DatabaseHelper.COL_RECEIVER_ID;
                     jSONObject7.put("version", "2.0");
                     String str42 = DatabaseHelper.COL_SENDER_ID;
