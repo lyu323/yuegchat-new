@@ -232,7 +232,11 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
 
     @Override protected void onResume() { super.onResume(); h.post(refresh); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
-    @Override protected void onDestroy() { super.onDestroy(); try { w.setLog(null); w.stopDiscovery(); } catch (Throwable ignored) {} }
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        try { h.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
+        try { w.setLog(null); w.stopDiscovery(); } catch (Throwable ignored) {}
+    }
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);

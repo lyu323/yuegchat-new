@@ -201,4 +201,9 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
             }
         });
     }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        try { h.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
+    }
 }

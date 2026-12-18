@@ -330,8 +330,8 @@ public final class Toolbox {
                 {"电池状态", "dumpsys battery | head -14"},
                 {"SELinux 状态", "getenforce; id"},
                 {"已装应用数", "pm list packages | wc -l"},
-                {"磁盘占用", "df -h /data /system /sdcard 2>/dev/null"},
-                {"网络接口", "ip addr 2>/dev/null || netcfg"},
+                {"磁盘占用", "df -h /data /system /sdcard"},
+                {"网络接口", "ip addr"},
                 {"当前进程", "ps -A | head -20"}
         };
         CharSequence[] names = new CharSequence[scripts.length];
