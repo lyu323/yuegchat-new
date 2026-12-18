@@ -18,6 +18,7 @@ import com.yuegchat.app.utils.SessionManager;
 import java.io.File;
 import java.io.FilenameFilter;
 import java.util.ArrayList;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class BackupRestoreActivity extends AppCompatActivity {
@@ -28,16 +29,16 @@ public class BackupRestoreActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(20, 40, 20, 12);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.BackupRestoreActivity$$ExternalSyntheticLambda1
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -228,7 +229,7 @@ public class BackupRestoreActivity extends AppCompatActivity {
         textView.setTextColor(-1);
         textView.setTextSize(15.0f);
         textView.setPadding(24, 22, 24, 22);
-        textView.setBackgroundColor(Color.parseColor("#1C2333"));
+        textView.setBackgroundColor(UiKit.C_1C2333);
         textView.setOnClickListener(onClickListener);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(0, 6, 0, 6);

@@ -19,6 +19,7 @@ import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.ApiClient;
 import com.yuegchat.app.utils.CryptoUtils;
 import com.yuegchat.app.utils.EmailSender;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ForgotPasswordActivity extends AppCompatActivity {
@@ -31,7 +32,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         linearLayout.setPadding(40, 80, 40, 32);
         linearLayout.setGravity(1);
         ScrollView scrollView = new ScrollView(this);
@@ -40,7 +41,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText("找回密码");
         textView.setTextSize(28.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         linearLayout.addView(textView);
@@ -49,7 +50,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         this.newPwdInput = makeInput("请输入新密码 (6-20位)");
         Button button = new Button(this);
         button.setText("发送验证码");
-        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setTextColor(UiKit.C_00E5FF);
         button.setBackgroundColor(0);
         button.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ForgotPasswordActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener
@@ -63,7 +64,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         linearLayout.addView(this.newPwdInput);
         Button button2 = new Button(this);
         button2.setText("重置密码");
-        button2.setTextColor(Color.parseColor("#0A0E17"));
+        button2.setTextColor(UiKit.C_0A0E17);
         button2.setTextSize(16.0f);
         button2.setTypeface(null, 1);
         button2.setBackground(makeGradient());
@@ -146,7 +147,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
     private EditText makeInput(String str) {
         EditText editText = new EditText(this);
         editText.setHint(str);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         editText.setBackground(makeBg());
         editText.setPadding(32, 28, 32, 28);
@@ -160,15 +161,15 @@ public class ForgotPasswordActivity extends AppCompatActivity {
 
     private Drawable makeBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(32.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable makeGradient() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(32.0f);
         return gradientDrawable;

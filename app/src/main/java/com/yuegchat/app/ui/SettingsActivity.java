@@ -72,10 +72,22 @@ public class SettingsActivity extends Activity {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("text_scale", 1);
                         UiKit.prefs(SettingsActivity.this).edit().putInt("text_scale", (cur + 1) % 4).apply();
                         setRowValue(v, scaleName());
-                        UiKit.applyTextScale(SettingsActivity.this, box);
-                        UiKit.toast(SettingsActivity.this, "已切换为「" + scaleName() + "」，返回主界面即生效");
+                        UiKit.toast(SettingsActivity.this, "已切换为「" + scaleName() + "」");
+                        recreate();
                     }
                 }));
+        box.addView(UiKit.row(this, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(this),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = UiKit.prefs(SettingsActivity.this).getInt("accent", 0);
+                        UiKit.prefs(SettingsActivity.this).edit().putInt("accent", (cur + 1) % 3).apply();
+                        UiKit.applyTheme(SettingsActivity.this);
+                        setRowValue(v, UiKit.accentName(SettingsActivity.this));
+                        UiKit.toast(SettingsActivity.this, "已切换为「" + UiKit.accentName(SettingsActivity.this) + "」");
+                        recreate();
+                    }
+                }));
+        addGap();
         box.addView(UiKit.row(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -100,6 +112,16 @@ public class SettingsActivity extends Activity {
                 go(BackupRestoreActivity.class)));
         box.addView(UiKit.row(this, "插件管理", "安装、启用、卸载本地插件", "打开",
                 go(PluginActivity.class)));
+        box.addView(UiKit.row(this, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { UiKit.go(SettingsActivity.this, WirelessActivity.class); }
+                }));
+        addGap();
+        box.addView(UiKit.row(this, "Shizuku 增强", "binder 接收 · 官方授权弹窗 · shell 通道", "打开",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { UiKit.go(SettingsActivity.this, ShizukuActivity.class); }
+                }));
+        addGap();
         box.addView(UiKit.row(this, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
                 go(ShizukuTerminalActivity.class)));
 
@@ -116,6 +138,10 @@ public class SettingsActivity extends Activity {
         box.addView(UiKit.row(this, "崩溃日志", "上次异常的堆栈记录", crashState(),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showCrashLog(); }
+                }));
+        box.addView(UiKit.row(this, "通道诊断", "root / Shizuku / 无线调试 ADB", "查看",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { showDiagnose(); }
                 }));
         box.addView(UiKit.row(this, "运行状态", "网络后端已关闭，数据不出本机", "离线", null));
 
@@ -138,7 +164,27 @@ public class SettingsActivity extends Activity {
         lp.topMargin = UiKit.dp(this, 24);
         box.addView(back, lp);
 
-        UiKit.applyTextScale(this, box);
+    }
+
+    private void addGap() {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1, UiKit.dp(this, 8)));
+        box.addView(v);
+    }
+
+    private void showDiagnose() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (String s : com.yuegchat.app.wireless.ShellHub.diagnose(this)) sb.append(s).append('\n');
+        } catch (Throwable t) { sb.append("诊断异常：").append(t); }
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(UiKit.BG);
+        TextView tv = UiKit.text(this, sb.toString(), 12, UiKit.TEXT_SUB);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 18), UiKit.dp(this, 16), UiKit.dp(this, 18));
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this).setTitle("通道诊断").setView(sv)
+                .setPositiveButton("关闭", null).show();
     }
 
     private void setRowValue(View row, String value) {

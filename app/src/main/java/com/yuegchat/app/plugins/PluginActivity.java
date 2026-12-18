@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Iterator;
 import java.util.List;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class PluginActivity extends AppCompatActivity {
@@ -33,7 +34,7 @@ public class PluginActivity extends AppCompatActivity {
         this.pm = PluginManager.getInstance(this);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#080A14"));
+        linearLayout.setBackgroundColor(UiKit.C_080A14);
         ScrollView scrollView = new ScrollView(this);
         scrollView.addView(linearLayout);
         setContentView(scrollView);
@@ -43,13 +44,13 @@ public class PluginActivity extends AppCompatActivity {
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("🧩 插件管理");
-        textView.setTextColor(Color.parseColor("#00D8C6"));
+        textView.setTextColor(UiKit.C_00D8C6);
         textView.setTextSize(20.0f);
         textView.setTypeface(null, 1);
         linearLayout2.addView(textView, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView2 = new TextView(this);
         textView2.setText("插件市场");
-        textView2.setTextColor(Color.parseColor("#FFD700"));
+        textView2.setTextColor(UiKit.C_FFD700);
         textView2.setTextSize(13.0f);
         textView2.setPadding(dp(12), dp(6), dp(12), dp(6));
         textView2.setBackground(border("#FFD700"));
@@ -114,7 +115,7 @@ public class PluginActivity extends AppCompatActivity {
         if (list.isEmpty()) {
             TextView textView = new TextView(this);
             textView.setText("暂无插件\n点击「导入插件」安装.ycplugin文件\n或前往「插件市场」浏览");
-            textView.setTextColor(Color.parseColor("#868FB8"));
+            textView.setTextColor(UiKit.C_868FB8);
             textView.setTextSize(13.0f);
             textView.setGravity(17);
             textView.setPadding(0, dp(40), 0, 0);
@@ -146,13 +147,13 @@ public class PluginActivity extends AppCompatActivity {
         linearLayout2.addView(textView, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView2 = new TextView(this);
         textView2.setText("v" + pluginInfo.version + " | " + pluginInfo.author);
-        textView2.setTextColor(Color.parseColor("#868FB8"));
+        textView2.setTextColor(UiKit.C_868FB8);
         textView2.setTextSize(11.0f);
         linearLayout2.addView(textView2);
         linearLayout.addView(linearLayout2);
         TextView textView3 = new TextView(this);
         textView3.setText(pluginInfo.description.isEmpty() ? "无描述" : pluginInfo.description);
-        textView3.setTextColor(Color.parseColor("#868FB8"));
+        textView3.setTextColor(UiKit.C_868FB8);
         textView3.setTextSize(12.0f);
         textView3.setPadding(0, dp(4), 0, dp(4));
         linearLayout.addView(textView3);
@@ -182,7 +183,7 @@ public class PluginActivity extends AppCompatActivity {
         linearLayout3.addView(textView5);
         TextView textView6 = new TextView(this);
         textView6.setText("卸载");
-        textView6.setTextColor(Color.parseColor("#FF2A48"));
+        textView6.setTextColor(UiKit.C_FF2A48);
         textView6.setTextSize(12.0f);
         textView6.setPadding(dp(12), dp(5), dp(12), dp(5));
         textView6.setBackground(border("#FF2A48"));
@@ -240,7 +241,7 @@ public class PluginActivity extends AppCompatActivity {
         final EditText editText = new EditText(this);
         editText.setHint("/sdcard/plugin.ycplugin");
         editText.setTextColor(-1);
-        editText.setHintTextColor(Color.parseColor("#868FB8"));
+        editText.setHintTextColor(UiKit.C_868FB8);
         new AlertDialog.Builder(this).setTitle("导入插件").setView(editText).setPositiveButton("安装", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.plugins.PluginActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {

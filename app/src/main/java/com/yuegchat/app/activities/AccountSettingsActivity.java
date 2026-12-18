@@ -28,6 +28,7 @@ import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class AccountSettingsActivity extends AppCompatActivity {
@@ -40,16 +41,16 @@ public class AccountSettingsActivity extends AppCompatActivity {
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(20, 40, 20, 12);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda7
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -73,7 +74,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         linearLayout.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
         TextView textView3 = new TextView(this);
         textView3.setText("当前账号: " + this.currentAccount);
-        textView3.setTextColor(Color.parseColor("#00E5FF"));
+        textView3.setTextColor(UiKit.C_00E5FF);
         textView3.setTextSize(15.0f);
         textView3.setPadding(16, 12, 16, 12);
         textView3.setTypeface(null, 1);
@@ -83,7 +84,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         userByAccount.close();
         TextView textView4 = new TextView(this);
         textView4.setText("绑定邮箱: " + string);
-        textView4.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView4.setTextColor(UiKit.C_B3FFFFFF);
         textView4.setTextSize(13.0f);
         textView4.setPadding(16, 4, 16, 8);
         this.list.addView(textView4);
@@ -169,7 +170,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         linearLayout.setPadding(40, 20, 40, 10);
         TextView textView = new TextView(this);
         textView.setText("当前邮箱: " + str);
-        textView.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView.setTextColor(UiKit.C_66FFFFFF);
         textView.setTextSize(12.0f);
         linearLayout.addView(textView);
         final EditText editText = new EditText(this);
@@ -298,7 +299,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         linearLayout2.setGravity(16);
         TextView textView2 = new TextView(this);
         textView2.setText("允许好友查看邮箱");
-        textView2.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView2.setTextColor(UiKit.C_B3FFFFFF);
         textView2.setTextSize(14.0f);
         linearLayout2.addView(textView2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         Switch r1 = new Switch(this);
@@ -314,7 +315,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         addSpaceView(linearLayout, 8);
         TextView textView3 = new TextView(this);
         textView3.setText("开启后，好友可在查看您的资料时看到您的绑定邮箱。");
-        textView3.setTextColor(Color.parseColor("#44FFFFFF"));
+        textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         linearLayout.addView(textView3);
         new AlertDialog.Builder(this).setView(linearLayout).setPositiveButton("关闭", (DialogInterface.OnClickListener) null).show();
@@ -473,7 +474,7 @@ public class AccountSettingsActivity extends AppCompatActivity {
         textView.setTextColor(-1);
         textView.setTextSize(15.0f);
         textView.setPadding(24, 22, 24, 22);
-        textView.setBackgroundColor(Color.parseColor("#1C2333"));
+        textView.setBackgroundColor(UiKit.C_1C2333);
         textView.setOnClickListener(onClickListener);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(0, 6, 0, 6);

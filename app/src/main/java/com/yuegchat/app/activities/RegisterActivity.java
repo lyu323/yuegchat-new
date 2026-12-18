@@ -23,6 +23,7 @@ import com.yuegchat.app.utils.ApiClient;
 import com.yuegchat.app.utils.CryptoUtils;
 import com.yuegchat.app.utils.EmailSender;
 import org.json.JSONObject;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class RegisterActivity extends AppCompatActivity {
@@ -39,7 +40,7 @@ public class RegisterActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         linearLayout.setPadding(40, 80, 40, 32);
         linearLayout.setGravity(1);
         ScrollView scrollView = new ScrollView(this);
@@ -48,14 +49,14 @@ public class RegisterActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText("注册账号");
         textView.setTextSize(28.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText("邮箱验证后将生成专属账号");
         textView2.setTextSize(13.0f);
-        textView2.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView2.setTextColor(UiKit.C_B3FFFFFF);
         textView2.setGravity(17);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.bottomMargin = 30;
@@ -71,7 +72,7 @@ public class RegisterActivity extends AppCompatActivity {
         Button button = new Button(this);
         this.sendCodeBtn = button;
         button.setText("发送验证码");
-        this.sendCodeBtn.setTextColor(Color.parseColor("#00E5FF"));
+        this.sendCodeBtn.setTextColor(UiKit.C_00E5FF);
         this.sendCodeBtn.setBackgroundColor(0);
         this.sendCodeBtn.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.RegisterActivity$$ExternalSyntheticLambda1
             @Override // android.view.View.OnClickListener
@@ -85,7 +86,7 @@ public class RegisterActivity extends AppCompatActivity {
         Button button2 = new Button(this);
         this.registerBtn = button2;
         button2.setText("注 册");
-        this.registerBtn.setTextColor(Color.parseColor("#0A0E17"));
+        this.registerBtn.setTextColor(UiKit.C_0A0E17);
         this.registerBtn.setTextSize(16.0f);
         this.registerBtn.setTypeface(null, 1);
         this.registerBtn.setBackground(makeGradient());
@@ -107,7 +108,7 @@ public class RegisterActivity extends AppCompatActivity {
         linearLayout.addView(this.registerBtn, layoutParams3);
         TextView textView3 = new TextView(this);
         textView3.setText("已有账号？去登录");
-        textView3.setTextColor(Color.parseColor("#7C4DFF"));
+        textView3.setTextColor(UiKit.C_7C4DFF);
         textView3.setTextSize(14.0f);
         textView3.setGravity(17);
         textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.RegisterActivity$$ExternalSyntheticLambda3
@@ -283,7 +284,7 @@ public class RegisterActivity extends AppCompatActivity {
     private EditText makeInput(String str) {
         EditText editText = new EditText(this);
         editText.setHint(str);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         editText.setBackground(makeBg());
         editText.setPadding(32, 28, 32, 28);
@@ -297,15 +298,15 @@ public class RegisterActivity extends AppCompatActivity {
 
     private Drawable makeBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(32.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable makeGradient() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(32.0f);
         return gradientDrawable;

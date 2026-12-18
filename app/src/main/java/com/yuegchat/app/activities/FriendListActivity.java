@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class FriendListActivity extends AppCompatActivity {
@@ -20,19 +21,19 @@ public class FriendListActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         int i = 0;
         linearLayout2.setOrientation(0);
         int i2 = 20;
         linearLayout2.setPadding(20, 40, 20, 12);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         int i3 = 16;
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.FriendListActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -64,7 +65,7 @@ public class FriendListActivity extends AppCompatActivity {
             linearLayout4.setOrientation(i);
             linearLayout4.setPadding(i2, i3, i2, i3);
             linearLayout4.setGravity(i3);
-            linearLayout4.setBackgroundColor(Color.parseColor("#141A26"));
+            linearLayout4.setBackgroundColor(UiKit.C_141A26);
             View makeAvatar = makeAvatar(44);
             linearLayout4.addView(makeAvatar);
             LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
@@ -80,7 +81,7 @@ public class FriendListActivity extends AppCompatActivity {
             linearLayout5.addView(textView3);
             TextView textView4 = new TextView(this);
             textView4.setText(string3);
-            textView4.setTextColor(Color.parseColor("#66FFFFFF"));
+            textView4.setTextColor(UiKit.C_66FFFFFF);
             textView4.setTextSize(12.0f);
             linearLayout5.addView(textView4);
             linearLayout4.addView(linearLayout5, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -99,20 +100,20 @@ public class FriendListActivity extends AppCompatActivity {
         if (linearLayout3.getChildCount() == 0) {
             TextView textView5 = new TextView(this);
             textView5.setText("暂无好友");
-            textView5.setTextColor(Color.parseColor("#66FFFFFF"));
+            textView5.setTextColor(UiKit.C_66FFFFFF);
             textView5.setGravity(17);
             textView5.setPadding(0, 80, 0, 0);
             linearLayout3.addView(textView5);
         }
         TextView textView6 = new TextView(this);
         textView6.setText("＋ 添加好友");
-        textView6.setTextColor(Color.parseColor("#0A0E17"));
+        textView6.setTextColor(UiKit.C_0A0E17);
         textView6.setTextSize(15.0f);
         textView6.setTypeface(null, 1);
         textView6.setPadding(dp(40), dp(16), dp(40), dp(16));
         textView6.setGravity(17);
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(dp(24));
         textView6.setBackground(gradientDrawable);
@@ -149,7 +150,7 @@ public class FriendListActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         linearLayout.setBackground(gradientDrawable);
         linearLayout.setGravity(17);

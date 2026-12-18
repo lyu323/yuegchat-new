@@ -20,6 +20,7 @@ import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class MomentsActivity extends AppCompatActivity {
@@ -34,16 +35,16 @@ public class MomentsActivity extends AppCompatActivity {
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(dp(16), dp(36), dp(16), dp(10));
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("←");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTextSize(20.0f);
         textView.setPadding(0, 0, dp(12), 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda1
@@ -61,7 +62,7 @@ public class MomentsActivity extends AppCompatActivity {
         linearLayout2.addView(textView2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView3 = new TextView(this);
         textView3.setText("发布");
-        textView3.setTextColor(Color.parseColor("#00E5FF"));
+        textView3.setTextColor(UiKit.C_00E5FF);
         textView3.setTextSize(14.0f);
         textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda2
             @Override // android.view.View.OnClickListener
@@ -73,7 +74,7 @@ public class MomentsActivity extends AppCompatActivity {
         linearLayout.addView(linearLayout2);
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(0);
-        linearLayout3.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout3.setBackgroundColor(UiKit.C_141A26);
         linearLayout3.setPadding(dp(8), dp(6), dp(8), dp(8));
         for (int i = 0; i < this.filterLabels.length; i++) {
             final int idx = i;
@@ -150,13 +151,13 @@ public class MomentsActivity extends AppCompatActivity {
                 linearLayout2.setPadding(dp(20), dp(18), dp(20), dp(14));
                 TextView textView2 = new TextView(this);
                 textView2.setText(string);
-                textView2.setTextColor(Color.parseColor("#E0FFFFFF"));
+                textView2.setTextColor(UiKit.C_E0FFFFFF);
                 textView2.setTextSize(14.0f);
                 textView2.setLineSpacing(dp(4), 1.0f);
                 linearLayout2.addView(textView2);
                 TextView textView3 = new TextView(this);
                 textView3.setText(formatTime(j));
-                textView3.setTextColor(Color.parseColor("#44FFFFFF"));
+                textView3.setTextColor(UiKit.C_44FFFFFF);
                 textView3.setTextSize(11.0f);
                 textView3.setPadding(z ? 1 : 0, dp(10), z ? 1 : 0, dp(6));
                 linearLayout2.addView(textView3);
@@ -170,7 +171,7 @@ public class MomentsActivity extends AppCompatActivity {
                 sb.append(z3 ? "❤️ " : "🤍 ");
                 sb.append(i3);
                 textView4.setText(sb.toString());
-                textView4.setTextColor(z3 ? Color.parseColor("#FF5252") : Color.parseColor("#66FFFFFF"));
+                textView4.setTextColor(z3 ? UiKit.C_FF5252 : UiKit.C_66FFFFFF);
                 textView4.setTextSize(12.0f);
                 textView4.setPadding(0, 0, dp(20), 0);
                 textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda4
@@ -183,7 +184,7 @@ public class MomentsActivity extends AppCompatActivity {
                 int i4 = sharedPreferences.getInt("comment_" + string2, 0);
                 TextView textView5 = new TextView(this);
                 textView5.setText("💬 " + i4);
-                textView5.setTextColor(Color.parseColor("#66FFFFFF"));
+                textView5.setTextColor(UiKit.C_66FFFFFF);
                 textView5.setTextSize(12.0f);
                 textView5.setPadding(0, 0, dp(20), 0);
                 textView5.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda5
@@ -195,7 +196,7 @@ public class MomentsActivity extends AppCompatActivity {
                 linearLayout3.addView(textView5);
                 TextView textView6 = new TextView(this);
                 textView6.setText("↗️ 分享");
-                textView6.setTextColor(Color.parseColor("#66FFFFFF"));
+                textView6.setTextColor(UiKit.C_66FFFFFF);
                 textView6.setTextSize(12.0f);
                 textView6.setPadding(0, 0, dp(20), 0);
                 textView6.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda6
@@ -222,7 +223,7 @@ public class MomentsActivity extends AppCompatActivity {
         }
         TextView textView7 = new TextView(this);
         textView7.setText("暂无动态\n点击右上角「发布」分享你的想法");
-        textView7.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView7.setTextColor(UiKit.C_66FFFFFF);
         textView7.setTextSize(13.0f);
         textView7.setGravity(17);
         textView7.setPadding(0, dp(80), 0, 0);
@@ -270,7 +271,7 @@ public class MomentsActivity extends AppCompatActivity {
                 sb.append(split2.length > 1 ? split2[0] + ": " : "");
                 sb.append(split2.length > 1 ? split2[1] : split2[0]);
                 textView.setText(sb.toString());
-                textView.setTextColor(Color.parseColor("#B3FFFFFF"));
+                textView.setTextColor(UiKit.C_B3FFFFFF);
                 textView.setTextSize(13.0f);
                 textView.setPadding(0, dp(4), 0, dp(4));
                 linearLayout.addView(textView);
@@ -279,8 +280,8 @@ public class MomentsActivity extends AppCompatActivity {
         final EditText editText = new EditText(this);
         editText.setHint("写评论...");
         editText.setTextColor(-1);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
-        editText.setBackgroundColor(Color.parseColor("#1E2838"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
+        editText.setBackgroundColor(UiKit.C_1E2838);
         editText.setPadding(dp(12), dp(12), dp(12), dp(12));
         editText.setSingleLine(true);
         linearLayout.addView(editText);
@@ -344,9 +345,9 @@ public class MomentsActivity extends AppCompatActivity {
 
     private GradientDrawable makeCardBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1C2333"));
+        gradientDrawable.setColor(UiKit.C_1C2333);
         gradientDrawable.setCornerRadius(dp(14));
-        gradientDrawable.setStroke(1, Color.parseColor("#2200E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_2200E5FF);
         return gradientDrawable;
     }
 

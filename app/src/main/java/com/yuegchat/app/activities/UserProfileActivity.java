@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class UserProfileActivity extends AppCompatActivity {
@@ -46,7 +47,7 @@ public class UserProfileActivity extends AppCompatActivity {
         linearLayout.setOrientation(0);
         linearLayout.setPadding(dp(16), dp(40), dp(16), dp(8));
         linearLayout.setGravity(16);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0A12"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0A12);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
         textView.setTextColor(Color.parseColor(CYAN));
@@ -116,13 +117,13 @@ public class UserProfileActivity extends AppCompatActivity {
         TextView textView3 = new TextView(this);
         this.tvAccount = textView3;
         textView3.setText("");
-        this.tvAccount.setTextColor(Color.parseColor("#7788AA"));
+        this.tvAccount.setTextColor(UiKit.C_7788AA);
         this.tvAccount.setTextSize(13.0f);
         linearLayout3.addView(this.tvAccount);
         TextView textView4 = new TextView(this);
         this.tvSig = textView4;
         textView4.setText("");
-        this.tvSig.setTextColor(Color.parseColor("#A1B4D8"));
+        this.tvSig.setTextColor(UiKit.C_A1B4D8);
         this.tvSig.setTextSize(15.0f);
         this.tvSig.setPadding(0, dp(6), 0, 0);
         linearLayout3.addView(this.tvSig);
@@ -136,9 +137,9 @@ public class UserProfileActivity extends AppCompatActivity {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(18), dp(16), dp(18), dp(16));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#152238"));
+        gradientDrawable.setColor(UiKit.C_152238);
         gradientDrawable.setCornerRadius(dp(16));
-        gradientDrawable.setStroke(1, Color.parseColor("#1A00E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_1A00E5FF);
         linearLayout.setBackground(gradientDrawable);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(dp(16), dp(8), dp(16), dp(8));
@@ -173,7 +174,7 @@ public class UserProfileActivity extends AppCompatActivity {
         linearLayout2.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText(str2);
-        textView2.setTextColor(Color.parseColor("#A1B4D8"));
+        textView2.setTextColor(UiKit.C_A1B4D8);
         textView2.setTextSize(11.0f);
         textView2.setGravity(17);
         linearLayout2.addView(textView2);
@@ -227,7 +228,7 @@ public class UserProfileActivity extends AppCompatActivity {
         linearLayout.setGravity(17);
         linearLayout.setPadding(0, dp(14), 0, dp(14));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#1A00E5FF"), Color.parseColor("#1A7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_1A00E5FF, UiKit.C_1A7C4DFF});
         linearLayout.setBackground(gradientDrawable);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(dp(16), dp(24), dp(16), dp(16));
@@ -253,7 +254,7 @@ public class UserProfileActivity extends AppCompatActivity {
     private void addBarDiv(LinearLayout linearLayout) {
         View view = new View(this);
         view.setLayoutParams(new LinearLayout.LayoutParams(dp(1), dp(24)));
-        view.setBackgroundColor(Color.parseColor("#33FFFFFF"));
+        view.setBackgroundColor(UiKit.C_33FFFFFF);
         linearLayout.addView(view);
     }
 
@@ -298,9 +299,9 @@ public class UserProfileActivity extends AppCompatActivity {
 
     private GradientDrawable makeGlassBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#152238"));
+        gradientDrawable.setColor(UiKit.C_152238);
         gradientDrawable.setCornerRadius(dp(12));
-        gradientDrawable.setStroke(1, Color.parseColor("#1A00E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_1A00E5FF);
         return gradientDrawable;
     }
 

@@ -21,6 +21,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class EditProfileActivity extends AppCompatActivity {
@@ -39,7 +40,7 @@ public class EditProfileActivity extends AppCompatActivity {
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         linearLayout.setPadding(40, 80, 40, 32);
         linearLayout.setGravity(1);
         ScrollView scrollView = new ScrollView(this);
@@ -48,7 +49,7 @@ public class EditProfileActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText("编辑资料");
         textView.setTextSize(24.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         linearLayout.addView(textView);
@@ -67,13 +68,13 @@ public class EditProfileActivity extends AppCompatActivity {
             }
         });
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         this.avatarPreview.setBackground(gradientDrawable);
         linearLayout.addView(this.avatarPreview, layoutParams);
         TextView textView2 = new TextView(this);
         textView2.setText("更换头像");
-        textView2.setTextColor(Color.parseColor("#00E5FF"));
+        textView2.setTextColor(UiKit.C_00E5FF);
         textView2.setGravity(17);
         textView2.setTextSize(13.0f);
         textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.EditProfileActivity$$ExternalSyntheticLambda0
@@ -111,7 +112,7 @@ public class EditProfileActivity extends AppCompatActivity {
         linearLayout.addView(this.sigInput);
         Button button = new Button(this);
         button.setText("保存");
-        button.setTextColor(Color.parseColor("#0A0E17"));
+        button.setTextColor(UiKit.C_0A0E17);
         button.setTextSize(16.0f);
         button.setTypeface(null, 1);
         button.setBackground(makeGradient());
@@ -158,7 +159,7 @@ public class EditProfileActivity extends AppCompatActivity {
     private EditText makeInput(String str) {
         EditText editText = new EditText(this);
         editText.setHint(str);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         editText.setBackground(makeBg());
         editText.setPadding(32, 28, 32, 28);
@@ -172,15 +173,15 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private Drawable makeBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(32.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable makeGradient() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(32.0f);
         return gradientDrawable;
@@ -188,7 +189,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private Drawable makeCircle() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         return gradientDrawable;
     }

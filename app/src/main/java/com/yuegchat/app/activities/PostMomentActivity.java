@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class PostMomentActivity extends AppCompatActivity {
@@ -23,14 +24,14 @@ public class PostMomentActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         linearLayout.setPadding(dp(30), dp(60), dp(30), dp(30));
         linearLayout.setGravity(1);
         setContentView(linearLayout);
         TextView textView = new TextView(this);
         textView.setText("✍️ 发布动态");
         textView.setTextSize(22.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         linearLayout.addView(textView);
@@ -39,12 +40,12 @@ public class PostMomentActivity extends AppCompatActivity {
         linearLayout.addView(view);
         final EditText editText = new EditText(this);
         editText.setHint("分享你的想法...");
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(dp(16));
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         editText.setBackground(gradientDrawable);
         editText.setPadding(dp(20), dp(20), dp(20), dp(20));
         editText.setMinLines(4);
@@ -56,7 +57,7 @@ public class PostMomentActivity extends AppCompatActivity {
         linearLayout.addView(view2);
         TextView textView2 = new TextView(this);
         textView2.setText("谁可以看：");
-        textView2.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView2.setTextColor(UiKit.C_B3FFFFFF);
         textView2.setTextSize(13.0f);
         linearLayout.addView(textView2);
         final LinearLayout linearLayout2 = new LinearLayout(this);
@@ -78,11 +79,11 @@ public class PostMomentActivity extends AppCompatActivity {
                 }
             });
             if (i == 0) {
-                gradientDrawable2.setColor(Color.parseColor("#00E5FF"));
-                textView3.setTextColor(Color.parseColor("#0A0E17"));
+                gradientDrawable2.setColor(UiKit.C_00E5FF);
+                textView3.setTextColor(UiKit.C_0A0E17);
             } else {
-                gradientDrawable2.setColor(Color.parseColor("#1E2838"));
-                textView3.setTextColor(Color.parseColor("#B3FFFFFF"));
+                gradientDrawable2.setColor(UiKit.C_1E2838);
+                textView3.setTextColor(UiKit.C_B3FFFFFF);
             }
             linearLayout2.addView(textView3);
             if (i < 2) {
@@ -99,11 +100,11 @@ public class PostMomentActivity extends AppCompatActivity {
         linearLayout.addView(view3);
         Button button = new Button(this);
         button.setText("发 布");
-        button.setTextColor(Color.parseColor("#0A0E17"));
+        button.setTextColor(UiKit.C_0A0E17);
         button.setTextSize(16.0f);
         button.setTypeface(null, 1);
         GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable3.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable3.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable3.setCornerRadius(dp(28));
         button.setBackground(gradientDrawable3);

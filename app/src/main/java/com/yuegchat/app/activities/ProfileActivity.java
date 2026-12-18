@@ -11,6 +11,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ProfileActivity extends AppCompatActivity {
@@ -21,16 +22,16 @@ public class ProfileActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(20, 40, 20, 12);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ProfileActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -83,7 +84,7 @@ public class ProfileActivity extends AppCompatActivity {
     private void addLabel(LinearLayout linearLayout, String str, String str2) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTextSize(12.0f);
         textView.setTypeface(null, 1);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
@@ -101,7 +102,7 @@ public class ProfileActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         linearLayout.setBackground(gradientDrawable);
         linearLayout.setGravity(17);

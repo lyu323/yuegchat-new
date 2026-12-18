@@ -102,7 +102,6 @@ public class HomeActivity extends AppCompatActivity {
                         this.drawerLayout.addView(buildDrawer(), layoutParams);
                         this.drawerLayout.setDrawerLockMode(0);
                         updateTabSelection(0);
-                        UiKit.applyTextScale(this, this.drawerLayout);
                         return;
                     }
                 }
@@ -268,13 +267,13 @@ public class HomeActivity extends AppCompatActivity {
 
     private LinearLayout buildDrawer() {
         ScrollView scrollView = new ScrollView(this);
-        scrollView.setBackgroundColor(Color.parseColor("#0F1A2B"));
+        scrollView.setBackgroundColor(UiKit.C_0F1A2B);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(18), dp(44), dp(18), dp(24));
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00F0FF"));
+        textView.setTextColor(UiKit.C_00F0FF);
         textView.setTextSize(15.0f);
         textView.setPadding(0, 0, 0, dp(18));
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda16
@@ -297,7 +296,7 @@ public class HomeActivity extends AppCompatActivity {
         FrameLayout frameLayout = new FrameLayout(this);
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setShape(1);
-        gradientDrawable.setStroke(dp(3), Color.parseColor("#00F0FF"));
+        gradientDrawable.setStroke(dp(3), UiKit.C_00F0FF);
         gradientDrawable.setColor(0);
         View view = new View(this);
         view.setLayoutParams(new FrameLayout.LayoutParams(dp + dp(16), dp + dp(16)));
@@ -318,19 +317,19 @@ public class HomeActivity extends AppCompatActivity {
         TextView textView2 = new TextView(this);
         this.drawerName = textView2;
         textView2.setText("加载中...");
-        this.drawerName.setTextColor(Color.parseColor("#FFFFFF"));
+        this.drawerName.setTextColor(UiKit.C_FFFFFF);
         this.drawerName.setTextSize(20.0f);
         this.drawerName.setTypeface(null, 1);
         linearLayout4.addView(this.drawerName);
         TextView textView3 = new TextView(this);
         textView3.setText("专属");
-        textView3.setTextColor(Color.parseColor("#00F0FF"));
+        textView3.setTextColor(UiKit.C_00F0FF);
         textView3.setTextSize(9.0f);
         textView3.setPadding(dp(6), dp(2), dp(6), dp(3));
         GradientDrawable gradientDrawable2 = new GradientDrawable();
         gradientDrawable2.setColor(0);
         gradientDrawable2.setCornerRadius(dp(8));
-        gradientDrawable2.setStroke(1, Color.parseColor("#00F0FF"));
+        gradientDrawable2.setStroke(1, UiKit.C_00F0FF);
         textView3.setBackground(gradientDrawable2);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-2, -2);
         layoutParams2.leftMargin = dp(6);
@@ -340,20 +339,20 @@ public class HomeActivity extends AppCompatActivity {
         TextView textView4 = new TextView(this);
         this.drawerAccount = textView4;
         textView4.setText("");
-        this.drawerAccount.setTextColor(Color.parseColor("#B0D8E0"));
+        this.drawerAccount.setTextColor(UiKit.C_B0D8E0);
         this.drawerAccount.setTextSize(13.0f);
         linearLayout3.addView(this.drawerAccount);
         TextView textView5 = new TextView(this);
         this.drawerSig = textView5;
         textView5.setText("");
-        this.drawerSig.setTextColor(Color.parseColor("#F0FDFF"));
+        this.drawerSig.setTextColor(UiKit.C_F0FDFF);
         this.drawerSig.setTextSize(14.0f);
         this.drawerSig.setPadding(0, dp(4), 0, 0);
         linearLayout3.addView(this.drawerSig);
         linearLayout2.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView6 = new TextView(this);
         textView6.setText("编辑资料");
-        textView6.setTextColor(Color.parseColor("#FFFFFF"));
+        textView6.setTextColor(UiKit.C_FFFFFF);
         textView6.setTextSize(11.0f);
         textView6.setPadding(dp(14), dp(7), dp(14), dp(7));
         textView6.setBackground(makeNeonStroke());
@@ -375,13 +374,13 @@ public class HomeActivity extends AppCompatActivity {
         }
         TextView textView8 = new TextView(this);
         textView8.setText("VIP会员");
-        textView8.setTextColor(Color.parseColor("#FFD700"));
+        textView8.setTextColor(UiKit.C_FFD700);
         textView8.setTextSize(9.0f);
         textView8.setPadding(dp(8), dp(3), dp(8), dp(3));
         GradientDrawable gradientDrawable3 = new GradientDrawable();
         gradientDrawable3.setColor(0);
         gradientDrawable3.setCornerRadius(dp(8));
-        gradientDrawable3.setStroke(1, Color.parseColor("#FFD700"));
+        gradientDrawable3.setStroke(1, UiKit.C_FFD700);
         textView8.setBackground(gradientDrawable3);
         LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(-2, -2);
         layoutParams3.leftMargin = dp(6);
@@ -391,14 +390,14 @@ public class HomeActivity extends AppCompatActivity {
         View view2 = new View(this);
         view2.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(3)));
         GradientDrawable gradientDrawable4 = new GradientDrawable();
-        gradientDrawable4.setColors(new int[]{Color.parseColor("#00F0FF"), Color.parseColor("#FFD700")});
+        gradientDrawable4.setColors(new int[]{UiKit.C_00F0FF, UiKit.C_FFD700});
         gradientDrawable4.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable4.setCornerRadius(dp(2));
         view2.setBackground(gradientDrawable4);
         linearLayout.addView(view2);
         View view3 = new View(this);
         view3.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
-        view3.setBackgroundColor(Color.parseColor("#1E3355"));
+        view3.setBackgroundColor(UiKit.C_1E3355);
         LinearLayout.LayoutParams layoutParams4 = new LinearLayout.LayoutParams(-1, dp(1));
         layoutParams4.setMargins(0, dp(12), 0, dp(8));
         view3.setLayoutParams(layoutParams4);
@@ -425,21 +424,21 @@ public class HomeActivity extends AppCompatActivity {
         addDrawerItem(linearLayout, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
         View view4 = new View(this);
         view4.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
-        view4.setBackgroundColor(Color.parseColor("#1E3355"));
+        view4.setBackgroundColor(UiKit.C_1E3355);
         LinearLayout.LayoutParams layoutParams5 = new LinearLayout.LayoutParams(-1, dp(1));
         layoutParams5.setMargins(0, dp(14), 0, dp(14));
         view4.setLayoutParams(layoutParams5);
         linearLayout.addView(view4);
         TextView textView9 = new TextView(this);
         textView9.setText("退出登录");
-        textView9.setTextColor(Color.parseColor("#FF2A48"));
+        textView9.setTextColor(UiKit.C_FF2A48);
         textView9.setTextSize(15.0f);
         textView9.setGravity(17);
         textView9.setPadding(0, dp(14), 0, dp(14));
         GradientDrawable gradientDrawable5 = new GradientDrawable();
-        gradientDrawable5.setColor(Color.parseColor("#1AFF2A48"));
+        gradientDrawable5.setColor(UiKit.C_1AFF2A48);
         gradientDrawable5.setCornerRadius(dp(26));
-        gradientDrawable5.setStroke(1, Color.parseColor("#FF2A48"));
+        gradientDrawable5.setStroke(1, UiKit.C_FF2A48);
         textView9.setBackground(gradientDrawable5);
         textView9.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda22(this));
         linearLayout.addView(textView9);
@@ -515,21 +514,21 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout2.setOnClickListener(onClickListener);
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#E4EDF8"));
+        textView.setTextColor(UiKit.C_E4EDF8);
         textView.setTextSize(15.0f);
         linearLayout2.addView(textView);
         linearLayout2.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1.0f));
         if (str2 != null) {
             TextView textView2 = new TextView(this);
             textView2.setText(str2);
-            textView2.setTextColor(Color.parseColor("#7887A3"));
+            textView2.setTextColor(UiKit.C_7887A3);
             textView2.setTextSize(12.0f);
             textView2.setPadding(0, 0, dp(8), 0);
             linearLayout2.addView(textView2);
         }
         TextView textView3 = new TextView(this);
         textView3.setText(">");
-        textView3.setTextColor(Color.parseColor("#445566"));
+        textView3.setTextColor(UiKit.C_445566);
         textView3.setTextSize(14.0f);
         linearLayout2.addView(textView3);
         linearLayout.addView(linearLayout2);
@@ -542,9 +541,9 @@ public class HomeActivity extends AppCompatActivity {
 
     private GradientDrawable makeNeonStroke() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1A00F0FF"));
+        gradientDrawable.setColor(UiKit.C_1A00F0FF);
         gradientDrawable.setCornerRadius(dp(14));
-        gradientDrawable.setStroke(1, Color.parseColor("#00F0FF"));
+        gradientDrawable.setStroke(1, UiKit.C_00F0FF);
         return gradientDrawable;
     }
 
@@ -705,7 +704,7 @@ public class HomeActivity extends AppCompatActivity {
                 str = GRAY_SUB;
             }
             textView2.setTextColor(Color.parseColor(str));
-            textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, Color.parseColor("#6600E5FF"));
+            textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, UiKit.C_6600E5FF);
             linearLayout.setBackground(z ? UiKit.round(0x1A00D8C6, 12, this) : null);
             textView.setScaleX(z ? 1.08f : 1.0f);
             textView.setScaleY(z ? 1.08f : 1.0f);
@@ -790,7 +789,7 @@ public class HomeActivity extends AppCompatActivity {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(Color.parseColor(BG_CARD));
         gradientDrawable.setCornerRadius(dp(16));
-        gradientDrawable.setStroke(1, Color.parseColor("#1A00D8C6"));
+        gradientDrawable.setStroke(1, UiKit.C_1A00D8C6);
         linearLayout.setBackground(gradientDrawable);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(dp(14), dp(6), dp(14), dp(6));
@@ -973,7 +972,7 @@ public class HomeActivity extends AppCompatActivity {
                 linearLayout2.addView(linearLayout3);
                 TextView textView5 = new TextView(this);
                 textView5.setText(string);
-                textView5.setTextColor(Color.parseColor("#E6F7FA"));
+                textView5.setTextColor(UiKit.C_E6F7FA);
                 textView5.setTextSize(14.0f);
                 textView5.setPadding(0, dp(10), 0, dp(10));
                 linearLayout2.addView(textView5);
@@ -981,7 +980,7 @@ public class HomeActivity extends AppCompatActivity {
                 linearLayout4.setOrientation(0);
                 linearLayout4.setGravity(16);
                 linearLayout4.setPadding(0, dp(6), 0, 0);
-                TextView makeActionBtn = makeActionBtn(isLiked ? "❤️" : "🤍", likeCount + "", isLiked ? Color.parseColor("#FF2A48") : Color.parseColor(GRAY_SUB));
+                TextView makeActionBtn = makeActionBtn(isLiked ? "❤️" : "🤍", likeCount + "", isLiked ? UiKit.C_FF2A48 : Color.parseColor(GRAY_SUB));
                 makeActionBtn.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda8
                     @Override // android.view.View.OnClickListener
                     public final void onClick(View view) {
@@ -1088,7 +1087,7 @@ public class HomeActivity extends AppCompatActivity {
             linearLayout2.setLayoutParams(layoutParams);
             TextView textView2 = new TextView(this);
             textView2.setText(string);
-            textView2.setTextColor(Color.parseColor("#E6F7FA"));
+            textView2.setTextColor(UiKit.C_E6F7FA);
             textView2.setTextSize(14.0f);
             linearLayout2.addView(textView2);
             TextView textView3 = new TextView(this);
@@ -1143,13 +1142,13 @@ public class HomeActivity extends AppCompatActivity {
             linearLayout.setPadding(0, 80, 0, 0);
             TextView textView = new TextView(this);
             textView.setText("暂无好友\n快去添加好友吧");
-            textView.setTextColor(Color.parseColor("#66FFFFFF"));
+            textView.setTextColor(UiKit.C_66FFFFFF);
             textView.setTextSize(14.0f);
             textView.setGravity(17);
             linearLayout.addView(textView);
             TextView textView2 = new TextView(this);
             textView2.setText("＋ 添加好友");
-            textView2.setTextColor(Color.parseColor("#0A0E17"));
+            textView2.setTextColor(UiKit.C_0A0E17);
             textView2.setTextSize(15.0f);
             textView2.setTypeface(null, 1);
             textView2.setPadding(40, 18, 40, 18);
@@ -1187,7 +1186,7 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout.setOrientation(0);
         linearLayout.setPadding(20, 16, 20, 16);
         linearLayout.setGravity(16);
-        linearLayout.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout.setBackgroundColor(UiKit.C_141A26);
         linearLayout.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda12
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -1209,7 +1208,7 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout2.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText(str2);
-        textView2.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView2.setTextColor(UiKit.C_66FFFFFF);
         textView2.setTextSize(12.0f);
         textView2.setSingleLine(true);
         linearLayout2.addView(textView2);
@@ -1217,7 +1216,7 @@ public class HomeActivity extends AppCompatActivity {
         if (j > 0) {
             TextView textView3 = new TextView(this);
             textView3.setText(formatTime(j));
-            textView3.setTextColor(Color.parseColor("#44FFFFFF"));
+            textView3.setTextColor(UiKit.C_44FFFFFF);
             textView3.setTextSize(11.0f);
             linearLayout.addView(textView3);
         }
@@ -1252,7 +1251,7 @@ public class HomeActivity extends AppCompatActivity {
             String string2 = comments.getString(comments.getColumnIndex("content"));
             TextView textView = new TextView(this);
             textView.setText(string + ": " + string2);
-            textView.setTextColor(Color.parseColor("#E6F7FA"));
+            textView.setTextColor(UiKit.C_E6F7FA);
             textView.setTextSize(13.0f);
             textView.setPadding(0, 0, 0, dp(6));
             linearLayout.addView(textView);
@@ -1301,7 +1300,7 @@ public class HomeActivity extends AppCompatActivity {
     private TextView makeEmptyView(String str) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView.setTextColor(UiKit.C_66FFFFFF);
         textView.setTextSize(14.0f);
         textView.setGravity(17);
         textView.setPadding(0, 80, 0, 0);
@@ -1310,7 +1309,7 @@ public class HomeActivity extends AppCompatActivity {
 
     private Drawable makeGradient() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(28.0f);
         return gradientDrawable;
@@ -1318,9 +1317,9 @@ public class HomeActivity extends AppCompatActivity {
 
     private Drawable makeCardBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1C2333"));
+        gradientDrawable.setColor(UiKit.C_1C2333);
         gradientDrawable.setCornerRadius(16.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#2200E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_2200E5FF);
         return gradientDrawable;
     }
 

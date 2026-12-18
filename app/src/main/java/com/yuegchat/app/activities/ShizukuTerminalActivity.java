@@ -28,6 +28,7 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import org.json.JSONObject;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ShizukuTerminalActivity extends AppCompatActivity {
@@ -45,17 +46,17 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         getWindow().setSoftInputMode(16);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         int i = 6;
         linearLayout2.setPadding(dp(12), dp(36), dp(12), dp(6));
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("←");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTextSize(18.0f);
         textView.setPadding(0, 0, dp(8), 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ShizukuTerminalActivity$$ExternalSyntheticLambda0
@@ -74,7 +75,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         linearLayout.addView(linearLayout2);
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(0);
-        linearLayout3.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout3.setBackgroundColor(UiKit.C_141A26);
         linearLayout3.setPadding(dp(8), dp(4), dp(8), dp(4));
         String[] strArr = {"部署", "SDK授权", "API授权", "打开Shizuku", "修复权限", "诊断"};
         int i2 = 0;
@@ -87,7 +88,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
             TextView textView3 = new TextView(this);
             textView3.setText(str);
             textView3.setTextSize(9.0f);
-            textView3.setTextColor(Color.parseColor("#00E5FF"));
+            textView3.setTextColor(UiKit.C_00E5FF);
             textView3.setPadding(dp(4), dp(4), dp(4), dp(4));
             textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ShizukuTerminalActivity$$ExternalSyntheticLambda15
                 @Override // android.view.View.OnClickListener
@@ -102,7 +103,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         linearLayout.addView(linearLayout3);
         LinearLayout linearLayout4 = new LinearLayout(this);
         linearLayout4.setOrientation(0);
-        linearLayout4.setBackgroundColor(Color.parseColor("#111520"));
+        linearLayout4.setBackgroundColor(UiKit.C_111520);
         linearLayout4.setPadding(dp(6), dp(4), dp(6), dp(4));
         String[] strArr2 = {"ls", "df -h", "free -m", "netstat", "ps", "ip addr", "getprop", "dumpsys battery"};
         int i3 = 0;
@@ -111,9 +112,9 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
             TextView textView4 = new TextView(this);
             textView4.setText(str2);
             textView4.setTextSize(f);
-            textView4.setTextColor(Color.parseColor("#868FB8"));
+            textView4.setTextColor(UiKit.C_868FB8);
             textView4.setPadding(dp(5), dp(3), dp(5), dp(3));
-            textView4.setBackgroundColor(Color.parseColor("#1E2838"));
+            textView4.setBackgroundColor(UiKit.C_1E2838);
             textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ShizukuTerminalActivity$$ExternalSyntheticLambda16
                 @Override // android.view.View.OnClickListener
                 public final void onClick(View view) {
@@ -128,7 +129,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         this.outScroll = new ScrollView(this);
         TextView textView5 = new TextView(this);
         this.output = textView5;
-        textView5.setTextColor(Color.parseColor("#00E5FF"));
+        textView5.setTextColor(UiKit.C_00E5FF);
         this.output.setTextSize(11.0f);
         this.output.setTypeface(Typeface.MONOSPACE);
         this.output.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -136,15 +137,15 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         linearLayout.addView(this.outScroll, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         LinearLayout linearLayout5 = new LinearLayout(this);
         linearLayout5.setOrientation(0);
-        linearLayout5.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout5.setBackgroundColor(UiKit.C_141A26);
         linearLayout5.setPadding(dp(6), dp(6), dp(6), dp(16));
         linearLayout5.setGravity(16);
         EditText editText = new EditText(this);
         this.input = editText;
         editText.setHint("输入命令...");
-        this.input.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        this.input.setHintTextColor(UiKit.C_44FFFFFF);
         this.input.setTextColor(-1);
-        this.input.setBackgroundColor(Color.parseColor("#1E2838"));
+        this.input.setBackgroundColor(UiKit.C_1E2838);
         this.input.setPadding(dp(10), dp(10), dp(10), dp(10));
         this.input.setSingleLine(true);
         this.input.setTextSize(13.0f);
@@ -159,7 +160,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         linearLayout5.addView(this.input, new LinearLayout.LayoutParams(0, -2, 1.0f));
         LinearLayout linearLayout6 = new LinearLayout(this);
         linearLayout6.setOrientation(0);
-        linearLayout6.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout6.setBackgroundColor(UiKit.C_141A26);
         linearLayout6.setPadding(dp(6), dp(2), dp(6), dp(2));
         String[] strArr3 = {"清空", "复制", "保存"};
         for (int i4 = 0; i4 < 3; i4++) {
@@ -167,7 +168,7 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
             TextView textView6 = new TextView(this);
             textView6.setText(str3);
             textView6.setTextSize(10.0f);
-            textView6.setTextColor(Color.parseColor("#868FB8"));
+            textView6.setTextColor(UiKit.C_868FB8);
             textView6.setPadding(dp(8), dp(3), dp(8), dp(3));
             textView6.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ShizukuTerminalActivity$$ExternalSyntheticLambda17
                 @Override // android.view.View.OnClickListener
@@ -180,9 +181,9 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
         linearLayout5.addView(linearLayout6);
         TextView textView7 = new TextView(this);
         textView7.setText("执行");
-        textView7.setTextColor(Color.parseColor("#0A0E17"));
+        textView7.setTextColor(UiKit.C_0A0E17);
         textView7.setTextSize(12.0f);
-        textView7.setBackgroundColor(Color.parseColor("#00E5FF"));
+        textView7.setBackgroundColor(UiKit.C_00E5FF);
         textView7.setPadding(dp(10), dp(8), dp(10), dp(8));
         textView7.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ShizukuTerminalActivity$$ExternalSyntheticLambda11
             @Override // android.view.View.OnClickListener

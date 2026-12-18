@@ -3,6 +3,7 @@ package com.yuegchat.app.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -43,6 +44,125 @@ public final class UiKit {
     public static final int TEXT_MUTED = 0xFF868FB8;
     public static final int TEXT_FAINT = 0xFF5C6684;
 
+    // ---- 统一色板：由 applyTheme 按主题色档位动态设定主色 ----
+    public static int C_00D8C6 = 0xFF00D8C6;
+    public static int C_00E5FF = 0xFF00E5FF;
+    public static int C_00E676 = 0xFF00E676;
+    public static int C_00F0FF = 0xFF00F0FF;
+    public static int C_080A14 = 0xFF080A14;
+    public static int C_0A0A12 = 0xFF0A0A12;
+    public static int C_0A0E17 = 0xFF0A0E17;
+    public static int C_0F1A2B = 0xFF0F1A2B;
+    public static int C_111520 = 0xFF111520;
+    public static int C_141A26 = 0xFF141A26;
+    public static int C_152238 = 0xFF152238;
+    public static int C_1A00D8C6 = 0x1A00D8C6;
+    public static int C_1A00E5FF = 0x1A00E5FF;
+    public static int C_1A00F0FF = 0x1A00F0FF;
+    public static int C_1A7C4DFF = 0x1A7C4DFF;
+    public static int C_1AFF2A48 = 0x1AFF2A48;
+    public static int C_1C2333 = 0xFF1C2333;
+    public static int C_1E2838 = 0xFF1E2838;
+    public static int C_1E3355 = 0xFF1E3355;
+    public static int C_2200E5FF = 0x2200E5FF;
+    public static int C_22FFFFFF = 0x22FFFFFF;
+    public static int C_2A2F3D = 0xFF2A2F3D;
+    public static int C_3300E5FF = 0x3300E5FF;
+    public static int C_33FFFFFF = 0x33FFFFFF;
+    public static int C_4400E5FF = 0x4400E5FF;
+    public static int C_445566 = 0xFF445566;
+    public static int C_44FFFFFF = 0x44FFFFFF;
+    public static int C_6600E5FF = 0x6600E5FF;
+    public static int C_66FFFFFF = 0x66FFFFFF;
+    public static int C_7788AA = 0xFF7788AA;
+    public static int C_7887A3 = 0xFF7887A3;
+    public static int C_7C4DFF = 0xFF7C4DFF;
+    public static int C_868FB8 = 0xFF868FB8;
+    public static int C_A1B4D8 = 0xFFA1B4D8;
+    public static int C_B0D8E0 = 0xFFB0D8E0;
+    public static int C_B3FFFFFF = 0xB3FFFFFF;
+    public static int C_E0FFFFFF = 0xE0FFFFFF;
+    public static int C_E4EDF8 = 0xFFE4EDF8;
+    public static int C_E6F7FA = 0xFFE6F7FA;
+    public static int C_F0FDFF = 0xFFF0FDFF;
+    public static int C_FF2A48 = 0xFFFF2A48;
+    public static int C_FF5252 = 0xFFFF5252;
+    public static int C_FF9100 = 0xFFFF9100;
+    public static int C_FFD700 = 0xFFFFD700;
+    public static int C_FFFFFF = 0xFFFFFFFF;
+
+    /** 按主题色档位刷新主色，设置中心切换后调用（随后 recreate 当前页） */
+    public static void applyTheme(Context c) {
+        int a = prefs(c).getInt("accent", 0);
+        // 先恢复默认青蓝色板
+        C_00D8C6 = 0xFF00D8C6;
+        C_00E5FF = 0xFF00E5FF;
+        C_00E676 = 0xFF00E676;
+        C_00F0FF = 0xFF00F0FF;
+        C_080A14 = 0xFF080A14;
+        C_0A0A12 = 0xFF0A0A12;
+        C_0A0E17 = 0xFF0A0E17;
+        C_0F1A2B = 0xFF0F1A2B;
+        C_111520 = 0xFF111520;
+        C_141A26 = 0xFF141A26;
+        C_152238 = 0xFF152238;
+        C_1A00D8C6 = 0x1A00D8C6;
+        C_1A00E5FF = 0x1A00E5FF;
+        C_1A00F0FF = 0x1A00F0FF;
+        C_1A7C4DFF = 0x1A7C4DFF;
+        C_1AFF2A48 = 0x1AFF2A48;
+        C_1C2333 = 0xFF1C2333;
+        C_1E2838 = 0xFF1E2838;
+        C_1E3355 = 0xFF1E3355;
+        C_2200E5FF = 0x2200E5FF;
+        C_22FFFFFF = 0x22FFFFFF;
+        C_2A2F3D = 0xFF2A2F3D;
+        C_3300E5FF = 0x3300E5FF;
+        C_33FFFFFF = 0x33FFFFFF;
+        C_4400E5FF = 0x4400E5FF;
+        C_445566 = 0xFF445566;
+        C_44FFFFFF = 0x44FFFFFF;
+        C_6600E5FF = 0x6600E5FF;
+        C_66FFFFFF = 0x66FFFFFF;
+        C_7788AA = 0xFF7788AA;
+        C_7887A3 = 0xFF7887A3;
+        C_7C4DFF = 0xFF7C4DFF;
+        C_868FB8 = 0xFF868FB8;
+        C_A1B4D8 = 0xFFA1B4D8;
+        C_B0D8E0 = 0xFFB0D8E0;
+        C_B3FFFFFF = 0xB3FFFFFF;
+        C_E0FFFFFF = 0xE0FFFFFF;
+        C_E4EDF8 = 0xFFE4EDF8;
+        C_E6F7FA = 0xFFE6F7FA;
+        C_F0FDFF = 0xFFF0FDFF;
+        C_FF2A48 = 0xFFFF2A48;
+        C_FF5252 = 0xFFFF5252;
+        C_FF9100 = 0xFFFF9100;
+        C_FFD700 = 0xFFFFD700;
+        C_FFFFFF = 0xFFFFFFFF;
+        if (a == 1) { // 霓虹紫
+            C_00E5FF = 0xFFB388FF;
+            C_00F0FF = 0xFFC9A7FF;
+            C_00D8C6 = 0xFFA56EFF;
+            C_3300E5FF = 0x33B388FF;
+            C_1A00E5FF = 0x1AB388FF;
+            C_4400E5FF = 0x44B388FF;
+            C_2200E5FF = 0x22B388FF;
+            C_7C4DFF = 0xFFFF9100;
+            C_6600E5FF = 0x66B388FF;
+        } else if (a == 2) { // 荧光绿
+            C_00E5FF = 0xFF69F0AE;
+            C_00F0FF = 0xFFB9F6CA;
+            C_00D8C6 = 0xFF00E676;
+            C_3300E5FF = 0x3369F0AE;
+            C_1A00E5FF = 0x1A69F0AE;
+            C_4400E5FF = 0x4469F0AE;
+            C_2200E5FF = 0x2269F0AE;
+            C_7C4DFF = 0xFF00B0FF;
+            C_6600E5FF = 0x6669F0AE;
+        }
+    }
+
     private UiKit() {}
 
     public static SharedPreferences prefs(Context c) {
@@ -63,6 +183,27 @@ public final class UiKit {
             case 3: return 1.25f;
             default: return 1.0f;
         }
+    }
+
+    /** 主题强调色档位：0 青蓝 / 1 紫 / 2 绿 */
+    public static int accent(Context c) {
+        int i = prefs(c).getInt("accent", 0);
+        switch (i) { case 1: return PURPLE; case 2: return SUCCESS; default: return CYAN; }
+    }
+
+    public static int accentBright(Context c) {
+        int i = prefs(c).getInt("accent", 0);
+        switch (i) { case 1: return 0xFF9C7BFF; case 2: return 0xFF69F0AE; default: return CYAN_BRIGHT; }
+    }
+
+    public static String accentName(Context c) {
+        int i = prefs(c).getInt("accent", 0);
+        switch (i) { case 1: return "霓虹紫"; case 2: return "荧光绿"; default: return "赛博青蓝"; }
+    }
+
+    public static String textScaleName(Context c) {
+        int i = prefs(c).getInt("text_scale", 1);
+        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
     }
 
     public static boolean immersive(Context c) {
@@ -207,6 +348,87 @@ public final class UiKit {
         t.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         if (click != null) t.setOnClickListener(click);
         return t;
+    }
+
+    /** 统一按压反馈：按下时轻微变暗并缩放，抬起恢复 */
+    public static void press(final View v) {
+        if (v == null) return;
+        try {
+            v.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View x, android.view.MotionEvent e) {
+                    if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                        x.setAlpha(0.72f); x.setScaleX(0.98f); x.setScaleY(0.98f);
+                    } else if (e.getAction() == android.view.MotionEvent.ACTION_UP
+                            || e.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+                        x.setAlpha(1.0f); x.setScaleX(1.0f); x.setScaleY(1.0f);
+                    }
+                    return false;
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    /** 统一空状态占位 */
+    public static LinearLayout empty(Context c, String icon, String title, String sub) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        l.setPadding(dp(c, 24), dp(c, 48), dp(c, 24), dp(c, 48));
+        TextView i = text(c, icon, 34, TEXT); i.setGravity(Gravity.CENTER); l.addView(i);
+        TextView t = text(c, title, 15, TEXT); t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(c, 12), 0, 0); l.addView(t);
+        TextView d = text(c, sub, 12, TEXT_MUTED); d.setGravity(Gravity.CENTER);
+        d.setPadding(0, dp(c, 6), 0, 0); l.addView(d);
+        return l;
+    }
+
+    /** 统一页面顶栏：返回 + 标题 + 副标题 */
+    public static LinearLayout header(Context c, String title, String sub, View.OnClickListener back) {
+        LinearLayout h = new LinearLayout(c);
+        h.setOrientation(LinearLayout.VERTICAL);
+        h.setBackground(round(CARD_2, 16, c));
+        h.setPadding(dp(c, 18), dp(c, 20), dp(c, 18), dp(c, 20));
+        LinearLayout r = new LinearLayout(c);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView b = text(c, "‹  返回", 14, accent(c));
+        if (back != null) { b.setOnClickListener(back); press(b); }
+        r.addView(b);
+        TextView t = text(c, title, 21, TEXT);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(c, 12), 0, 0, 0);
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        h.addView(r);
+        if (sub != null && sub.length() > 0) {
+            TextView d = text(c, sub, 12, TEXT_MUTED);
+            d.setPadding(0, dp(c, 6), 0, 0);
+            h.addView(d);
+        }
+        return h;
+    }
+
+    /** 复制文本到剪贴板（系统服务，不联网） */
+    public static void copy(Context c, String label, String s) {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    c.getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(label, s));
+            toast(c, "已复制：" + label);
+        } catch (Throwable t) { toast(c, "复制失败"); }
+    }
+
+    /** 统一页面跳转：带动效偏好 */
+    public static void go(Activity a, Class<?> cls) {
+        try { a.startActivity(new android.content.Intent(a, cls)); } catch (Throwable t) { toast(a, "打开失败"); }
+        try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
+        catch (Throwable ignored) {}
+    }
+
+    /** Android 13+ 通知权限 */
+    public static boolean notificationGranted(Context c) {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        try { return c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED; }
+        catch (Throwable t) { return false; }
     }
 
     public static void toast(Context c, String s) {

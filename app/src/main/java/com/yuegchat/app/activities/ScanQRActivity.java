@@ -21,6 +21,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ScanQRActivity extends AppCompatActivity {
@@ -35,7 +36,7 @@ public class ScanQRActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         this.mainLayout = linearLayout;
         linearLayout.setOrientation(1);
-        this.mainLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        this.mainLayout.setBackgroundColor(UiKit.C_0A0E17);
         this.mainLayout.setPadding(dp(30), dp(60), dp(30), dp(30));
         this.mainLayout.setGravity(1);
         scrollView.addView(this.mainLayout);
@@ -47,7 +48,7 @@ public class ScanQRActivity extends AppCompatActivity {
         linearLayout2.setLayoutParams(new LinearLayout.LayoutParams(dp, dp));
         linearLayout2.setGravity(17);
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setStroke(dp(3), Color.parseColor("#00E5FF"));
+        gradientDrawable.setStroke(dp(3), UiKit.C_00E5FF);
         gradientDrawable.setColor(0);
         gradientDrawable.setCornerRadius(dp(20));
         linearLayout2.setBackground(gradientDrawable);
@@ -70,7 +71,7 @@ public class ScanQRActivity extends AppCompatActivity {
         addSpace(12);
         TextView textView2 = new TextView(this);
         textView2.setText("✍️ 手动输入扫描结果");
-        textView2.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView2.setTextColor(UiKit.C_B3FFFFFF);
         textView2.setTextSize(14.0f);
         textView2.setTypeface(null, 1);
         this.mainLayout.addView(textView2);
@@ -78,7 +79,7 @@ public class ScanQRActivity extends AppCompatActivity {
         EditText editText = new EditText(this);
         this.manualInput = editText;
         editText.setHint("粘贴扫描结果或输入账号");
-        this.manualInput.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        this.manualInput.setHintTextColor(UiKit.C_44FFFFFF);
         this.manualInput.setTextColor(-1);
         this.manualInput.setBackground(roundBg());
         this.manualInput.setPadding(dp(20), dp(20), dp(20), dp(20));
@@ -98,13 +99,13 @@ public class ScanQRActivity extends AppCompatActivity {
         addSpace(8);
         TextView textView3 = new TextView(this);
         textView3.setText("支持格式：\n• YUEGCHAT_ADD:teg00000001 → 添加好友\n• YUEGCHAT:teg00000001:xxxx → 扫码登录\n• 或直接输入账号ID添加");
-        textView3.setTextColor(Color.parseColor("#44FFFFFF"));
+        textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(8), 0, 0);
         this.mainLayout.addView(textView3);
         Button button = new Button(this);
         button.setText("返回");
-        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setTextColor(UiKit.C_00E5FF);
         button.setBackgroundColor(0);
         button.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ScanQRActivity$$ExternalSyntheticLambda4
             @Override // android.view.View.OnClickListener
@@ -236,7 +237,7 @@ public class ScanQRActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextSize(24.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         this.mainLayout.addView(textView);
@@ -250,7 +251,7 @@ public class ScanQRActivity extends AppCompatActivity {
 
     private void addDivider() {
         View view = new View(this);
-        view.setBackgroundColor(Color.parseColor("#22FFFFFF"));
+        view.setBackgroundColor(UiKit.C_22FFFFFF);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, 1);
         layoutParams.setMargins(0, dp(20), 0, dp(4));
         view.setLayoutParams(layoutParams);
@@ -260,7 +261,7 @@ public class ScanQRActivity extends AppCompatActivity {
     private Button makeGradientBtn(String str) {
         Button button = new Button(this);
         button.setText(str);
-        button.setTextColor(Color.parseColor("#0A0E17"));
+        button.setTextColor(UiKit.C_0A0E17);
         button.setTextSize(15.0f);
         button.setTypeface(null, 1);
         button.setBackground(grad());
@@ -270,15 +271,15 @@ public class ScanQRActivity extends AppCompatActivity {
 
     private Drawable roundBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(dp(16));
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable grad() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(dp(28));
         return gradientDrawable;

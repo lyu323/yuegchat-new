@@ -41,9 +41,9 @@ public class ChatActivity extends AppCompatActivity {
     private LinearLayout msgLayout;
     private ScrollView scrollView;
     private Handler refreshHandler = new Handler();
-    private int myBubbleColor = Color.parseColor("#00E5FF");
-    private int myTextColor = Color.parseColor("#0A0E17");
-    private int friendBubbleColor = Color.parseColor("#2A2F3D");
+    private int myBubbleColor = UiKit.C_00E5FF;
+    private int myTextColor = UiKit.C_0A0E17;
+    private int friendBubbleColor = UiKit.C_2A2F3D;
     private int friendTextColor = -1;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
@@ -60,7 +60,7 @@ public class ChatActivity extends AppCompatActivity {
         loadFriendInfo();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         setContentView(linearLayout);
         buildHeader(linearLayout);
         this.scrollView = new ScrollView(this);
@@ -86,10 +86,10 @@ public class ChatActivity extends AppCompatActivity {
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(dp(12), dp(36), dp(12), dp(10));
         linearLayout2.setGravity(16);
-        linearLayout2.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout2.setBackgroundColor(UiKit.C_141A26);
         TextView textView = new TextView(this);
         textView.setText("←");
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTextSize(22.0f);
         textView.setPadding(dp(8), 0, dp(12), 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda4
@@ -122,7 +122,7 @@ public class ChatActivity extends AppCompatActivity {
         linearLayout3.addView(textView2);
         TextView textView3 = new TextView(this);
         textView3.setText("在线");
-        textView3.setTextColor(Color.parseColor("#00E676"));
+        textView3.setTextColor(UiKit.C_00E676);
         textView3.setTextSize(11.0f);
         linearLayout3.addView(textView3);
         linearLayout2.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -191,7 +191,7 @@ public class ChatActivity extends AppCompatActivity {
         EditText editText = new EditText(this);
         this.input = editText;
         editText.setHint("输入消息...");
-        this.input.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        this.input.setHintTextColor(UiKit.C_44FFFFFF);
         this.input.setTextColor(-1);
         this.input.setBackground(UiKit.round(UiKit.CARD_2, 20, this));
         this.input.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -297,7 +297,7 @@ public class ChatActivity extends AppCompatActivity {
     private void addDateDivider(String str) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#44FFFFFF"));
+        textView.setTextColor(UiKit.C_44FFFFFF);
         textView.setTextSize(11.0f);
         textView.setGravity(17);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
@@ -336,7 +336,7 @@ public class ChatActivity extends AppCompatActivity {
         linearLayout2.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(j)));
-        textView2.setTextColor(Color.parseColor("#44FFFFFF"));
+        textView2.setTextColor(UiKit.C_44FFFFFF);
         textView2.setTextSize(10.0f);
         if (!z) {
             i = GravityCompat.START;
@@ -356,11 +356,11 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void addImageBubble(boolean z, String str, long j) {
-        addMediaBubble(z, str, Color.parseColor("#7C4DFF"), j);
+        addMediaBubble(z, str, UiKit.C_7C4DFF, j);
     }
 
     private void addFileBubble(boolean z, String str, long j) {
-        addMediaBubble(z, str, Color.parseColor("#FF9100"), j);
+        addMediaBubble(z, str, UiKit.C_FF9100, j);
     }
 
     private void addMediaBubble(boolean z, String str, int i, long j) {
@@ -459,7 +459,7 @@ public class ChatActivity extends AppCompatActivity {
         linearLayout.setOrientation(1);
         linearLayout.setGravity(17);
         linearLayout.setPadding(dp(30), dp(24), dp(30), dp(16));
-        linearLayout.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout.setBackgroundColor(UiKit.C_141A26);
         View makeAvatar = makeAvatar(dp(90), this.friendId);
         makeAvatar.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda10
             @Override // android.view.View.OnClickListener
@@ -477,13 +477,13 @@ public class ChatActivity extends AppCompatActivity {
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText("账号: " + this.friendId);
-        textView2.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView2.setTextColor(UiKit.C_66FFFFFF);
         textView2.setTextSize(12.0f);
         linearLayout.addView(textView2);
         if (!str3.isEmpty()) {
             TextView textView3 = new TextView(this);
             textView3.setText("「" + str3 + "」");
-            textView3.setTextColor(Color.parseColor("#B3FFFFFF"));
+            textView3.setTextColor(UiKit.C_B3FFFFFF);
             textView3.setTextSize(14.0f);
             textView3.setPadding(0, dp(8), 0, 0);
             textView3.setGravity(17);
@@ -492,14 +492,14 @@ public class ChatActivity extends AppCompatActivity {
         if (z && !str.isEmpty()) {
             TextView textView4 = new TextView(this);
             textView4.setText("📧 " + str);
-            textView4.setTextColor(Color.parseColor("#66FFFFFF"));
+            textView4.setTextColor(UiKit.C_66FFFFFF);
             textView4.setTextSize(11.0f);
             textView4.setPadding(0, dp(8), 0, 0);
             linearLayout.addView(textView4);
         } else if (!z) {
             TextView textView5 = new TextView(this);
             textView5.setText("🔒 该用户隐藏了邮箱");
-            textView5.setTextColor(Color.parseColor("#44FFFFFF"));
+            textView5.setTextColor(UiKit.C_44FFFFFF);
             textView5.setTextSize(11.0f);
             textView5.setPadding(0, dp(4), 0, 0);
             linearLayout.addView(textView5);
@@ -568,7 +568,7 @@ public class ChatActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         linearLayout.setBackground(gradientDrawable);
         linearLayout.setGravity(17);
@@ -582,7 +582,7 @@ public class ChatActivity extends AppCompatActivity {
 
     private Drawable makeInputBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(dp(20));
         return gradientDrawable;
     }

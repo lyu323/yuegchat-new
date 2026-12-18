@@ -23,6 +23,7 @@ import com.yuegchat.app.activities.LoginActivity;
 import com.yuegchat.app.utils.SessionManager;
 import java.lang.reflect.Array;
 import java.util.Random;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class SplashActivity extends AppCompatActivity {
@@ -36,7 +37,7 @@ public class SplashActivity extends AppCompatActivity {
         getWindow().getDecorView().setSystemUiVisibility(1028);
         FrameLayout frameLayout = new FrameLayout(this);
         this.rootLayout = frameLayout;
-        frameLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        frameLayout.setBackgroundColor(UiKit.C_0A0E17);
         this.rootLayout.addView(new ParticleView(this));
         LinearLayout linearLayout2 = new LinearLayout(this);
         int i = 1;
@@ -46,7 +47,7 @@ public class SplashActivity extends AppCompatActivity {
         int dp = dp(100);
         linearLayout3.setLayoutParams(new LinearLayout.LayoutParams(dp, dp));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setShape(1);
         linearLayout3.setBackground(gradientDrawable);
         linearLayout3.setGravity(17);
@@ -60,7 +61,7 @@ public class SplashActivity extends AppCompatActivity {
         int dp2 = dp(120);
         linearLayout4.setLayoutParams(new LinearLayout.LayoutParams(dp2, dp2));
         GradientDrawable gradientDrawable2 = new GradientDrawable();
-        gradientDrawable2.setStroke(dp(2), Color.parseColor("#4400E5FF"));
+        gradientDrawable2.setStroke(dp(2), UiKit.C_4400E5FF);
         gradientDrawable2.setShape(1);
         gradientDrawable2.setColor(0);
         linearLayout4.setBackground(gradientDrawable2);
@@ -89,9 +90,9 @@ public class SplashActivity extends AppCompatActivity {
             TextView textView2 = new TextView(this);
             textView2.setText(String.valueOf("YUegChat".charAt(i2)));
             textView2.setTextSize(36.0f);
-            textView2.setTextColor(Color.parseColor("#00E5FF"));
+            textView2.setTextColor(UiKit.C_00E5FF);
             textView2.setTypeface(Typeface.create(Typeface.DEFAULT, i));
-            textView2.setShadowLayer(20.0f, 0.0f, 0.0f, Color.parseColor("#4400E5FF"));
+            textView2.setShadowLayer(20.0f, 0.0f, 0.0f, UiKit.C_4400E5FF);
             textView2.setAlpha(0.0f);
             textView2.setScaleX(0.0f);
             textView2.setScaleY(0.0f);
@@ -106,7 +107,7 @@ public class SplashActivity extends AppCompatActivity {
         TextView textView3 = new TextView(this);
         textView3.setText("加密聊天 · 安全通信 · 科技连接");
         textView3.setTextSize(13.0f);
-        textView3.setTextColor(Color.parseColor("#7C4DFF"));
+        textView3.setTextColor(UiKit.C_7C4DFF);
         textView3.setLetterSpacing(0.1f);
         textView3.setAlpha(0.0f);
         textView3.setTranslationY(dp(20));
@@ -116,7 +117,7 @@ public class SplashActivity extends AppCompatActivity {
         layoutParams2.topMargin = dp(8);
         view.setLayoutParams(layoutParams2);
         GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setColors(new int[]{0, Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF"), 0});
+        gradientDrawable3.setColors(new int[]{0, UiKit.C_00E5FF, UiKit.C_7C4DFF, 0});
         gradientDrawable3.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         view.setBackground(gradientDrawable3);
         view.setAlpha(0.0f);
@@ -135,7 +136,7 @@ public class SplashActivity extends AppCompatActivity {
             layoutParams4.setMargins(dp(6), 0, dp(6), 0);
             view2.setLayoutParams(layoutParams4);
             GradientDrawable gradientDrawable4 = new GradientDrawable();
-            gradientDrawable4.setColor(i3 == 0 ? Color.parseColor("#00E5FF") : Color.parseColor("#44FFFFFF"));
+            gradientDrawable4.setColor(i3 == 0 ? UiKit.C_00E5FF : UiKit.C_44FFFFFF);
             gradientDrawable4.setShape(1);
             view2.setBackground(gradientDrawable4);
             view2.setAlpha(0.0f);

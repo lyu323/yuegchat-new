@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class PluginDevGuideActivity extends AppCompatActivity {
@@ -15,13 +16,13 @@ public class PluginDevGuideActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#080A14"));
+        linearLayout.setBackgroundColor(UiKit.C_080A14);
         ScrollView scrollView = new ScrollView(this);
         scrollView.addView(linearLayout);
         setContentView(scrollView);
         TextView textView = new TextView(this);
         textView.setText("🧩 YUegChat 插件开发指南");
-        textView.setTextColor(Color.parseColor("#00D8C6"));
+        textView.setTextColor(UiKit.C_00D8C6);
         textView.setTextSize(20.0f);
         textView.setPadding(dp(16), dp(40), dp(16), dp(12));
         linearLayout.addView(textView);
@@ -36,16 +37,16 @@ public class PluginDevGuideActivity extends AppCompatActivity {
     private void addSection(LinearLayout linearLayout, String str, String str2) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#00D8C6"));
+        textView.setTextColor(UiKit.C_00D8C6);
         textView.setTextSize(16.0f);
         textView.setPadding(dp(16), dp(16), dp(16), dp(4));
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText(str2);
-        textView2.setTextColor(Color.parseColor("#868FB8"));
+        textView2.setTextColor(UiKit.C_868FB8);
         textView2.setTextSize(12.0f);
         textView2.setPadding(dp(16), dp(4), dp(16), dp(10));
-        textView2.setBackgroundColor(Color.parseColor("#111520"));
+        textView2.setBackgroundColor(UiKit.C_111520);
         textView2.setTypeface(Typeface.MONOSPACE);
         linearLayout.addView(textView2);
     }

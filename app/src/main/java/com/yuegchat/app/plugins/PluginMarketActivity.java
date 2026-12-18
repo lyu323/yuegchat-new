@@ -18,6 +18,7 @@ import java.io.FileWriter;
 import java.io.InputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class PluginMarketActivity extends AppCompatActivity {
@@ -31,7 +32,7 @@ public class PluginMarketActivity extends AppCompatActivity {
         this.pm = PluginManager.getInstance(this);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#080A14"));
+        linearLayout.setBackgroundColor(UiKit.C_080A14);
         ScrollView scrollView = new ScrollView(this);
         scrollView.addView(linearLayout);
         setContentView(scrollView);
@@ -41,7 +42,7 @@ public class PluginMarketActivity extends AppCompatActivity {
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("← 返回");
-        textView.setTextColor(Color.parseColor("#00D8C6"));
+        textView.setTextColor(UiKit.C_00D8C6);
         textView.setTextSize(16.0f);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.plugins.PluginMarketActivity$$ExternalSyntheticLambda1
             @Override // android.view.View.OnClickListener
@@ -60,7 +61,7 @@ public class PluginMarketActivity extends AppCompatActivity {
         linearLayout2.addView(textView2, layoutParams);
         TextView textView3 = new TextView(this);
         textView3.setText("📤 发布");
-        textView3.setTextColor(Color.parseColor("#00D8C6"));
+        textView3.setTextColor(UiKit.C_00D8C6);
         textView3.setTextSize(13.0f);
         textView3.setPadding(dp(12), dp(6), dp(12), dp(6));
         textView3.setBackground(border("#00D8C6"));
@@ -117,13 +118,13 @@ public class PluginMarketActivity extends AppCompatActivity {
         linearLayout2.addView(textView, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView2 = new TextView(this);
         textView2.setText("v" + str3);
-        textView2.setTextColor(Color.parseColor("#868FB8"));
+        textView2.setTextColor(UiKit.C_868FB8);
         textView2.setTextSize(11.0f);
         linearLayout2.addView(textView2);
         linearLayout.addView(linearLayout2);
         TextView textView3 = new TextView(this);
         textView3.setText(str4 + " | " + str5);
-        textView3.setTextColor(Color.parseColor("#868FB8"));
+        textView3.setTextColor(UiKit.C_868FB8);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(4), 0, 0);
         linearLayout.addView(textView3);
@@ -145,7 +146,7 @@ public class PluginMarketActivity extends AppCompatActivity {
         } else {
             TextView textView5 = new TextView(this);
             textView5.setText("🔒 " + str6);
-            textView5.setTextColor(Color.parseColor("#868FB8"));
+            textView5.setTextColor(UiKit.C_868FB8);
             textView5.setTextSize(12.0f);
             textView5.setGravity(17);
             textView5.setPadding(0, dp(8), 0, dp(4));
@@ -220,7 +221,7 @@ public class PluginMarketActivity extends AppCompatActivity {
         for (int i = 0; i < 5; i++) {
             TextView textView = new TextView(this);
             textView.setText(strArr[i]);
-            textView.setTextColor(Color.parseColor("#868FB8"));
+            textView.setTextColor(UiKit.C_868FB8);
             textView.setTextSize(12.0f);
             linearLayout.addView(textView);
             EditText editText = new EditText(this);

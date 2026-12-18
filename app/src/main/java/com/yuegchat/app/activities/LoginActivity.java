@@ -23,6 +23,7 @@ import com.yuegchat.app.utils.CryptoUtils;
 import com.yuegchat.app.utils.EmailSender;
 import com.yuegchat.app.utils.SessionManager;
 import org.json.JSONObject;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class LoginActivity extends AppCompatActivity {
@@ -44,7 +45,7 @@ public class LoginActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         this.mainLayout = linearLayout;
         linearLayout.setOrientation(1);
-        this.mainLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        this.mainLayout.setBackgroundColor(UiKit.C_0A0E17);
         this.mainLayout.setPadding(40, 80, 40, 32);
         this.mainLayout.setGravity(1);
         ScrollView scrollView = new ScrollView(this);
@@ -57,14 +58,14 @@ public class LoginActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText("YUegChat");
         textView.setTextSize(32.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         this.mainLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText("登录你的账号");
         textView2.setTextSize(14.0f);
-        textView2.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView2.setTextColor(UiKit.C_B3FFFFFF);
         textView2.setGravity(17);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.bottomMargin = 36;
@@ -88,7 +89,7 @@ public class LoginActivity extends AppCompatActivity {
         Button button = new Button(this);
         this.sendCodeBtn = button;
         button.setText("发送验证码");
-        this.sendCodeBtn.setTextColor(Color.parseColor("#00E5FF"));
+        this.sendCodeBtn.setTextColor(UiKit.C_00E5FF);
         this.sendCodeBtn.setBackgroundColor(0);
         this.sendCodeBtn.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.LoginActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener
@@ -104,7 +105,7 @@ public class LoginActivity extends AppCompatActivity {
         updateInputs();
         TextView textView3 = new TextView(this);
         textView3.setText("忘记密码？");
-        textView3.setTextColor(Color.parseColor("#00E5FF"));
+        textView3.setTextColor(UiKit.C_00E5FF);
         textView3.setTextSize(13.0f);
         textView3.setGravity(GravityCompat.END);
         textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.LoginActivity$$ExternalSyntheticLambda1
@@ -119,7 +120,7 @@ public class LoginActivity extends AppCompatActivity {
         Button button2 = new Button(this);
         this.loginBtn = button2;
         button2.setText("登 录");
-        this.loginBtn.setTextColor(Color.parseColor("#0A0E17"));
+        this.loginBtn.setTextColor(UiKit.C_0A0E17);
         this.loginBtn.setTextSize(16.0f);
         this.loginBtn.setTypeface(null, 1);
         this.loginBtn.setBackground(makeGradient());
@@ -135,7 +136,7 @@ public class LoginActivity extends AppCompatActivity {
         this.mainLayout.addView(this.loginBtn, layoutParams4);
         TextView textView4 = new TextView(this);
         textView4.setText("还没有账号？去注册");
-        textView4.setTextColor(Color.parseColor("#7C4DFF"));
+        textView4.setTextColor(UiKit.C_7C4DFF);
         textView4.setTextSize(14.0f);
         textView4.setGravity(17);
         textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.LoginActivity$$ExternalSyntheticLambda3
@@ -400,7 +401,7 @@ public class LoginActivity extends AppCompatActivity {
     private EditText makeInput(String str) {
         EditText editText = new EditText(this);
         editText.setHint(str);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         editText.setBackground(makeInputBg());
         editText.setPadding(32, 28, 32, 28);
@@ -414,15 +415,15 @@ public class LoginActivity extends AppCompatActivity {
 
     private Drawable makeInputBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(32.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable makeGradient() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(32.0f);
         return gradientDrawable;

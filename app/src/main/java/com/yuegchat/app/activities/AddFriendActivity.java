@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class AddFriendActivity extends AppCompatActivity {
@@ -35,7 +36,7 @@ public class AddFriendActivity extends AppCompatActivity {
         LinearLayout linearLayout = new LinearLayout(this);
         this.mainLayout = linearLayout;
         linearLayout.setOrientation(1);
-        this.mainLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        this.mainLayout.setBackgroundColor(UiKit.C_0A0E17);
         this.mainLayout.setPadding(36, 60, 36, 32);
         this.mainLayout.setGravity(1);
         scrollView.addView(this.mainLayout);
@@ -60,7 +61,7 @@ public class AddFriendActivity extends AppCompatActivity {
         addSectionLabel("📱 二维码添加");
         TextView textView = new TextView(this);
         textView.setText("生成我的二维码或扫描对方二维码");
-        textView.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView.setTextColor(UiKit.C_66FFFFFF);
         textView.setTextSize(13.0f);
         textView.setGravity(17);
         this.mainLayout.addView(textView, mt(8));
@@ -147,7 +148,7 @@ public class AddFriendActivity extends AppCompatActivity {
         linearLayout.setOrientation(1);
         linearLayout.setGravity(17);
         linearLayout.setPadding(40, 30, 40, 30);
-        linearLayout.setBackgroundColor(Color.parseColor("#141A26"));
+        linearLayout.setBackgroundColor(UiKit.C_141A26);
         String accountId = SessionManager.getInstance(this).getAccountId();
         Bitmap generateQRCode = QRCodeGenerator.generateQRCode("YUEGCHAT_ADD:" + accountId, (int) (getResources().getDisplayMetrics().widthPixels * 0.5d));
         ImageView imageView = new ImageView(this);
@@ -155,7 +156,7 @@ public class AddFriendActivity extends AppCompatActivity {
         linearLayout.addView(imageView);
         TextView textView = new TextView(this);
         textView.setText("账号: " + accountId);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setGravity(17);
         linearLayout.addView(textView, mt(12));
         builder.setView(linearLayout);
@@ -171,7 +172,7 @@ public class AddFriendActivity extends AppCompatActivity {
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextSize(26.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         this.mainLayout.addView(textView);
@@ -186,7 +187,7 @@ public class AddFriendActivity extends AppCompatActivity {
     private void addSectionLabel(String str) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView.setTextColor(UiKit.C_B3FFFFFF);
         textView.setTextSize(14.0f);
         textView.setTypeface(null, 1);
         this.mainLayout.addView(textView, mt(20));
@@ -194,7 +195,7 @@ public class AddFriendActivity extends AppCompatActivity {
 
     private void addDivider() {
         View view = new View(this);
-        view.setBackgroundColor(Color.parseColor("#22FFFFFF"));
+        view.setBackgroundColor(UiKit.C_22FFFFFF);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, 1);
         layoutParams.setMargins(0, 20, 0, 8);
         view.setLayoutParams(layoutParams);
@@ -204,7 +205,7 @@ public class AddFriendActivity extends AppCompatActivity {
     private EditText makeInput(String str) {
         EditText editText = new EditText(this);
         editText.setHint(str);
-        editText.setHintTextColor(Color.parseColor("#44FFFFFF"));
+        editText.setHintTextColor(UiKit.C_44FFFFFF);
         editText.setTextColor(-1);
         editText.setBackground(rndBg());
         editText.setPadding(32, 24, 32, 24);
@@ -217,7 +218,7 @@ public class AddFriendActivity extends AppCompatActivity {
     private Button makeGradientBtn(String str) {
         Button button = new Button(this);
         button.setText(str);
-        button.setTextColor(Color.parseColor("#0A0E17"));
+        button.setTextColor(UiKit.C_0A0E17);
         button.setTextSize(15.0f);
         button.setTypeface(null, 1);
         button.setBackground(grad());
@@ -228,7 +229,7 @@ public class AddFriendActivity extends AppCompatActivity {
     private Button makeOutlineBtn(String str) {
         Button button = new Button(this);
         button.setText(str);
-        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setTextColor(UiKit.C_00E5FF);
         button.setTextSize(13.0f);
         button.setBackground(outline());
         button.setPadding(24, 16, 24, 16);
@@ -237,15 +238,15 @@ public class AddFriendActivity extends AppCompatActivity {
 
     private Drawable rndBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(Color.parseColor("#1E2838"));
+        gradientDrawable.setColor(UiKit.C_1E2838);
         gradientDrawable.setCornerRadius(28.0f);
-        gradientDrawable.setStroke(1, Color.parseColor("#3300E5FF"));
+        gradientDrawable.setStroke(1, UiKit.C_3300E5FF);
         return gradientDrawable;
     }
 
     private Drawable grad() {
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor("#00E5FF"), Color.parseColor("#7C4DFF")});
+        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
         gradientDrawable.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         gradientDrawable.setCornerRadius(28.0f);
         return gradientDrawable;
@@ -255,7 +256,7 @@ public class AddFriendActivity extends AppCompatActivity {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(0);
         gradientDrawable.setCornerRadius(24.0f);
-        gradientDrawable.setStroke(2, Color.parseColor("#00E5FF"));
+        gradientDrawable.setStroke(2, UiKit.C_00E5FF);
         return gradientDrawable;
     }
 

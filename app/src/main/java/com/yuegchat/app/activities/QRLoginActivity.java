@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.ui.UiKit;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class QRLoginActivity extends AppCompatActivity {
@@ -20,20 +21,20 @@ public class QRLoginActivity extends AppCompatActivity {
         super.onCreate(bundle);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor("#0A0E17"));
+        linearLayout.setBackgroundColor(UiKit.C_0A0E17);
         linearLayout.setPadding(40, 80, 40, 32);
         linearLayout.setGravity(1);
         setContentView(linearLayout);
         TextView textView = new TextView(this);
         textView.setText("扫码登录");
         textView.setTextSize(24.0f);
-        textView.setTextColor(Color.parseColor("#00E5FF"));
+        textView.setTextColor(UiKit.C_00E5FF);
         textView.setTypeface(null, 1);
         textView.setGravity(17);
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText("使用其他设备的YUegChat扫描此二维码登录");
-        textView2.setTextColor(Color.parseColor("#66FFFFFF"));
+        textView2.setTextColor(UiKit.C_66FFFFFF);
         textView2.setTextSize(13.0f);
         textView2.setGravity(17);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
@@ -46,7 +47,7 @@ public class QRLoginActivity extends AppCompatActivity {
         linearLayout.addView(imageView);
         TextView textView3 = new TextView(this);
         textView3.setText("账号: " + accountId);
-        textView3.setTextColor(Color.parseColor("#B3FFFFFF"));
+        textView3.setTextColor(UiKit.C_B3FFFFFF);
         textView3.setTextSize(13.0f);
         textView3.setGravity(17);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-1, -2);
@@ -54,7 +55,7 @@ public class QRLoginActivity extends AppCompatActivity {
         linearLayout.addView(textView3, layoutParams2);
         Button button = new Button(this);
         button.setText("扫描其他设备二维码");
-        button.setTextColor(Color.parseColor("#00E5FF"));
+        button.setTextColor(UiKit.C_00E5FF);
         button.setBackgroundColor(0);
         button.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.QRLoginActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener

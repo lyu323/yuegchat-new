@@ -24,12 +24,30 @@ public class App extends Application {
         super.onCreate();
         try { installCrashHandler(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
+        try { installUiHooks(); } catch (Throwable ignored) {}
     }
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(base);
         try { installCrashHandler(); } catch (Throwable ignored) {}
+    }
+
+    /** 统一外观钩子：每个页面创建后自动应用主题色、沉浸式状态栏与字号档位 */
+    private void installUiHooks() {
+        UiKit.applyTheme(this);
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
+                try { UiKit.applyTheme(a); UiKit.applyImmersive(a);
+                      UiKit.applyTextScale(a, a.getWindow().getDecorView()); } catch (Throwable ignored) {}
+            }
+            @Override public void onActivityStarted(android.app.Activity a) {}
+            @Override public void onActivityResumed(android.app.Activity a) {}
+            @Override public void onActivityPaused(android.app.Activity a) {}
+            @Override public void onActivityStopped(android.app.Activity a) {}
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
+            @Override public void onActivityDestroyed(android.app.Activity a) {}
+        });
     }
 
     private void installCrashHandler() {
