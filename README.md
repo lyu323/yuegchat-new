@@ -26,3 +26,15 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
 - `App` 全局崩溃捕获写 `yueg_crash.txt`
 - 底线不变：不联网、本地免注册、同证书覆盖安装
 - 详见 `docs/UI优化说明.md`（交付包内）
+
+## 1.0.3-ui 优化（从源码重建后的全面优化）
+- **UI**：45 色统一色板（255 处硬编码色收敛到 UiKit）、三套主题强调色、字号四档、
+  沉浸式状态栏、按压反馈、统一顶栏/卡片/按钮/空状态、崩溃留栈与中文错误页
+- **内置无线调试**：SPAKE2 + TLS + ADB 协议纯 Java 实现（Spake2 / AdbKey / AdbPairingClient /
+  AdbClient / WirelessAdb / WirelessAdbService），mDNS 端口发现、通知栏 RemoteInput 输 6 位配对码、
+  App 内直接输码、shell 验证、命令复制与系统设置页跳转，不依赖电脑/其他 App
+- **Shizuku 增强**：`API_V23` 权限 + 自有 `.shizuku` provider 接收 server binder、
+  手工 AIDL transact（requestPermission 14 / checkSelfPermission 15 / newProcess 7）、
+  官方授权弹窗、真实 shell 通道、rish 部署与中文诊断
+- **ShellHub 通道中枢**：已有 root → Shizuku shell → 内置无线调试 ADB shell 三级优先
+- 设置中心新增：主题色、无线调试、Shizuku 增强、通道诊断入口
