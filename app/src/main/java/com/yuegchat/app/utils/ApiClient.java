@@ -22,7 +22,7 @@ public class ApiClient {
         try {
             JSONObject jSONObject = new JSONObject();
             jSONObject.put("email", str);
-            post("/api/auth/send_code", jSONObject, callback);
+            post("/api/auth/disabled_", jSONObject, callback);
         } catch (Exception unused) {
             callback.onResult(false, null);
         }
@@ -34,7 +34,7 @@ public class ApiClient {
             jSONObject.put("email", str);
             jSONObject.put(DatabaseHelper.COL_VERIFY_CODE, str2);
             jSONObject.put("password", str3);
-            post("/api/auth/register", jSONObject, callback);
+            post("/api/auth/local___", jSONObject, callback);
         } catch (Exception unused) {
             callback.onResult(false, null);
         }

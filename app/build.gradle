@@ -15,6 +15,7 @@ android {
             storePassword 'navhub2026'
             keyAlias 'navhub'
             keyPassword 'navhub2026'
+            enableV3Signing true
         }
     }
     buildTypes {
