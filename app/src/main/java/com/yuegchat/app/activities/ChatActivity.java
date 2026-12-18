@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import com.yuegchat.app.database.DatabaseHelper;
+import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.utils.CryptoUtils;
 import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;

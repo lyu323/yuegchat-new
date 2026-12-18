@@ -58,7 +58,7 @@ public class App extends Application {
                 }
                 pw.flush();
                 Log.e("YUegChat", "uncaught exception\n" + sw.toString());
-                App app = AppHolder.app;
+                Application app = AppHolder.app;
                 if (app != null) {
                     File f = new File(app.getFilesDir(), CRASH_FILE);
                     FileOutputStream out = new FileOutputStream(f, false);
