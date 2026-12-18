@@ -97,7 +97,7 @@ public class HomeActivity extends AppCompatActivity {
                     } else {
                         linearLayout.addView(buildCyberBottomNav());
                         this.drawerLayout.addView(linearLayout);
-                        DrawerLayout.LayoutParams layoutParams = new DrawerLayout.LayoutParams(dp(280), -1);
+                        DrawerLayout.LayoutParams layoutParams = new DrawerLayout.LayoutParams(dp(300), -1);
                         layoutParams.gravity = GravityCompat.START;
                         this.drawerLayout.addView(buildDrawer(), layoutParams);
                         this.drawerLayout.setDrawerLockMode(0);
@@ -175,6 +175,7 @@ public class HomeActivity extends AppCompatActivity {
                 HomeActivity.this.m61x7e35d529(view);
             }
         });
+        UiKit.press(textView);
         linearLayout.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText("YUegChat");
@@ -192,10 +193,11 @@ public class HomeActivity extends AppCompatActivity {
                 HomeActivity.this.m62x859b0a48(view);
             }
         });
+        UiKit.press(textView3);
         linearLayout.addView(textView3);
         final TextView textView4 = new TextView(this);
         textView4.setText("＋");
-        textView4.setTextColor(Color.parseColor(CYAN));
+        textView4.setTextColor(UiKit.accent(this));
         textView4.setTextSize(22.0f);
         textView4.setPadding(dp(8), dp(4), dp(8), dp(4));
         textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda7
@@ -204,10 +206,11 @@ public class HomeActivity extends AppCompatActivity {
                 HomeActivity.this.m63x8d003f67(textView4, view);
             }
         });
+        UiKit.press(textView4);
         linearLayout.addView(textView4);
         // 顶栏底部青蓝渐变细线，统一视觉层次
         View accent = new View(this);
-        accent.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.PURPLE, 0, this));
+        accent.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
@@ -237,12 +240,15 @@ public class HomeActivity extends AppCompatActivity {
         }
         Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(this.currentAccount);
         String str2 = this.currentAccount;
-        if (userByAccount.moveToFirst()) {
+        boolean localGuest = !userByAccount.moveToFirst();
+        if (!localGuest) {
             str2 = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME));
             str = userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
+            if (str == null) str = "";
         } else {
             str = "";
         }
+        if (localGuest) str2 = "本地访客";
         userByAccount.close();
         TextView textView = this.tvName;
         if (textView != null) {
@@ -267,7 +273,9 @@ public class HomeActivity extends AppCompatActivity {
 
     private LinearLayout buildDrawer() {
         ScrollView scrollView = new ScrollView(this);
-        scrollView.setBackgroundColor(UiKit.C_0F1A2B);
+        GradientDrawable drawerBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{UiKit.C_0F1A2B, UiKit.C_0A0E17, UiKit.C_141A26});
+        scrollView.setBackground(drawerBg);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(18), dp(44), dp(18), dp(24));
@@ -318,8 +326,10 @@ public class HomeActivity extends AppCompatActivity {
         this.drawerName = textView2;
         textView2.setText("加载中...");
         this.drawerName.setTextColor(UiKit.C_FFFFFF);
-        this.drawerName.setTextSize(20.0f);
+        this.drawerName.setTextSize(19.0f);
         this.drawerName.setTypeface(null, 1);
+        this.drawerName.setSingleLine(true);
+        this.drawerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         linearLayout4.addView(this.drawerName);
         TextView textView3 = new TextView(this);
         textView3.setText("专属");
@@ -340,13 +350,17 @@ public class HomeActivity extends AppCompatActivity {
         this.drawerAccount = textView4;
         textView4.setText("");
         this.drawerAccount.setTextColor(UiKit.C_B0D8E0);
-        this.drawerAccount.setTextSize(13.0f);
+        this.drawerAccount.setTextSize(12.0f);
+        this.drawerAccount.setSingleLine(true);
+        this.drawerAccount.setEllipsize(android.text.TextUtils.TruncateAt.END);
         linearLayout3.addView(this.drawerAccount);
         TextView textView5 = new TextView(this);
         this.drawerSig = textView5;
         textView5.setText("");
         this.drawerSig.setTextColor(UiKit.C_F0FDFF);
-        this.drawerSig.setTextSize(14.0f);
+        this.drawerSig.setTextSize(13.0f);
+        this.drawerSig.setMaxLines(2);
+        this.drawerSig.setEllipsize(android.text.TextUtils.TruncateAt.END);
         this.drawerSig.setPadding(0, dp(4), 0, 0);
         linearLayout3.addView(this.drawerSig);
         linearLayout2.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
@@ -441,12 +455,18 @@ public class HomeActivity extends AppCompatActivity {
         gradientDrawable5.setStroke(1, UiKit.C_FF2A48);
         textView9.setBackground(gradientDrawable5);
         textView9.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda22(this));
+        UiKit.press(textView9);
         linearLayout.addView(textView9);
         loadUserInfo();
         scrollView.addView(linearLayout);
         LinearLayout linearLayout6 = new LinearLayout(this);
         linearLayout6.setOrientation(1);
-        linearLayout6.addView(scrollView);
+        GradientDrawable glow = new GradientDrawable();
+        glow.setColor(UiKit.C_0F1A2B);
+        glow.setCornerRadii(new float[]{0, 0, dp(22), dp(22), dp(22), dp(22), 0, 0});
+        glow.setStroke(dp(1), UiKit.accent(this));
+        linearLayout6.setBackground(glow);
+        linearLayout6.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
         return linearLayout6;
     }
 
@@ -510,14 +530,26 @@ public class HomeActivity extends AppCompatActivity {
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(0);
         linearLayout2.setGravity(16);
-        linearLayout2.setPadding(0, dp(14), 0, dp(14));
+        linearLayout2.setPadding(dp(4), dp(14), dp(4), dp(14));
         linearLayout2.setOnClickListener(onClickListener);
+        UiKit.press(linearLayout2);
+        // 图标列：与图三一致的左侧线性图标感
+        TextView icon = new TextView(this);
+        icon.setText(drawerIcon(str));
+        icon.setTextColor(UiKit.accentBright(this));
+        icon.setTextSize(16.0f);
+        icon.setGravity(17);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(30), -2));
+        linearLayout2.addView(icon);
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        textLp.leftMargin = dp(4);
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextColor(UiKit.C_E4EDF8);
         textView.setTextSize(15.0f);
-        linearLayout2.addView(textView);
-        linearLayout2.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1.0f));
+        textView.setSingleLine(true);
+        textView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        linearLayout2.addView(textView, textLp);
         if (str2 != null) {
             TextView textView2 = new TextView(this);
             textView2.setText(str2);
@@ -527,11 +559,32 @@ public class HomeActivity extends AppCompatActivity {
             linearLayout2.addView(textView2);
         }
         TextView textView3 = new TextView(this);
-        textView3.setText(">");
-        textView3.setTextColor(UiKit.C_445566);
-        textView3.setTextSize(14.0f);
+        textView3.setText("›");
+        textView3.setTextColor(UiKit.accent(this));
+        textView3.setTextSize(20.0f);
         linearLayout2.addView(textView3);
         linearLayout.addView(linearLayout2);
+        View sep = new View(this);
+        sep.setBackgroundColor(UiKit.C_1E3355);
+        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(-1, 1);
+        sepLp.leftMargin = dp(34);
+        linearLayout.addView(sep, sepLp);
+    }
+
+    /** 抽屉菜单图标映射：纯 Unicode 字符，零资源依赖 */
+    private String drawerIcon(String s) {
+        if (s == null) return "◇";
+        if (s.contains("相册")) return "▣";
+        if (s.contains("收藏")) return "☆";
+        if (s.contains("文件")) return "▤";
+        if (s.contains("钱包") || s.contains("装扮")) return "◈";
+        if (s.contains("会员")) return "♛";
+        if (s.contains("设置")) return "⚙";
+        if (s.contains("插件开发")) return "✎";
+        if (s.contains("插件")) return "⬡";
+        if (s.contains("Shizuku") || s.contains("终端")) return "▷";
+        if (s.contains("账号") || s.contains("安全")) return "⚿";
+        return "◇";
     }
 
     /* renamed from: lambda$addDrawerItem$10$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -609,16 +662,22 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private LinearLayout buildCyberBottomNav() {
+        // 渐变细线必须放在竖直外层：此前把 MATCH_PARENT 宽的线加进水平 tab 行，
+        // 会先占满整行宽度，把 6 个 weight=1 的 tab 全部挤出屏幕（导航栏"消失"的根因）。
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(1);
+        outer.setBackgroundColor(UiKit.CARD);
+        View topLine = new View(this);
+        topLine.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
+        outer.addView(topLine, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 1)));
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
         linearLayout.setBackgroundColor(UiKit.CARD);
         linearLayout.setPadding(0, dp(8), 0, dp(24));
         linearLayout.setGravity(17);
-        View topLine = new View(this);
-        topLine.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.PURPLE, 0, this));
-        linearLayout.addView(topLine, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 1)));
         this.tabViews = new View[]{makeCyberTab("💬", "消息", 0, linearLayout), makeCyberTab("👥", "联系人", 1, linearLayout), makeCyberTab("🌐", "社区", 2, linearLayout), makeCyberTab("✨", "动态", 3, linearLayout), makeCyberTab("🖥", "终端", 4, linearLayout), makeCyberTab("👤", "我的", 5, linearLayout)};
-        return linearLayout;
+        outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
+        return outer;
     }
 
     private LinearLayout makeCyberTab(String str, String str2, final int i, LinearLayout linearLayout) {
@@ -698,14 +757,11 @@ public class HomeActivity extends AppCompatActivity {
                 textView2 = (TextView) linearLayout.getChildAt(1);
             }
             boolean z = i2 == i;
-            String str = CYAN;
-            textView.setTextColor(Color.parseColor(z ? CYAN : GRAY_SUB));
-            if (!z) {
-                str = GRAY_SUB;
-            }
-            textView2.setTextColor(Color.parseColor(str));
-            textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, UiKit.C_6600E5FF);
-            linearLayout.setBackground(z ? UiKit.round(0x1A00D8C6, 12, this) : null);
+            int accent = UiKit.accent(this);
+            textView.setTextColor(z ? accent : UiKit.C_868FB8);
+            textView2.setTextColor(z ? accent : UiKit.C_868FB8);
+            textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, accent & 0x00FFFFFF | 0x66000000);
+            linearLayout.setBackground(z ? UiKit.round(UiKit.accent(this) & 0x00FFFFFF | 0x1A000000, 12, this) : null);
             textView.setScaleX(z ? 1.08f : 1.0f);
             textView.setScaleY(z ? 1.08f : 1.0f);
             i2++;
@@ -1299,11 +1355,12 @@ public class HomeActivity extends AppCompatActivity {
 
     private TextView makeEmptyView(String str) {
         TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextColor(UiKit.C_66FFFFFF);
+        textView.setText("◇  " + str.replace("\n", "\n      "));
+        textView.setTextColor(UiKit.C_B3FFFFFF);
         textView.setTextSize(14.0f);
         textView.setGravity(17);
-        textView.setPadding(0, 80, 0, 0);
+        textView.setLineSpacing(UiKit.dp(this, 4), 1.0f);
+        textView.setPadding(UiKit.dp(this, 24), 80, UiKit.dp(this, 24), 0);
         return textView;
     }
 

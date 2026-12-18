@@ -3,241 +3,300 @@ package com.yuegchat.app;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Camera;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.ItemTouchHelper;
-import com.yuegchat.app.SplashActivity;
+
 import com.yuegchat.app.activities.HomeActivity;
 import com.yuegchat.app.activities.LoginActivity;
-import com.yuegchat.app.utils.SessionManager;
-import java.lang.reflect.Array;
-import java.util.Random;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.utils.SessionManager;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+import java.util.Random;
+
+/**
+ * 启动页 3D 动画：android.graphics.Camera 做透视旋转线框 logo + 景深粒子 + 透视网格地面，
+ * 纯 Canvas 绘制，零 3D 库、零 OpenGL、零网络。所有动画在页面销毁时彻底清理。
+ */
 public class SplashActivity extends AppCompatActivity {
-    private FrameLayout rootLayout;
 
-    @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+    private FrameLayout rootLayout;
+    private Cyber3DView cyber;
+    private final Handler handler = new Handler();
+    private Runnable goRunnable;
+
+    @Override
     protected void onCreate(Bundle bundle) {
-        LinearLayout linearLayout;
         super.onCreate(bundle);
         getWindow().setFlags(1024, 1024);
         getWindow().getDecorView().setSystemUiVisibility(1028);
-        FrameLayout frameLayout = new FrameLayout(this);
-        this.rootLayout = frameLayout;
-        frameLayout.setBackgroundColor(UiKit.C_0A0E17);
-        this.rootLayout.addView(new ParticleView(this));
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        int i = 1;
-        linearLayout2.setOrientation(1);
-        linearLayout2.setGravity(17);
-        LinearLayout linearLayout3 = new LinearLayout(this);
-        int dp = dp(100);
-        linearLayout3.setLayoutParams(new LinearLayout.LayoutParams(dp, dp));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
-        gradientDrawable.setShape(1);
-        linearLayout3.setBackground(gradientDrawable);
-        linearLayout3.setGravity(17);
-        TextView textView = new TextView(this);
-        textView.setText("🔒");
-        textView.setTextSize(42.0f);
-        textView.setGravity(17);
-        linearLayout3.addView(textView);
-        linearLayout2.addView(linearLayout3);
-        LinearLayout linearLayout4 = new LinearLayout(this);
-        int dp2 = dp(120);
-        linearLayout4.setLayoutParams(new LinearLayout.LayoutParams(dp2, dp2));
-        GradientDrawable gradientDrawable2 = new GradientDrawable();
-        gradientDrawable2.setStroke(dp(2), UiKit.C_4400E5FF);
-        gradientDrawable2.setShape(1);
-        gradientDrawable2.setColor(0);
-        linearLayout4.setBackground(gradientDrawable2);
-        linearLayout3.setScaleX(0.0f);
-        linearLayout3.setScaleY(0.0f);
-        linearLayout3.setAlpha(0.0f);
-        linearLayout3.animate().scaleX(1.0f).scaleY(1.0f).alpha(1.0f).setDuration(800L).setInterpolator(new OvershootInterpolator(0.5f)).start();
-        linearLayout4.setScaleX(0.0f);
-        linearLayout4.setScaleY(0.0f);
-        linearLayout4.setAlpha(0.0f);
-        linearLayout4.setX(-dp(10));
-        linearLayout4.setY(-dp(10));
-        linearLayout4.animate().scaleX(1.0f).scaleY(1.0f).alpha(0.6f).setDuration(1000L).setStartDelay(200L).start();
-        LinearLayout linearLayout5 = new LinearLayout(this);
-        linearLayout5.setOrientation(0);
-        linearLayout5.setGravity(17);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams.topMargin = dp(16);
-        linearLayout5.setLayoutParams(layoutParams);
-        int i2 = 0;
-        while (true) {
-            linearLayout = linearLayout5;
-            if (i2 >= 8) {
-                break;
+        try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
+
+        boolean anim = UiKit.animation(this);
+        int accent = UiKit.accent(this);
+
+        rootLayout = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{UiKit.C_080A14, UiKit.C_0F1A2B, UiKit.C_0A0E17});
+        rootLayout.setBackground(bg);
+
+        cyber = new Cyber3DView(this, accent, anim);
+        rootLayout.addView(cyber, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(1);
+        center.setGravity(17);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -1);
+        rootLayout.addView(center, clp);
+
+        // 3D 线框上方叠加品牌名（逐字 3D 翻转淡入）
+        LinearLayout letters = new LinearLayout(this);
+        letters.setOrientation(0);
+        letters.setGravity(17);
+        String brand = "YUegChat";
+        for (int i = 0; i < brand.length(); i++) {
+            TextView t = new TextView(this);
+            t.setText(String.valueOf(brand.charAt(i)));
+            t.setTextSize(34.0f);
+            t.setTextColor(accent);
+            t.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            t.setShadowLayer(18.0f, 0, 0, accent & 0x00FFFFFF | 0x44000000);
+            if (anim) {
+                t.setAlpha(0.0f);
+                t.setScaleX(0.2f);
+                t.setRotationY(-85.0f);
+                t.animate().alpha(1.0f).scaleX(1.0f).rotationY(0.0f)
+                        .setDuration(620L).setStartDelay(300L + i * 70L)
+                        .setInterpolator(new OvershootInterpolator(0.7f)).start();
             }
-            TextView textView2 = new TextView(this);
-            textView2.setText(String.valueOf("YUegChat".charAt(i2)));
-            textView2.setTextSize(36.0f);
-            textView2.setTextColor(UiKit.C_00E5FF);
-            textView2.setTypeface(Typeface.create(Typeface.DEFAULT, i));
-            textView2.setShadowLayer(20.0f, 0.0f, 0.0f, UiKit.C_4400E5FF);
-            textView2.setAlpha(0.0f);
-            textView2.setScaleX(0.0f);
-            textView2.setScaleY(0.0f);
-            textView2.setTranslationY(dp(40));
-            textView2.animate().alpha(1.0f).scaleX(1.0f).scaleY(1.0f).translationY(0.0f).setDuration(500L).setStartDelay((i2 * 80) + 500).setInterpolator(new OvershootInterpolator(0.8f)).start();
-            linearLayout.addView(textView2);
-            i2++;
-            linearLayout5 = linearLayout;
-            i = 1;
+            letters.addView(t);
         }
-        linearLayout2.addView(linearLayout);
-        TextView textView3 = new TextView(this);
-        textView3.setText("加密聊天 · 安全通信 · 科技连接");
-        textView3.setTextSize(13.0f);
-        textView3.setTextColor(UiKit.C_7C4DFF);
-        textView3.setLetterSpacing(0.1f);
-        textView3.setAlpha(0.0f);
-        textView3.setTranslationY(dp(20));
-        textView3.animate().alpha(1.0f).translationY(0.0f).setDuration(500L).setStartDelay(1200L).start();
-        View view = new View(this);
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(ItemTouchHelper.Callback.DEFAULT_DRAG_ANIMATION_DURATION), dp(2));
-        layoutParams2.topMargin = dp(8);
-        view.setLayoutParams(layoutParams2);
-        GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setColors(new int[]{0, UiKit.C_00E5FF, UiKit.C_7C4DFF, 0});
-        gradientDrawable3.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        view.setBackground(gradientDrawable3);
-        view.setAlpha(0.0f);
-        view.animate().alpha(0.8f).setDuration(400L).setStartDelay(1400L).start();
-        LinearLayout linearLayout6 = new LinearLayout(this);
-        linearLayout6.setOrientation(0);
-        linearLayout6.setGravity(17);
-        LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams3.topMargin = dp(24);
-        linearLayout6.setLayoutParams(layoutParams3);
-        int i3 = 0;
-        while (i3 < 3) {
-            View view2 = new View(this);
-            int dp3 = dp(8);
-            LinearLayout.LayoutParams layoutParams4 = new LinearLayout.LayoutParams(dp3, dp3);
-            layoutParams4.setMargins(dp(6), 0, dp(6), 0);
-            view2.setLayoutParams(layoutParams4);
-            GradientDrawable gradientDrawable4 = new GradientDrawable();
-            gradientDrawable4.setColor(i3 == 0 ? UiKit.C_00E5FF : UiKit.C_44FFFFFF);
-            gradientDrawable4.setShape(1);
-            view2.setBackground(gradientDrawable4);
-            view2.setAlpha(0.0f);
-            view2.animate().alpha(1.0f).setDuration(300L).setStartDelay((i3 * ItemTouchHelper.Callback.DEFAULT_DRAG_ANIMATION_DURATION) + 1500).start();
-            linearLayout6.addView(view2);
-            i3++;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = dp(220);
+        center.addView(letters, lp);
+
+        TextView sub = new TextView(this);
+        sub.setText("加密聊天 · 安全通信 · 科技连接");
+        sub.setTextSize(13.0f);
+        sub.setTextColor(UiKit.C_B0D8E0);
+        sub.setLetterSpacing(0.12f);
+        if (anim) {
+            sub.setAlpha(0.0f);
+            sub.setTranslationY(dp(18));
+            sub.animate().alpha(1.0f).translationY(0).setDuration(500L)
+                    .setStartDelay(1100L).setInterpolator(new DecelerateInterpolator()).start();
         }
-        linearLayout2.addView(linearLayout6);
-        this.rootLayout.addView(linearLayout2);
-        setContentView(this.rootLayout);
-        new Handler().postDelayed(new Runnable() { // from class: com.yuegchat.app.SplashActivity$$ExternalSyntheticLambda0
-            @Override // java.lang.Runnable
-            public final void run() {
-                SplashActivity.this.m10lambda$onCreate$0$comyuegchatappSplashActivity();
-            }
-        }, 3000L);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+        sp.topMargin = dp(10);
+        center.addView(sub, sp);
+
+        // 进度渐变线
+        View bar = new View(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0, accent, UiKit.C_7C4DFF, 0});
+        bar.setBackground(g);
+        if (anim) {
+            bar.setAlpha(0.0f);
+            bar.animate().alpha(0.9f).setDuration(400L).setStartDelay(1300L).start();
+        }
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(200), dp(2));
+        bp.topMargin = dp(22);
+        center.addView(bar, bp);
+
+        setContentView(rootLayout);
+        goRunnable = new Runnable() {
+            @Override public void run() { goHome(); }
+        };
+        handler.postDelayed(goRunnable, 3000L);
     }
 
-    /* renamed from: lambda$onCreate$0$com-yuegchat-app-SplashActivity, reason: not valid java name */
-    public /* synthetic */ void m10lambda$onCreate$0$comyuegchatappSplashActivity() {
+    private void goHome() {
         Intent intent;
-        if (SessionManager.getInstance(this).isLoggedIn()) {
-            intent = new Intent(this, (Class<?>) HomeActivity.class);
-        } else {
-            intent = new Intent(this, (Class<?>) LoginActivity.class);
+        if (SessionManager.getInstance(this).isLoggedIn()) intent = new Intent(this, HomeActivity.class);
+        else intent = new Intent(this, LoginActivity.class);
+        try { startActivity(intent); } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "SplashActivity goHome", t);
+            return;
         }
-        startActivity(intent);
         finish();
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public int dp(int i) {
-        return (int) (i * getResources().getDisplayMetrics().density);
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        try { handler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
+        try { if (cyber != null) cyber.release(); } catch (Throwable ignored) {}
     }
 
-    class ParticleView extends View {
+    private int dp(int v) { return UiKit.dp(this, v); }
+
+    /** 透视 3D 场景：旋转线框 logo + 透视网格地面 + z 景深粒子 + 光晕脉冲 */
+    static class Cyber3DView extends View {
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Camera camera = new Camera();
+        private final Matrix matrix = new Matrix();
+        private final Random rnd = new Random();
+        private final int accent;
+        private final boolean animate;
+        private float phase = 0f;
         private ValueAnimator animator;
-        private int count;
-        private Paint paint;
-        private float[][] particles;
-        private Random rnd;
+        private float[][] stars;
+        private static final int STAR_COUNT = 46;
 
-        ParticleView(Context context) {
-            super(context);
-            this.paint = new Paint(1);
-            this.rnd = new Random();
-            this.count = 30;
-            setAlpha(0.3f);
-            this.particles = (float[][]) Array.newInstance((Class<?>) float.class, this.count, 4);
-            for (int i = 0; i < this.count; i++) {
-                this.particles[i][0] = this.rnd.nextFloat();
-                this.particles[i][1] = this.rnd.nextFloat();
-                this.particles[i][2] = SplashActivity.this.dp(1) + (this.rnd.nextFloat() * SplashActivity.this.dp(3));
-                this.particles[i][3] = (this.rnd.nextFloat() * 0.8f) + 0.2f;
+        Cyber3DView(Context c, int accent, boolean animate) {
+            super(c);
+            this.accent = accent;
+            this.animate = animate;
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeWidth(2.2f);
+            dot.setStyle(Paint.Style.FILL);
+            stars = new float[STAR_COUNT][4]; // x, y, z, size
+            for (int i = 0; i < STAR_COUNT; i++) {
+                stars[i][0] = rnd.nextFloat();
+                stars[i][1] = rnd.nextFloat();
+                stars[i][2] = 0.2f + rnd.nextFloat() * 1.8f;   // 景深
+                stars[i][3] = 1.0f + rnd.nextFloat() * 2.6f;
             }
-            ValueAnimator ofFloat = ValueAnimator.ofFloat(0.0f, 1.0f);
-            this.animator = ofFloat;
-            ofFloat.setDuration(2000L);
-            this.animator.setRepeatCount(-1);
-            this.animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() { // from class: com.yuegchat.app.SplashActivity$ParticleView$$ExternalSyntheticLambda0
-                @Override // android.animation.ValueAnimator.AnimatorUpdateListener
-                public final void onAnimationUpdate(ValueAnimator valueAnimator) {
-                    SplashActivity.ParticleView.this.m11lambda$new$0$comyuegchatappSplashActivity$ParticleView(valueAnimator);
-                }
-            });
-            this.animator.start();
-        }
-
-        /* renamed from: lambda$new$0$com-yuegchat-app-SplashActivity$ParticleView, reason: not valid java name */
-        public /* synthetic */ void m11lambda$new$0$comyuegchatappSplashActivity$ParticleView(ValueAnimator valueAnimator) {
-            for (int i = 0; i < this.count; i++) {
-                float[][] fArr = this.particles;
-                float[] fArr2 = fArr[i];
-                fArr2[1] = fArr2[1] - 0.003f;
-                if (fArr[i][1] < -0.1f) {
-                    fArr[i][1] = 1.0f;
-                    fArr[i][0] = this.rnd.nextFloat();
-                }
-            }
-            invalidate();
-        }
-
-        @Override // android.view.View
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float width = getWidth();
-            float height = getHeight();
-            for (float[] fArr : this.particles) {
-                this.paint.setColor(Color.argb((int) (fArr[3] * 255.0f), 0, 229, 255));
-                canvas.drawCircle(fArr[0] * width, fArr[1] * height, fArr[2], this.paint);
+            if (animate) {
+                animator = ValueAnimator.ofFloat(0f, 1f);
+                animator.setDuration(4200L);
+                animator.setRepeatCount(ValueAnimator.INFINITE);
+                animator.setInterpolator(new android.view.animation.LinearInterpolator());
+                animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(ValueAnimator a) {
+                        phase = (Float) a.getAnimatedValue();
+                        for (int i = 0; i < STAR_COUNT; i++) {
+                            stars[i][1] -= 0.0016f / stars[i][2];
+                            if (stars[i][1] < -0.05f) {
+                                stars[i][1] = 1.05f;
+                                stars[i][0] = rnd.nextFloat();
+                            }
+                        }
+                        invalidate();
+                    }
+                });
+                animator.start();
             }
         }
 
-        @Override // android.view.View
-        protected void onDetachedFromWindow() {
+        void release() {
+            if (animator != null) { animator.cancel(); animator = null; }
+        }
+
+        @Override protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
-            ValueAnimator valueAnimator = this.animator;
-            if (valueAnimator != null) {
-                valueAnimator.cancel();
+            release();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float cx = w / 2f, cy = h / 2f - dp(60);
+            float t = phase * 360f;
+
+            // 背景光晕（脉冲）
+            float pulse = 0.86f + 0.14f * (float) Math.sin(phase * Math.PI * 2);
+            float radius = dp(150) * pulse;
+            RadialGradient rg = new RadialGradient(cx, cy, radius,
+                    accent & 0x00FFFFFF | 0x33000000, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+            glow.setShader(rg);
+            canvas.drawCircle(cx, cy, radius, glow);
+            glow.setShader(null);
+
+            // 景深粒子：近大远小，带透视投影
+            for (float[] s : stars) {
+                float scale = 1f / s[2];
+                float px = cx + (s[0] - 0.5f) * w * scale * 0.72f;
+                float py = cy + (s[1] - 0.5f) * h * scale * 0.72f;
+                if (px < 0 || px > w || py < 0 || py > h) continue;
+                int alpha = (int) (150 * Math.min(1f, 1.15f - s[2] * 0.42f));
+                dot.setColor(Color.argb(Math.max(20, alpha),
+                        Color.red(accent), Color.green(accent), Color.blue(accent)));
+                canvas.drawCircle(px, py, s[3] * scale, dot);
             }
+
+            // 透视网格地面：Camera 俯仰后画网格
+            drawGrid(canvas, cx, h * 0.72f, w, t);
+
+            // 3D 旋转线框 logo（三层同心六边形，Camera 绕 Y/X 旋转）
+            drawWireLogo(canvas, cx, cy, t);
+        }
+
+        private void drawGrid(Canvas canvas, float cx, float baseY, float w, float t) {
+            canvas.save();
+            camera.save();
+            camera.rotateX(-62f);
+            camera.getMatrix(matrix);
+            camera.restore();
+            matrix.preTranslate(-cx, -baseY);
+            matrix.postTranslate(cx, baseY);
+            canvas.concat(matrix);
+            int c = accent & 0x00FFFFFF | 0x2A000000;
+            line.setColor(c);
+            line.setStrokeWidth(1.0f);
+            float span = w * 1.5f, step = dp(42);
+            for (float x = -span; x <= span; x += step) {
+                canvas.drawLine(cx + x, baseY - span, cx + x, baseY + span, line);
+            }
+            float drift = (t / 360f) * step;
+            for (float y = -span + drift; y <= span; y += step) {
+                canvas.drawLine(cx - span, baseY + y, cx + span, baseY + y, line);
+            }
+            canvas.restore();
+        }
+
+        private void drawWireLogo(Canvas canvas, float cx, float cy, float t) {
+            float r = dp(74);
+            for (int layer = 0; layer < 3; layer++) {
+                canvas.save();
+                camera.save();
+                camera.rotateY(t + layer * 24f);
+                camera.rotateX(16f * (float) Math.sin((t + layer * 40f) * Math.PI / 180f));
+                camera.getMatrix(matrix);
+                camera.restore();
+                matrix.preTranslate(-cx, -cy);
+                matrix.postTranslate(cx, cy);
+                canvas.concat(matrix);
+                float rr = r - layer * dp(13);
+                int alpha = 230 - layer * 55;
+                line.setColor(Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent)));
+                line.setStrokeWidth(layer == 0 ? 3.0f : 1.6f);
+                android.graphics.Path p = new android.graphics.Path();
+                for (int i = 0; i <= 6; i++) {
+                    double a = Math.toRadians(-90 + i * 60);
+                    float x = cx + (float) (rr * Math.cos(a));
+                    float y = cy + (float) (rr * Math.sin(a));
+                    if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                }
+                canvas.drawPath(p, line);
+                canvas.restore();
+            }
+            // 中心光点
+            dot.setColor(Color.argb(220, Color.red(accent), Color.green(accent), Color.blue(accent)));
+            canvas.drawCircle(cx, cy, dp(5) + 2f * (float) Math.sin(t * Math.PI / 90f), dot);
+        }
+
+        private int dp(int v) {
+            return (int) (v * getResources().getDisplayMetrics().density);
         }
     }
 }

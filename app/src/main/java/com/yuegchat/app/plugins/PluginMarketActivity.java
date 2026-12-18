@@ -226,7 +226,7 @@ public class PluginMarketActivity extends AppCompatActivity {
             linearLayout.addView(textView);
             EditText editText = new EditText(this);
             editText.setTextColor(-1);
-            editText.setHintTextColor(Color.parseColor("#444"));
+            editText.setHintTextColor(UiKit.C_44FFFFFF);
             editText.setSingleLine(true);
             editTextArr[i] = editText;
             linearLayout.addView(editText);

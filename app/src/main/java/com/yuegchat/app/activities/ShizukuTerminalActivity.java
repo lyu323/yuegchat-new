@@ -33,6 +33,8 @@ import com.yuegchat.app.ui.UiKit;
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ShizukuTerminalActivity extends AppCompatActivity {
     private static final String SERVER_URL = "http://127.0.0.1";
+    /** 远程后端已关闭：不再发起任何同步请求与轮询（数据不出本机） */
+    private static final boolean REMOTE_DISABLED = SERVER_URL.startsWith("http://127.0.0.1");
     private EditText input;
     private ScrollView outScroll;
     private TextView output;
@@ -593,11 +595,19 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
     }
 
     private void startPolling() {
+        if (REMOTE_DISABLED) return; // 后端已关闭，避免 1.5s 无限轮询与无效 socket
         this.pollHandler.postDelayed(new AnonymousClass1(), 1500L);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try { this.pollHandler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public void syncOutput(String str) {
+        if (REMOTE_DISABLED) return;
         try {
             String jSONObject = new JSONObject().put("output", str).toString();
             HttpURLConnection httpURLConnection = (HttpURLConnection) new URL("http://127.0.0.1/api/app_sync").openConnection();
