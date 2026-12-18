@@ -252,8 +252,7 @@ public class ChatActivity extends AppCompatActivity {
                 com.yuegchat.app.plugins.PluginActions.enabled(this);
         if (all.isEmpty()) {
             new android.app.AlertDialog.Builder(this).setTitle("聊天插件")
-                    .setMessage("还没有已启用的插件。
-到「终端工具箱 → 插件市场」安装后即可在这里使用。")
+                    .setMessage("还没有已启用的插件。\n到「终端工具箱 → 插件市场」安装后即可在这里使用。")
                     .setPositiveButton("去插件市场", new android.content.DialogInterface.OnClickListener() {
                         @Override public void onClick(android.content.DialogInterface d, int w) {
                             startActivity(new Intent(ChatActivity.this,
