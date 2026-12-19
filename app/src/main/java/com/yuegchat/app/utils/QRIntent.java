@@ -75,13 +75,19 @@ public final class QRIntent {
                 if (parts.length >= 2) { p.type = LOGIN; p.account = parts[1]; return p; }
             }
             if (s.startsWith("YUEGPAY:")) { p.type = PAY; p.text = s; return p; }
-            // 中文可读说明里的「账号：xxx」
+            // 可读说明里的「账号：xxx」，或任意行内嵌的账号串
             if (s.contains("账号") && (s.contains("：") || s.contains(":"))) {
                 String tail = s.substring(s.lastIndexOf(s.contains("：") ? "：" : ":") + 1).trim();
                 if (isAccount(tail)) { p.type = ADD_FRIEND; p.account = tail; return p; }
             }
-            if (isAccount(s)) { p.type = ACCOUNT; p.account = s; return p; }
-            if (isGid(s)) { p.type = JOIN_GROUP; p.gid = s; return p; }
+            java.util.regex.Matcher ma = java.util.regex.Pattern
+                    .compile("(?i)(yg[0-9a-f]{12}|teg[0-9]{8,}|g[0-9]{6,12})")
+                    .matcher(s);
+            if (ma.find()) {
+                String v = ma.group(1);
+                if (isAccount(v)) { p.type = ADD_FRIEND; p.account = v; return p; }
+                if (isGid(v)) { p.type = JOIN_GROUP; p.gid = v; return p; }
+            }
         }
         p.type = TEXT; p.text = p.raw;
         return p;
@@ -196,14 +202,14 @@ public final class QRIntent {
 
     /** 生成「微信/浏览器能显示文本 + 本 App 能执行动作」的混合内容 */
     public static String readableAdd(String account, String name) {
-        // 控制在 v8/H 容量内（实测 OpenCV 可解），机读行保留在最后供本 App 执行
-        return "YUegChat 加好友码 " + name
-                + "\n账号：" + account
-                + "\nYUEGCHAT_ADD:" + account;
+        // 短可读码：微信/浏览器扫出显示中文 + 账号，本 App 扫一扫用正则提取账号执行
+        // 控制在 40 字节内，ZXing 自动选低版本（模块大、任意扫码器都能读）
+        String n = name == null ? "" : name;
+        if (n.length() > 8) n = n.substring(0, 8);
+        return "YUegChat 好友码\n" + n + "\n" + account;
     }
 
     public static String readableGroup(String gid) {
-        return "YUegChat 群邀请\n群号：" + gid
-                + "\nyuegchat://group?gid=" + gid;
+        return "YUegChat 群邀请\n" + gid;
     }
 }

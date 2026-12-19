@@ -7,7 +7,6 @@
     <item type="id" name="send_file"/>
     <item type="id" name="pay"/>
     <item type="id" name="encrypted_call"/>
-    <item type="id" name="terminal"/>
     <item type="id" name="share_invite"/>
     <item type="id" name="tv_plugin_name"/>
     <item type="id" name="tv_plugin_version"/>

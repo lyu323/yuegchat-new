@@ -292,3 +292,11 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **二维码全链路修复**：`QRIntent` 统一解析与执行，修掉旧 `teg[0-9]{8,}` 校验（现账号 `yg…`）与 `accountExists` 拦截导致的「扫了没效果」；内容改「中文可读说明 + 机读行」混合码，微信/浏览器扫出显示文本、本 App 扫一扫直接加好友/入群/导入密钥；`QRCodeGenerator` 改纯黑模块、logo 缩到 1/10、可切纯净码、整数倍缩放；保存改 PNG 无损（旧版 insertImage 写 JPEG）。
 - **UI 继续优化**：微信/QQ 式气泡层级（我方主题渐变 + 白字、对方 XML 描边卡片）、群聊工具行改矢量图标 chip、群聊气泡统一、气泡宽度与可选中文本。
 - 自检页新增统一传输层、路由信封、二维码链路 3 项运行时检查。
+
+## 1.0.16-ui · 二维码标准编码器 + 功能精简版
+- **二维码彻底换核**：弃用自研 `QRCode.java`（仅覆盖 v1–10、手写 RS/掩码，高版本与中文混合内容在 vivo 系统扫码器、微信、ZXing 相册识别上全部解不出），改用依赖中已有的 **ZXing `QRCodeWriter`** 工业级编码器：UTF-8、M 级纠错（容量大→版本低→模块更大更好扫）、4 模块静区、纯黑白整数倍模块、无中心 logo 遮挡。
+- **生成即校验**：`QRCodeGenerator.decode()` 用 ZXing 标准解码器做往返验证（TRY_HARDER / PURE_BARCODE / 旋转兜底），二维码中心直接显示「标准解码器校验通过」；自检页新增真实解码往返检查，把「能不能扫」变成可验证结论。相册识别复用同一增强解码器。
+- **可读码精简**：`QRIntent.readableAdd/readableGroup` 压到 40 字节内的短中文可读码，微信/浏览器扫出显示中文说明与账号，本 App「扫一扫」用正则提取账号/群号直接执行加好友、入群等动作；`parse` 支持任意行内嵌账号串。
+- **PNG 无损保存**、二维码尺寸/版本信息展示、内容与校验结论同屏。
+- **删除终端 / Shizuku / 插件功能**：移除 33 个相关源码文件（wireless 包、plugins 包、Toolbox、ShizukuTerminalActivity、Wireless/Shizuku 页、ShizukuManager/ApiHelper 等）、7 个 Activity 注册、WirelessAdbService、ShizukuClientProvider 与相关权限；Router 路由、Actions 动作表、抽屉/我页/动态页/聊天页入口、设置中心诊断全部清理；底部导航从 6 tab 收敛为微信式 5 tab（消息/联系人/社区/动态/我的）。
+- 设置中心的「通道诊断」改为统一传输层状态 + 失败归因；崩溃日志改为就地查看，不再依赖工具箱。

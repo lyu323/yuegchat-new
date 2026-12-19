@@ -150,22 +150,9 @@ public class ScanQRActivity extends BaseActivity {
         } catch (Throwable t) { Toast.makeText(this, "无法打开相册", 0).show(); }
     }
 
+    /** 相册识别：复用 ZXing 标准解码器，带 TRY_HARDER / PURE_BARCODE / 旋转兜底 */
     private String decodeBitmap(Bitmap bmp) {
-        if (bmp == null) return null;
-        int w = bmp.getWidth(), h = bmp.getHeight();
-        if (w <= 0 || h <= 0) return null;
-        int[] px = new int[w * h];
-        bmp.getPixels(px, 0, w, 0, 0, w, h);
-        try {
-            RGBLuminanceSource src = new RGBLuminanceSource(w, h, px);
-            java.util.Map<DecodeHintType, Object> hints = new java.util.EnumMap<DecodeHintType, Object>(DecodeHintType.class);
-            hints.put(DecodeHintType.POSSIBLE_FORMATS, java.util.Collections.singletonList(BarcodeFormat.QR_CODE));
-            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-            MultiFormatReader reader = new MultiFormatReader();
-            reader.setHints(hints);
-            Result r = reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(src)));
-            return r == null ? null : r.getText();
-        } catch (Throwable t) { return null; }
+        return com.yuegchat.app.utils.QRCodeGenerator.decode(bmp);
     }
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-ScanQRActivity, reason: not valid java name */

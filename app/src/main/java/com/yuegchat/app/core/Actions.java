@@ -9,28 +9,27 @@ import android.os.Bundle;
 import com.yuegchat.app.ui.UiKit;
 
 /**
- * 统一动作分发：快捷菜单、通信中心、工具箱、插件快捷动作共用的动作表。
+ * 统一动作分发：快捷菜单、通信中心共用的动作表。
  * 旧版动作逻辑塞在 HomeActivity 的 switch 里，别的入口只能复制粘贴 / 错跳。
  */
 public final class Actions {
 
     public static final int CREATE_GROUP = 0, CREATE_TOPIC = 1, ADD_FRIEND_OR_GROUP = 2,
-            SCAN = 3, SEND_FILE = 4, PAY = 5, SECURE_CALL = 6, NEW_TERMINAL = 7,
-            INVITE = 8, SETTINGS = 9;
+            SCAN = 3, SEND_FILE = 4, PAY = 5, SECURE_CALL = 6, INVITE = 7, SETTINGS = 8;
 
     private Actions() {}
 
     public static String[] labels() {
         return new String[]{"创建群聊", "创建社区话题", "加好友 / 群", "扫一扫", "传文件",
-                "收付款", "发起加密通话", "新建终端会话", "分享邀请链接", "设置中心"};
+                "收付款", "发起加密通话", "分享邀请链接", "设置中心"};
     }
 
     public static String[] icons() {
         return new String[]{Icons.GROUP, Icons.TOPIC, Icons.ADD, Icons.SCAN, Icons.FILE,
-                Icons.PAY, Icons.SECURE, Icons.TERMINAL, Icons.INVITE, Icons.SETTINGS};
+                Icons.PAY, Icons.SECURE, Icons.INVITE, Icons.SETTINGS};
     }
 
-    /** 按语义名执行，供路由/插件/工具箱复用 */
+    /** 按语义名执行，供路由复用 */
     public static void run(Activity a, String route) {
         if (a == null || route == null) return;
         run(a, routeIndex(route));
@@ -44,7 +43,6 @@ public final class Actions {
         if ("file".equals(route)) return SEND_FILE;
         if ("pay".equals(route)) return PAY;
         if ("secure".equals(route)) return SECURE_CALL;
-        if ("terminal".equals(route)) return NEW_TERMINAL;
         if ("invite".equals(route)) return INVITE;
         if ("settings".equals(route)) return SETTINGS;
         return -1;
@@ -84,10 +82,6 @@ public final class Actions {
                 case SEND_FILE: Router.go(a, "file"); break;
                 case PAY: Router.go(a, "pay"); break;
                 case SECURE_CALL: Router.go(a, "secure"); break;
-                case NEW_TERMINAL: {
-                    Bundle b = new Bundle(); b.putBoolean("new_session", true);
-                    Router.go(a, "terminal", b); break;
-                }
                 case INVITE: Router.go(a, "invite"); break;
                 case SETTINGS: Router.go(a, "settings"); break;
                 default: UiKit.toast(a, "未知动作");

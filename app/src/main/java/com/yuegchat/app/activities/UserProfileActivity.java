@@ -256,7 +256,7 @@ public class UserProfileActivity extends BaseActivity {
             return;
         }
         new android.app.AlertDialog.Builder(this).setTitle(str)
-                .setMessage("本地版未收录该模块（远程后端已关闭）。功能入口集中在「终端工具箱」。")
+                .setMessage("本地版未收录该模块（远程后端已关闭）。功能入口集中在「设置中心」。")
                 .setPositiveButton("知道了", null).show();
     }
 

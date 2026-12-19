@@ -14,7 +14,6 @@ import com.yuegchat.app.core.XmlUi;
 import com.yuegchat.app.net.DeliveryTracker;
 import com.yuegchat.app.net.Envelope;
 import com.yuegchat.app.net.Handshake;
-import com.yuegchat.app.plugins.ActionPolicy;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -28,13 +27,13 @@ public class SelfCheckActivity extends BaseActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        UiKit.Screen s = UiKit.screen(SelfCheckActivity.this, "架构自检", "运行时逐项校验底座、协议、身份、信任域与组件");
+        UiKit.Screen s = UiKit.screen(SelfCheckActivity.this, "架构自检", "运行时逐项校验底座、协议、身份、二维码链路与组件");
         box = s.box;
         box.addView(UiKit.section(SelfCheckActivity.this, "检查结果"));
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.15-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.16-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -74,7 +73,7 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("router", new Runnable() { @Override public void run() {
             int n = Router.all().size();
-            check("统一路由", n >= 25, n + " 条路由登记");
+            check("统一路由", n >= 20, n + " 条路由登记");
         }});
         safe("identity", new Runnable() { @Override public void run() {
             String d = Identity.describe(SelfCheckActivity.this);
@@ -95,12 +94,6 @@ public class SelfCheckActivity extends BaseActivity {
             String o = Handshake.offer(SelfCheckActivity.this, "ygSELFCHECK0001");
             String a = Handshake.ack(SelfCheckActivity.this, "ygSELFCHECK0001");
             check("密钥协商", Handshake.isOffer(o) && Handshake.isAck(a), "offer/ack 信封可生成");
-        }});
-        safe("policy", new Runnable() { @Override public void run() {
-            boolean local = ActionPolicy.check(SelfCheckActivity.this, "com.yuegchat.terminal", "local");
-            boolean remote = ActionPolicy.check(SelfCheckActivity.this, "com.yuegchat.terminal", "remote");
-            check("插件信任域", local && !remote,
-                    ActionPolicy.whitelistSize() + " 个白名单动作；远程来源高权限动作被拒");
         }});
         safe("iconset", new Runnable() { @Override public void run() {
             String[] names = {"edit","album","dress","cloud","vip","backup","logout","chevron",
@@ -142,11 +135,13 @@ public class SelfCheckActivity extends BaseActivity {
             String acc = com.yuegchat.app.utils.SessionManager.getInstance(SelfCheckActivity.this).getAccountId();
             String content = com.yuegchat.app.utils.QRIntent.readableAdd(acc, "林囚宇");
             com.yuegchat.app.utils.QRIntent.Parsed p = com.yuegchat.app.utils.QRIntent.parse(content);
-            boolean a = p.type == com.yuegchat.app.utils.QRIntent.ADD_FRIEND && p.account.equals(acc);
-            boolean b = com.yuegchat.app.utils.QRIntent.isAccount(acc);
-            boolean[][] m = com.yuegchat.app.utils.QRCode.encode(content);
-            check("二维码链路", a && b && m != null && m.length >= 21,
-                    "可读混合码可解析出 " + (a ? acc : "?") + "，标准 QR 矩阵 " + (m == null ? 0 : m.length) + "×" + (m == null ? 0 : m.length));
+            boolean parseOk = p.type == com.yuegchat.app.utils.QRIntent.ADD_FRIEND && p.account.equals(acc);
+            android.graphics.Bitmap bmp = com.yuegchat.app.utils.QRCodeGenerator.generateQRCode(content, 720);
+            String back = com.yuegchat.app.utils.QRCodeGenerator.decode(bmp);
+            boolean scanOk = content.equals(back);
+            check("二维码链路", parseOk && scanOk,
+                    "标准解码往返" + (scanOk ? "通过" : "失败") + " · 可读码解析出 "
+                            + (parseOk ? acc : "?") + " · " + (bmp == null ? 0 : bmp.getWidth()) + "px");
         }});
         safe("bus", new Runnable() { @Override public void run() {
             RefreshBus.emit(RefreshBus.ALL);
@@ -157,7 +152,7 @@ public class SelfCheckActivity extends BaseActivity {
             try { n = getPackageManager().getPackageInfo(getPackageName(),
                     android.content.pm.PackageManager.GET_ACTIVITIES).activities.length; }
             catch (Throwable ignored) {}
-            check("组件注册", n >= 30, n + " 个 Activity 已注册");
+            check("组件注册", n >= 25, n + " 个 Activity 已注册");
         }});
         safe("notify", new Runnable() { @Override public void run() {
             check("通知权限", UiKit.notificationGranted(SelfCheckActivity.this),

@@ -113,20 +113,15 @@ public class SettingsActivity extends BaseActivity {
                     }
                 }));
 
-        // 画圈的「功能」分组（备份与还原 / 插件管理 / 内置无线调试 /
-        // Shizuku 增强 / Shizuku 终端）已整体迁移到「终端工具箱」页，这里不再展示。
-        box.addView(UiKit.section(this, "功能入口"));
+        // 功能入口：终端 / Shizuku / 插件已移除，保留二维码中心作为唯一快捷跳转
+        box.addView(UiKit.section(this, "快捷入口"));
         LinearLayout goCard = UiKit.card(this);
-        goCard.addView(UiKit.text(this, "全部功能入口已迁移到「终端」标签页的终端工具箱", 13, UiKit.TEXT_SUB));
-        TextView go = UiKit.text(this, "›  前往终端工具箱", 14, UiKit.accent(this));
+        goCard.addView(UiKit.text(this, "我的二维码 / 扫一扫 / 群邀请码 / 付款码", 13, UiKit.TEXT_SUB));
+        TextView go = UiKit.text(this, "›  前往二维码中心", 14, UiKit.accent(this));
         go.setPadding(0, UiKit.dp(this, 10), 0, 0);
         go.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Intent i = new Intent(SettingsActivity.this,
-                        com.yuegchat.app.activities.HomeActivity.class);
-                i.putExtra("tab", 4);
-                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                startActivity(i);
+                startActivity(new Intent(SettingsActivity.this, QRCenterActivity.class));
             }
         });
         goCard.addView(go);
@@ -146,7 +141,7 @@ public class SettingsActivity extends BaseActivity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showCrashLog(); }
                 }));
-        box.addView(UiKit.iconRow(this, "通道诊断", "root / Shizuku / 无线调试 ADB", "查看",
+        box.addView(UiKit.iconRow(this, "通道诊断", "局域网 / 蓝牙 / TCP·HTTP / 加密会话", "查看",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showDiagnose(); }
                 }));
@@ -158,7 +153,7 @@ public class SettingsActivity extends BaseActivity {
         about.addView(UiKit.text(this, "YUegChat · 本地版", 16, UiKit.TEXT));
         TextView d = UiKit.text(this,
                 "由反编译取回的核心与 UI 源码重建的全新工程。\n" +
-                "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n" +
+                "聊天、朋友圈、联系人、二维码与近场通信功能完整保留；\n" +
                 "邮箱注册、验证码、远程后端与域名同步已关闭。", 12, UiKit.TEXT_SUB);
         d.setPadding(0, UiKit.dp(this, 8), 0, 0);
         about.addView(d);
@@ -181,9 +176,9 @@ public class SettingsActivity extends BaseActivity {
 
     private void showDiagnose() {
         StringBuilder sb = new StringBuilder();
-        try {
-            for (String s : com.yuegchat.app.wireless.ShellHub.diagnose(this)) sb.append(s).append('\n');
-        } catch (Throwable t) { sb.append("诊断异常：").append(t); }
+        sb.append("· 本机账号：").append(com.yuegchat.app.utils.SessionManager.getInstance(this).getAccountId()).append('\n');
+        sb.append("· 传输层：").append(com.yuegchat.app.net.TransportHub.status(this)).append('\n');
+        sb.append("· 失败归因：").append(com.yuegchat.app.net.DeliveryTracker.diagnose(this));
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         TextView tv = UiKit.text(this, sb.toString(), 12, UiKit.TEXT_SUB);

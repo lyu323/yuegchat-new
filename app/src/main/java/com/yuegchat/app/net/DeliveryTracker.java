@@ -56,7 +56,7 @@ public final class DeliveryTracker {
         sb.append("· 局域网：").append(lanReachable ? "可达" : "未发现对端（可能 AP 隔离 / 未开机 / 不在同一网段）").append('\n');
         sb.append("· 蓝牙：").append(btPaired ? "已配对" : "未配对或未授权 BLUETOOTH_CONNECT").append('\n');
         sb.append("· 加密会话：").append(keyVerified ? "已验证指纹" : "密钥未导入 / 未核对指纹").append('\n');
-        sb.append("· Shell 通道：").append(com.yuegchat.app.wireless.ShellHub.channelName(c));
+        sb.append("· 投递通道：局域网 UDP / 蓝牙 / TCP / HTTP（统一传输层）");
         return sb.toString();
     }
 }

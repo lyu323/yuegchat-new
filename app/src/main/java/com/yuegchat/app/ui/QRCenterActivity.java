@@ -25,9 +25,8 @@ import com.yuegchat.app.core.BaseActivity;
 public class QRCenterActivity extends BaseActivity {
 
     private LinearLayout qrBox;
-    private TextView caption, contentView;
+    private TextView caption, contentView, verifyView;
     private String account, currentContent = "", currentTitle = "";
-    private boolean pure = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -62,6 +61,10 @@ public class QRCenterActivity extends BaseActivity {
         contentView.setTextIsSelectable(true);
         contentView.setPadding(0, UiKit.dp(this, 6), 0, 0);
         card.addView(contentView);
+        verifyView = UiKit.text(this, "", 11, UiKit.SUCCESS);
+        verifyView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        verifyView.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        card.addView(verifyView);
         box.addView(card);
 
         TextView copy = UiKit.primaryButton(this, "复制二维码内容", new View.OnClickListener() {
@@ -97,11 +100,8 @@ public class QRCenterActivity extends BaseActivity {
                 "yuegchat://add?account=" + account);
         box.addView(UiKit.iconRow(this, "群邀请码", "生成当前群列表首个群的可扫邀请码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { showGroupInvite(); } }));
-        box.addView(UiKit.iconRow(this, "纯净码（兼容微信/浏览器）", "去掉中心 logo，提高通用扫码器识别率", "切换",
-                new View.OnClickListener() { @Override public void onClick(View v) {
-                    pure = !pure; show(currentTitle, currentContent);
-                    UiKit.toast(QRCenterActivity.this, pure ? "已切换纯净码" : "已切换品牌码");
-                } }));
+        box.addView(UiKit.iconRow(this, "保存 PNG 无损原图", "无中心 logo、4 模块静区、纯黑白整数倍模块", "保存",
+                new View.OnClickListener() { @Override public void onClick(View v) { saveQr(); } }));
 
         box.addView(UiKit.section(this, "扫码与登录"));
         box.addView(UiKit.iconRow(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
@@ -127,9 +127,9 @@ public class QRCenterActivity extends BaseActivity {
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 标准 QR Code（Model 2 / H 级纠错 / 4 模块静区 / 纯黑模块），任意扫码器可识别\n"
-              + "· 内容含中文可读说明：微信/浏览器扫出会显示文本，属正常；要执行动作请用本 App「扫一扫」\n"
-              + "· 识别率低时点「纯净码」去掉中心 logo，保存为 PNG 无损原图\n"
+                "· ZXing 标准 QR Code（UTF-8 / M 级纠错 / 4 模块静区 / 纯黑白），任意扫码器可识别\n"
+              + "· 微信/浏览器扫出的是中文可读文本，属正常；要执行加好友/入群动作请用本 App「扫一扫」\n"
+              + "· 无中心 logo 遮挡，生成后自动做标准解码器往返校验，保存为 PNG 无损原图\n"
               + "· 付款码仅编码「账号 + 金额 + 备注」文本，不联网、不结算、不涉及真实资金\n"
               + "· 扫码登录码在本地版只用于展示与加好友，不连接任何登录后端",
                 11, UiKit.TEXT_SUB));
@@ -145,7 +145,8 @@ public class QRCenterActivity extends BaseActivity {
     private void saveQr() {
         try {
             Bitmap bmp = QRCodeGenerator.generateQRCode(currentContent,
-                    (int) (getResources().getDisplayMetrics().widthPixels * 0.72), !pure);
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.72));
+            if (bmp == null) { UiKit.toast(this, "二维码生成失败，无法保存"); return; }
             String fn = "YUegChat_QR_" + System.currentTimeMillis() + ".png";
             android.content.ContentValues cv = new android.content.ContentValues();
             cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fn);
@@ -199,21 +200,30 @@ public class QRCenterActivity extends BaseActivity {
         currentTitle = title;
         qrBox.removeAllViews();
         try {
-            int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
-            Bitmap bmp = QRCodeGenerator.generateQRCode(content, size, !pure);
+            int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.72);
+            Bitmap bmp = QRCodeGenerator.generateQRCode(content, size);
+            if (bmp == null) throw new IllegalStateException("编码器返回空");
+            // 生成后立即用标准解码器往返校验，把「能不能扫」变成页面上的可见结论
+            String back = QRCodeGenerator.decode(bmp);
+            boolean ok = content.equals(back);
+            verifyView.setText(ok ? "✔ 标准解码器校验通过 · 任意扫码器可识别"
+                    : "⚠ 内容过长或过密，建议缩短后重试");
+            verifyView.setTextColor(ok ? UiKit.SUCCESS : UiKit.DANGER);
             ImageView iv = new ImageView(this);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iv.setImageBitmap(bmp);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
             iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
             qrBox.addView(iv);
-            if (com.yuegchat.app.utils.QRCode.lastTruncated) {
-                TextView warn = UiKit.text(this, "⚠ 内容过长已截断，请缩短文字以保证可扫",
-                        11, UiKit.DANGER);
-                warn.setPadding(0, UiKit.dp(this, 8), 0, 0);
-                qrBox.addView(warn);
-            }
+            TextView meta = UiKit.text(this,
+                    "版本自适应 · M 级纠错 · 4 模块静区 · " + bmp.getWidth() + "×" + bmp.getHeight()
+                            + " px 纯黑白", 10, UiKit.TEXT_MUTED);
+            meta.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            meta.setPadding(0, UiKit.dp(this, 8), 0, 0);
+            qrBox.addView(meta);
         } catch (Throwable t) {
+            verifyView.setText("✘ 二维码生成失败：" + t.getClass().getSimpleName());
+            verifyView.setTextColor(UiKit.DANGER);
             qrBox.addView(UiKit.text(this, "二维码生成失败：" + t, 12, UiKit.DANGER));
         }
         caption.setText(title + " · " + ProfileStore.displayName(this, account));

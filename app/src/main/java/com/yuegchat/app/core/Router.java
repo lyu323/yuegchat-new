@@ -28,10 +28,7 @@ public final class Router {
         ROUTES.put("post_moment", com.yuegchat.app.activities.PostMomentActivity.class);
         ROUTES.put("profile", com.yuegchat.app.activities.UserProfileActivity.class);
         ROUTES.put("edit_profile", com.yuegchat.app.activities.EditProfileActivity.class);
-        ROUTES.put("terminal", com.yuegchat.app.activities.ShizukuTerminalActivity.class);
         ROUTES.put("settings", com.yuegchat.app.ui.SettingsActivity.class);
-        ROUTES.put("wireless", com.yuegchat.app.ui.WirelessActivity.class);
-        ROUTES.put("shizuku", com.yuegchat.app.ui.ShizukuActivity.class);
         ROUTES.put("qr", com.yuegchat.app.ui.QRCenterActivity.class);
         ROUTES.put("nearby", com.yuegchat.app.ui.NearbyActivity.class);
         ROUTES.put("network", com.yuegchat.app.ui.NetworkActivity.class);
@@ -46,10 +43,6 @@ public final class Router {
         ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
         ROUTES.put("hub", com.yuegchat.app.ui.CommunicationHubActivity.class);
         ROUTES.put("selfcheck", com.yuegchat.app.ui.SelfCheckActivity.class);
-        ROUTES.put("plugins", com.yuegchat.app.plugins.PluginActivity.class);
-        ROUTES.put("plugin_market", com.yuegchat.app.plugins.PluginMarketActivity.class);
-        ROUTES.put("plugin_hub", com.yuegchat.app.plugins.PluginHubActivity.class);
-        ROUTES.put("plugin_guide", com.yuegchat.app.plugins.PluginDevGuideActivity.class);
     }
 
     private Router() {}

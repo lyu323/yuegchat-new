@@ -1,68 +1,101 @@
 package com.yuegchat.app.utils;
 
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
+
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.Result;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
- * 二维码绘制：调用 QRCode（真 QR Model 2 编码器）拿到完整模块矩阵后绘制。
- * 支持中文/UTF-8 内容、自动版本、纠错等级 H，中心 logo 缩到 1/8 边长以保证可扫。
+ * 二维码生成 / 解码：改用 ZXing 工业级 QR Code 编码器。
+ *
+ * 旧版自研 QRCode.java 只覆盖版本 1-10、手写 RS 与掩码选优，高版本/中文混合内容
+ * 在 vivo 系统扫码器、微信、ZXing 相册识别上全部解不出 —— 这是「扫不出来」的根因。
+ * 现由 QRCodeWriter 负责分块、RS 纠错、掩码选优、版本信息与格式信息，
+ * UTF-8 编码、M 级纠错（容量大→版本低→模块更大更好扫）、4 模块静区、纯黑白不抗锯齿。
  */
-public class QRCodeGenerator {
+public final class QRCodeGenerator {
 
-    public static Bitmap generateQRCode(String text, int size) { return generateQRCode(text, size, true); }
+    private static final int DEFAULT_SIZE = 720;
 
-    /** logo=false 输出纯净码（无中心遮挡），兼容性最好，给微信 / 浏览器 / 拍屏场景用 */
-    public static Bitmap generateQRCode(String text, int size, boolean withLogo) {
-        if (size < 256) size = 768;
-        boolean[][] matrix = QRCode.encode(text);
-        if (matrix == null) matrix = fallback(text);
-        int n = matrix.length;
-        // 4 模块静区（ISO/IEC 18004 要求）
-        int quiet = 4;
-        // 整数倍缩放、每模块至少 6px，避免 ImageView 缩放造成模块边缘插值模糊
-        int scale = Math.max(6, size / (n + quiet * 2));
-        int real = scale * (n + quiet * 2);
-        Bitmap bmp = Bitmap.createBitmap(real, real, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        c.drawColor(Color.WHITE);
-        Paint dark = new Paint(Paint.ANTI_ALIAS_FLAG);
-        // 纯黑：深蓝黑在低对比度屏、拍屏与 JPEG 压缩下更容易被二值化判错
-        dark.setColor(Color.BLACK);
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-                if (!matrix[y][x]) continue;
-                int l = (x + quiet) * scale, t = (y + quiet) * scale;
-                c.drawRect(l, t, l + scale, t + scale, dark);
+    private QRCodeGenerator() {}
+
+    public static Bitmap generateQRCode(String text, int size) {
+        if (size < 256) size = DEFAULT_SIZE;
+        if (text == null || text.isEmpty()) text = " ";
+        try {
+            Map<EncodeHintType, Object> hints = new EnumMap<EncodeHintType, Object>(EncodeHintType.class);
+            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+            hints.put(EncodeHintType.MARGIN, Integer.valueOf(4));
+            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints);
+            int w = m.getWidth(), h = m.getHeight();
+            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            int[] px = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) px[y * w + x] = m.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
             }
+            bmp.setPixels(px, 0, w, 0, 0, w, h);
+            return bmp;
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("QRCodeGenerator.generate", t);
+            return null;
         }
-        if (!withLogo) return bmp;
-        // 中心品牌标记：缩到 1/10 边长（约 1% 面积），H 级 30% 纠错可轻松覆盖
-        int logo = real / 10;
-        int l = (real - logo) / 2, t = l;
-        Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
-        white.setColor(Color.WHITE);
-        c.drawRect(l - 2, t - 2, l + logo + 2, t + logo + 2, white);
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(Color.BLACK);
-        c.drawRect(l, t, l + logo, t + logo, bg);
-        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
-        txt.setColor(Color.rgb(0, 229, 255));
-        txt.setTextSize(logo * 0.44f);
-        txt.setTextAlign(Paint.Align.CENTER);
-        txt.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        c.drawText("YU", l + logo / 2f, t + logo * 0.64f, txt);
-        return bmp;
     }
 
-    /** 极端兜底：编码器异常时至少给出可见占位图，不抛异常 */
-    private static boolean[][] fallback(String s) {
-        boolean[][] m = new boolean[21][21];
-        int h = s == null ? 0 : s.hashCode();
-        for (int y = 0; y < 21; y++) for (int x = 0; x < 21; x++)
-            m[y][x] = ((h + x * 31 + y * 17) & 7) < 3;
-        return m;
+    /** 兼容旧签名：一律纯净码，不再用中心 logo 遮挡数据区 */
+    public static Bitmap generateQRCode(String text, int size, boolean withLogo) {
+        return generateQRCode(text, size);
+    }
+
+    /**
+     * 标准解码器往返校验：生成后立刻用 ZXing 解一次，确保任何扫码器都能读。
+     * 自检页与二维码中心都用它给出可见结论，而不是让用户拿另一台手机试。
+     */
+    public static String decode(Bitmap bmp) {
+        if (bmp == null) return null;
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        String r = tryDecode(px, w, h, false);
+        if (r != null) return r;
+        r = tryDecode(px, w, h, true);          // 纯条码提示，跳过定位符搜索
+        if (r != null) return r;
+        return tryDecode(rotate(px, w, h), h, w, false);   // 旋转 90°
+    }
+
+    private static String tryDecode(int[] px, int w, int h, boolean pure) {
+        try {
+            Map<DecodeHintType, Object> hints = new EnumMap<DecodeHintType, Object>(DecodeHintType.class);
+            hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
+            hints.put(DecodeHintType.CHARACTER_SET, "UTF-8");
+            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+            if (pure) hints.put(DecodeHintType.PURE_BARCODE, Boolean.TRUE);
+            MultiFormatReader reader = new MultiFormatReader();
+            reader.setHints(hints);
+            Result res = reader.decodeWithState(new BinaryBitmap(
+                    new HybridBinarizer(new RGBLuminanceSource(w, h, px))));
+            return res == null ? null : res.getText();
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private static int[] rotate(int[] px, int w, int h) {
+        int[] out = new int[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            out[x * h + (h - y - 1)] = px[y * w + x];
+        return out;
     }
 }

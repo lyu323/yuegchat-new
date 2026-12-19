@@ -44,7 +44,7 @@ public class AddFriendActivity extends BaseActivity {
         setContentView(scrollView);
         this.mainLayout.setAlpha(0.0f);
         this.mainLayout.animate().alpha(1.0f).setDuration(500L).start();
-        // 返回条：与设置中心 / 无线调试页一致的中文顶栏
+        // 返回条：与设置中心一致的中文顶栏
         LinearLayout back = new LinearLayout(this);
         back.setOrientation(0);
         back.setGravity(16);
