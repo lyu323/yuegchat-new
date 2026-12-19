@@ -69,6 +69,7 @@ public class HomeActivity extends BaseActivity {
     private TextView tvStatus;
     private long lastBack;
     private DataHub hub;
+    private final com.yuegchat.app.core.FrameGuard frameGuard = new com.yuegchat.app.core.FrameGuard();
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -109,7 +110,7 @@ public class HomeActivity extends BaseActivity {
                 } catch (Throwable ignored) {}
                 return;
             }
-            startActivity(new Intent(this, (Class<?>) LoginActivity.class));
+            com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) LoginActivity.class));
             finish();
         } catch (Throwable t) {
             // 全新工程：异常保留可见界面并打印堆栈，绝不静默退出
@@ -185,13 +186,14 @@ public class HomeActivity extends BaseActivity {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
             if (accountId != null && !accountId.isEmpty()) {
-                // 每个页面独立兜底：某一页数据异常只影响该页，不再整页空白 / 崩溃
+                // 流畅度：onResume 只刷当前可见页，且由 FrameGuard 节流；
+                // 其余页的变更由 RefreshBus.onRefresh 精准投递，不再整页重建 5 次
                 safe("loadUserInfo", new Runnable() { @Override public void run() { loadUserInfo(); } });
-                safe("refreshChatList", new Runnable() { @Override public void run() { refreshChatList(); } });
-                safe("refreshFriendsList", new Runnable() { @Override public void run() { refreshFriendsList(); } });
-                safe("refreshCommunity", new Runnable() { @Override public void run() { refreshCommunity(); } });
-                safe("refreshMoments", new Runnable() { @Override public void run() { refreshMoments(); } });
-                safe("refreshProfile", new Runnable() { @Override public void run() { refreshProfile(); } });
+                int tab = currentTab();
+                if (frameGuard.allow(tab, com.yuegchat.app.core.FrameGuard.digest(
+                        "resume|" + tab + "|" + currentAccount))) {
+                    safe("refreshVisible", new Runnable() { @Override public void run() { refreshVisible(tabIdx()); } });
+                }
             }
         } catch (Throwable t) {
             com.yuegchat.app.core.AppLog.e("HomeActivity onResume", t);
@@ -464,7 +466,7 @@ public class HomeActivity extends BaseActivity {
         // ---- 功能行（统一霓虹行样式，见 addDrawerItem） ----
         addDrawerItem(box, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
@@ -546,17 +548,17 @@ public class HomeActivity extends BaseActivity {
     /* renamed from: lambda$buildDrawer$4$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m65lambda$buildDrawer$4$comyuegchatappactivitiesHomeActivity(View view) {
         this.drawerLayout.closeDrawer(GravityCompat.START);
-        startActivity(new Intent(this, (Class<?>) UserProfileActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) UserProfileActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$5$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m66lambda$buildDrawer$5$comyuegchatappactivitiesHomeActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) EditProfileActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) EditProfileActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$8$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m69lambda$buildDrawer$8$comyuegchatappactivitiesHomeActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) AccountSettingsActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AccountSettingsActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$9$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -564,7 +566,7 @@ public class HomeActivity extends BaseActivity {
         SessionManager.getInstance(this).logout();
         Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
         intent.setFlags(268468224);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
         finish();
     }
 
@@ -649,22 +651,8 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$addDrawerItem$10$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m59lambda$addDrawerItem$10$comyuegchatappactivitiesHomeActivity(String str, View view) {
-        String label = str.replaceAll("[\\u2600-\\u27BF]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]", "").trim();
-        if (label.contains("相册") || label.contains("收藏")) {
-            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.CollectionActivity.class); return;
-        }
-        if (label.contains("文件")) {
-            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.FileTransferActivity.class); return;
-        }
-        if (label.contains("联网")) {
-            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class); return;
-        }
-        if (label.contains("钱包") || label.contains("会员") || label.contains("装扮")) {
-            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class); return;
-        }
-        new android.app.AlertDialog.Builder(this).setTitle(label)
-                .setMessage("本地版未收录「" + label + "」模块（远程后端已关闭）。")
-                .setPositiveButton("知道了", null).show();
+        // 精确语义路由：不再用 contains 模糊匹配把「钱包」误跳到「会员中心」
+        com.yuegchat.app.core.Nav.go(HomeActivity.this, str);
     }
 
     private GradientDrawable makeNeonStroke() {
@@ -679,10 +667,7 @@ public class HomeActivity extends BaseActivity {
     private void showCyberPopup(View anchor) {
         final String[] labels = Actions.labels();
         final String[] icons = Actions.icons();
-        final String[] subs = {"建本地群、按群号加入", "发布到社区话题列表", "按账号加好友或按群号入群",
-                "内置相机 / 相册识别二维码", "选文件存本机并投递文件信息", "生成离线收款信息码",
-                "会话密钥与端到端加密消息", "生成可被扫一扫识别的邀请码",
-                "外观、字号、诊断与关于"};
+        final String[] subs = com.yuegchat.app.core.Actions.subs();
         try {
             ScrollView sv = (ScrollView) XmlUi.quickDialog(this);
             LinearLayout box = XmlUi.v(sv, R.id.quick_box);
@@ -694,7 +679,7 @@ public class HomeActivity extends BaseActivity {
                 ic.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
                         getResources(), Icons.bitmap(icons[i], UiKit.accent(this), dp(22))));
                 ((TextView) XmlUi.v(row, R.id.quick_title)).setText(labels[i]);
-                ((TextView) XmlUi.v(row, R.id.quick_sub)).setText(subs[i]);
+                ((TextView) XmlUi.v(row, R.id.quick_sub)).setText(i < subs.length ? subs[i] : "");
                 UiKit.press(row);
                 row.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -717,6 +702,11 @@ public class HomeActivity extends BaseActivity {
     /** 数据层变更后局部刷新，替代整页 onResume 全量重建 */
     @Override public void onRefresh(int type) {
         if (!alive()) return;
+        if (type == RefreshBus.MESSAGE || type == RefreshBus.ALL) frameGuard.invalidate(0);
+        if (type == RefreshBus.FRIEND || type == RefreshBus.ALL) frameGuard.invalidate(1);
+        if (type == RefreshBus.GROUP || type == RefreshBus.TOPIC || type == RefreshBus.ALL) frameGuard.invalidate(2);
+        if (type == RefreshBus.ALL) frameGuard.invalidate(3);
+        if (type == RefreshBus.PROFILE || type == RefreshBus.ALL) frameGuard.invalidate(4);
         if (type == RefreshBus.MESSAGE || type == RefreshBus.ALL) safe("refreshChatList", new Runnable() {
             @Override public void run() { refreshChatList(); }
         });
@@ -731,6 +721,22 @@ public class HomeActivity extends BaseActivity {
         if (type == RefreshBus.THEME) {
             try { updateTabSelection(currentTab()); } catch (Throwable ignored) {}
         }
+    }
+
+    /** 只重建当前可见页，避免一次 onResume 触发 5 次数据库查询与 View 树重建 */
+    private void refreshVisible(int i) {
+        switch (i) {
+            case 0: refreshChatList(); break;
+            case 1: refreshFriendsList(); break;
+            case 2: refreshCommunity(); break;
+            case 3: refreshMoments(); break;
+            case 4: refreshProfile(); break;
+            default: break;
+        }
+    }
+
+    private int tabIdx() {
+        try { return currentTab(); } catch (Throwable t) { return 0; }
     }
 
     private int currentTab() {
@@ -756,7 +762,7 @@ public class HomeActivity extends BaseActivity {
                         Cursor c = DatabaseHelper.getInstance(HomeActivity.this).getFriends(currentAccount);
                         final java.util.List<String[]> hits = new java.util.ArrayList<String[]>();
                         try {
-                            while (c.moveToNext()) {
+                            while (c != null && c.moveToNext()) {
                                 String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
                                 String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_NAME));
                                 if (id != null && (id.contains(q) || (nm != null && nm.contains(q))))
@@ -782,7 +788,7 @@ public class HomeActivity extends BaseActivity {
                                         Intent i = new Intent(HomeActivity.this, ChatActivity.class);
                                         i.putExtra("friend_id", hits.get(y)[0]);
                                         i.putExtra("friend_name", hits.get(y)[1]);
-                                        startActivity(i);
+                                        com.yuegchat.app.core.Router.start(this, i);
                                     }
                                 }).show();
                     }
@@ -935,19 +941,19 @@ public class HomeActivity extends BaseActivity {
         addProfileSection(this.profileLayout, "通信与联网");
         addProfileRow(this.profileLayout, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
         addProfileRow(this.profileLayout, "加密通话", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.SecureCallActivity.class));
             }
         });
         addProfileRow(this.profileLayout, "本地群聊", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.GroupCenterActivity.class));
             }
         });
@@ -974,7 +980,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshProfile$19$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m78xbcfb409a(View view) {
-        startActivity(new Intent(this, (Class<?>) BackupRestoreActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) BackupRestoreActivity.class));
     }
 
     /** 微信「我」式功能行：XML 布局 + 统一矢量图标槽 + 统一 chevron */
@@ -1052,7 +1058,7 @@ public class HomeActivity extends BaseActivity {
         topicBtn.setPadding(dp(12), dp(6), dp(6), dp(6));
         topicBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunityTopicActivity.class));
             }
         });
@@ -1062,7 +1068,7 @@ public class HomeActivity extends BaseActivity {
         Cursor friends = databaseHelper.getFriends(this.currentAccount);
         ArrayList arrayList = new ArrayList();
         arrayList.add(this.currentAccount);
-        while (friends.moveToNext()) {
+        while (friends != null && friends.moveToNext()) {
             arrayList.add(friends.getString(friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID)));
         }
         friends.close();
@@ -1071,7 +1077,7 @@ public class HomeActivity extends BaseActivity {
         while (it.hasNext()) {
             String str = (String) it.next();
             Cursor moments = databaseHelper.getMoments(str);
-            while (moments.moveToNext()) {
+            while (moments != null && moments.moveToNext()) {
                 final long j = moments.getLong(moments.getColumnIndex(DatabaseHelper.COL_MOMENT_ID));
                 final String string = moments.getString(moments.getColumnIndex("content"));
                 Iterator it2 = it;
@@ -1165,7 +1171,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshCommunity$21$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m73x2b9ccc23(View view) {
-        startActivity(new Intent(this, (Class<?>) PostMomentActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) PostMomentActivity.class));
     }
 
     /* renamed from: lambda$refreshCommunity$22$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -1184,7 +1190,7 @@ public class HomeActivity extends BaseActivity {
         Intent intent = new Intent("android.intent.action.SEND");
         intent.setType("text/plain");
         intent.putExtra("android.intent.extra.TEXT", str + ": " + str2 + "\n—来自 YUegChat");
-        startActivity(Intent.createChooser(intent, "分享动态"));
+        com.yuegchat.app.core.Router.start(this, Intent.createChooser(intent, "分享动态"));
     }
 
     private LinearLayout buildMomentPage() {
@@ -1214,7 +1220,7 @@ public class HomeActivity extends BaseActivity {
         this.momentLayout.addView(linearLayout);
         Cursor moments = DatabaseHelper.getInstance(this).getMoments(this.currentAccount);
         boolean z = false;
-        while (moments.moveToNext()) {
+        while (moments != null && moments.moveToNext()) {
             moments.getLong(moments.getColumnIndex(DatabaseHelper.COL_MOMENT_ID));
             String string = moments.getString(moments.getColumnIndex("content"));
             long j = moments.getLong(moments.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
@@ -1284,7 +1290,7 @@ public class HomeActivity extends BaseActivity {
             groupEntry.addView(ga);
             groupEntry.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    startActivity(new Intent(HomeActivity.this,
+                    com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
                             com.yuegchat.app.ui.GroupCenterActivity.class));
                 }
             });
@@ -1294,7 +1300,7 @@ public class HomeActivity extends BaseActivity {
             if (lastMessages.getCount() == 0) {
                 this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));
             }
-            while (lastMessages.moveToNext()) {
+            while (lastMessages != null && lastMessages.moveToNext()) {
                 String sender = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String peer = (sender != null && sender.equals(this.currentAccount))
                         ? lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID)) : sender;
@@ -1343,7 +1349,7 @@ public class HomeActivity extends BaseActivity {
             linearLayout.addView(textView2, layoutParams);
             this.contactLayout.addView(linearLayout);
         }
-        while (friends.moveToNext()) {
+        while (friends != null && friends.moveToNext()) {
             String string = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
             String string2 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_USERNAME));
             String string3 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
@@ -1357,7 +1363,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshFriendsList$25$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m77x2a11f509(View view) {
-        startActivity(new Intent(this, (Class<?>) AddFriendActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AddFriendActivity.class));
     }
 
     private LinearLayout makeContactItem(final String str, String str2, long j, final String str3) {
@@ -1407,7 +1413,7 @@ public class HomeActivity extends BaseActivity {
         Intent intent = new Intent(this, (Class<?>) ChatActivity.class);
         intent.putExtra(DatabaseHelper.COL_FRIEND_ID, str);
         intent.putExtra(DatabaseHelper.COL_FRIEND_NAME, str2);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
     }
 
     private TextView makeActionBtn(String str, String str2, int i) {
@@ -1425,7 +1431,7 @@ public class HomeActivity extends BaseActivity {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(10), dp(10), dp(10), dp(10));
         Cursor comments = databaseHelper.getComments(j);
-        while (comments.moveToNext()) {
+        while (comments != null && comments.moveToNext()) {
             String string = comments.getString(comments.getColumnIndex(DatabaseHelper.COL_USERNAME));
             String string2 = comments.getString(comments.getColumnIndex("content"));
             TextView textView = new TextView(this);

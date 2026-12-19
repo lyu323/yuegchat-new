@@ -108,13 +108,13 @@ public class QRCenterActivity extends BaseActivity {
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
-                    startActivity(i);
+                    com.yuegchat.app.core.Router.start(this, i);
                 } }));
         box.addView(UiKit.iconRow(this, "从相册识别二维码", "选择二维码图片用内置解码器识别", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("pick_gallery", true);
-                    startActivity(i);
+                    com.yuegchat.app.core.Router.start(this, i);
                 } }));
         box.addView(UiKit.iconRow(this, "加密会话密钥", "生成/导入端到端加密通话密钥", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {

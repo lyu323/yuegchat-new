@@ -24,7 +24,19 @@ public final class SecureSession {
 
     public static String key(Context c, String peer) {
         if (peer == null) return "";
-        return prefs(c).getString(PREFIX + peer, "");
+        String v = prefs(c).getString(PREFIX + peer, "");
+        if (v == null) return "";
+        // 1.0.18：会话密钥落盘前用设备主密钥 AES-GCM 加密，不再裸存
+        if (v.startsWith(CryptoUtils.PREFIX)) {
+            try { return CryptoUtils.decrypt(v); } catch (Throwable t) { return ""; }
+        }
+        return v;   // 旧数据兼容
+    }
+
+    private static void store(Context c, String peer, String k) {
+        String sealed = k;
+        try { sealed = CryptoUtils.encrypt(k); } catch (Throwable ignored) {}
+        prefs(c).edit().putString(PREFIX + peer, sealed).apply();
     }
 
     public static boolean has(Context c, String peer) { return !key(c, peer).isEmpty(); }
@@ -35,7 +47,7 @@ public final class SecureSession {
         byte[] b = new byte[32];
         new SecureRandom().nextBytes(b);
         String k = Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP);
-        prefs(c).edit().putString(PREFIX + peer, k).apply();
+        store(c, peer, k);
         return k;
     }
 
@@ -54,7 +66,8 @@ public final class SecureSession {
             else return null;
         }
         if (peer == null || peer.isEmpty() || k.length() < 16 || k.length() > 256) return null;
-        prefs(c).edit().putString(PREFIX + peer, k).putString(KEY_LAST_PEER, peer).apply();
+        store(c, peer, k);
+        prefs(c).edit().putString(KEY_LAST_PEER, peer).apply();
         return peer;
     }
 
@@ -76,10 +89,14 @@ public final class SecureSession {
     /** 会话指纹：SHA-256 前 8 字节，分组显示，双方人工比对 */
     public static String fingerprint(String k) {
         if (k == null || k.isEmpty()) return "未建立";
-        String h = CryptoUtils.sha256(k);
-        if (h.length() < 16) return h;
-        return h.substring(0, 4) + " " + h.substring(4, 8) + " "
-             + h.substring(8, 12) + " " + h.substring(12, 16);
+        String h = com.yuegchat.app.core.RustCore.sha256Hex(k);
+        if (h.length() < 32) return h.isEmpty() ? "未建立" : h;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            if (i > 0) b.append(' ');
+            b.append(h, i * 4, i * 4 + 4);
+        }
+        return b.toString();   // 128bit 指纹，8 组便于人工比对
     }
 
     public static String payload(String k) { return "YUEGSEC:" + k; }

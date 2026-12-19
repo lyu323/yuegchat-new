@@ -55,7 +55,7 @@ public class FriendListActivity extends BaseActivity {
         scrollView.addView(linearLayout3);
         linearLayout.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
         Cursor friends = DatabaseHelper.getInstance(this).getFriends(SessionManager.getInstance(this).getAccountId());
-        while (friends.moveToNext()) {
+        while (friends != null && friends.moveToNext()) {
             final String string = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
             final String string2 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_USERNAME));
             String string3 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
@@ -139,12 +139,12 @@ public class FriendListActivity extends BaseActivity {
         Intent intent = new Intent(this, (Class<?>) ChatActivity.class);
         intent.putExtra(DatabaseHelper.COL_FRIEND_ID, str);
         intent.putExtra(DatabaseHelper.COL_FRIEND_NAME, str2);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
     }
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-FriendListActivity, reason: not valid java name */
     public /* synthetic */ void m58lambda$onCreate$2$comyuegchatappactivitiesFriendListActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) AddFriendActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AddFriendActivity.class));
     }
 
     private View makeAvatar(int i) {

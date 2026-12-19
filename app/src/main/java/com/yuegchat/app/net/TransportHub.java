@@ -140,7 +140,7 @@ public final class TransportHub {
                 } catch (Throwable ignored) {}
                 return;
             }
-            // 兼容旧通道的纯文本 / 自定义协议文本（含 SECURE1: 密文）
+            // 兼容旧通道的纯文本 / 自定义协议文本（含 SECURE2 / SECURE1 密文）
             if (from == null || from.isEmpty() || from.equals(me)) return;
             String nm = name == null || name.isEmpty() ? "近场用户" : name;
             DataHub.get(ctx).incoming(from, nm, raw);
@@ -152,7 +152,7 @@ public final class TransportHub {
     private static void notifyMsg(Context c, String from, String nm, String text) {
         try {
             NotifyHelper.message(c, from, nm,
-                    text != null && text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+                    text != null && (text.startsWith("SECURE2:") || text.startsWith("SECURE1:")) ? "[加密通话消息]" : text);
         } catch (Throwable t) { AppLog.e("TransportHub.notify", t); }
     }
 

@@ -465,7 +465,7 @@ public class AccountSettingsActivity extends BaseActivity {
         Toast.makeText(this, "账号已注销", 0).show();
         Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
         intent.setFlags(268468224);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
         finish();
     }
 
@@ -473,7 +473,7 @@ public class AccountSettingsActivity extends BaseActivity {
         SessionManager.getInstance(this).logout();
         Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
         intent.setFlags(268468224);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
         finish();
     }
 

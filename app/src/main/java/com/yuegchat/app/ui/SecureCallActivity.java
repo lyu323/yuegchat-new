@@ -33,7 +33,8 @@ import com.yuegchat.app.data.DataHub;
  */
 public class SecureCallActivity extends BaseActivity {
 
-    private static final String TAG = "SECURE1:";
+    private static final String TAG = "SECURE2:";   // 1.0.18 起用 AES-256-GCM 认证密文
+    private static final String TAG_OLD = "SECURE1:";
 
     private LinearLayout box, statusBox, msgBox;
     private EditText input, hostInput;
@@ -130,7 +131,7 @@ public class SecureCallActivity extends BaseActivity {
                 "· 无需加好友：输入对方账号或扫密钥二维码即可建立端到端加密会话\n"
               + "· 本机账号为安装级唯一（yg…），不同设备不再共用 teg00000000\n"
               + "· 会话密钥只存本机，不经服务器；双方导入同一密钥后指纹应完全一致\n"
-              + "· 密文以 SECURE1: 前缀存入本地消息表，聊天页/消息列表会用会话密钥解密\n"
+              + "· 密文以 SECURE2: 前缀存入本地消息表（AES-256-GCM 认证加密），兼容旧 SECURE1 数据\n"
               + "· 经联网服务投递时只发密文文本，服务端不保存密钥，无法解密内容\n"
               + "· 本地版没有实时音频/视频信令后端：这里实现的是端到端加密的通话消息通道",
                 11, UiKit.TEXT_SUB));
@@ -175,7 +176,7 @@ public class SecureCallActivity extends BaseActivity {
         Cursor c = null;
         try {
             c = hub.conversations();
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String snd = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String rcv = c.getString(c.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID));
                 String id = account.equals(snd) ? rcv : snd;
@@ -209,7 +210,7 @@ public class SecureCallActivity extends BaseActivity {
         c = null;
         try {
             c = hub.friends();
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
                 String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_USERNAME));
                 if (id == null || id.isEmpty() || !seen.add(id)) continue;
@@ -370,7 +371,7 @@ public class SecureCallActivity extends BaseActivity {
         Intent i = new Intent(this, com.yuegchat.app.activities.ChatActivity.class);
         i.putExtra(DatabaseHelper.COL_FRIEND_ID, peer);
         i.putExtra(DatabaseHelper.COL_FRIEND_NAME, ProfileStore.displayName(this, peer));
-        try { startActivity(i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
+        com.yuegchat.app.core.Router.start(this, i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
     }
 
     private void loadMessages() {
@@ -385,9 +386,9 @@ public class SecureCallActivity extends BaseActivity {
         try {
             c = hub.messages(peer);
             java.util.List<String> rows = new java.util.ArrayList<String>();
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String stored = c.getString(c.getColumnIndex(DatabaseHelper.COL_CONTENT));
-                if (stored == null || !stored.startsWith(TAG)) continue;
+                if (stored == null || !(stored.startsWith(TAG) || stored.startsWith(TAG_OLD))) continue;
                 String sender = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String text = hub.decode(stored, peer);
                 rows.add((sender != null && sender.equals(account) ? "我 → " : "对方 → ") + text);

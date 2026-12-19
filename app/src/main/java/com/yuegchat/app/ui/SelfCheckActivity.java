@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.17-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.18-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -52,10 +52,43 @@ public class SelfCheckActivity extends BaseActivity {
     private void run() {
         safe("rust", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.core.RustCore.available()
-                    && com.yuegchat.app.core.RustCore.coreCheck() == 10;
+                    && com.yuegchat.app.core.RustCore.coreCheck() == 22;
             check("Rust 核心层", ok, com.yuegchat.app.core.RustCore.version()
-                    + " · 纯 Rust 自检 " + com.yuegchat.app.core.RustCore.coreCheck() + "/10"
-                    + " · 去重表 " + com.yuegchat.app.core.RustCore.seenCount() + " 条");
+                    + " · 纯 Rust 自检 " + com.yuegchat.app.core.RustCore.coreCheck() + "/22"
+                    + " · 去重表 " + com.yuegchat.app.core.RustCore.seenCount() + " 条"
+                    + " · LRU " + com.yuegchat.app.core.RustCore.cacheSize() + " 项");
+        }});
+        safe("crypto", new Runnable() { @Override public void run() {
+            boolean gcm = false, tamper = false, kdf = false;
+            try {
+                String c = com.yuegchat.app.utils.CryptoUtils.encrypt("自检明文 Hello 2026");
+                gcm = c.startsWith(com.yuegchat.app.utils.CryptoUtils.PREFIX)
+                        && "自检明文 Hello 2026".equals(com.yuegchat.app.utils.CryptoUtils.decrypt(c));
+                // 篡改一个 Base64 字符：GCM 认证标签必须拒绝
+                String bad = c.substring(0, c.length() - 3) + (c.charAt(c.length() - 3) == 'A' ? "B" : "A")
+                        + c.substring(c.length() - 2);
+                try { com.yuegchat.app.utils.CryptoUtils.decrypt(bad); }
+                catch (Throwable t) { tamper = true; }
+                kdf = com.yuegchat.app.core.RustCore.sha256Hex("abc").equals(
+                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+                        && com.yuegchat.app.core.RustCore.pbkdf2Hex("password", "salt", 2)
+                           .startsWith("ae4d0c95");
+            } catch (Throwable ignored) {}
+            check("加密系统", gcm && tamper && kdf,
+                    "AES-256-GCM 往返" + (gcm ? "通过" : "失败")
+                    + " · 篡改拒绝" + (tamper ? "通过" : "失败")
+                    + " · SHA/PBKDF2 向量" + (kdf ? "通过" : "失败"));
+        }});
+        safe("nav", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.core.Nav.target("钱包")
+                        == com.yuegchat.app.ui.PayCodeActivity.class
+                    && com.yuegchat.app.core.Nav.target("会员中心")
+                        == com.yuegchat.app.ui.MemberCenterActivity.class
+                    && com.yuegchat.app.core.Nav.target("相册")
+                        == com.yuegchat.app.ui.CollectionActivity.class
+                    && com.yuegchat.app.core.Nav.target("不存在的入口") == null;
+            check("精确语义路由", ok,
+                    com.yuegchat.app.core.Router.all().size() + " 条路由 · 钱包→收付款 / 会员→会员中心 / 未知不猜页");
         }});
         safe("xml", new Runnable() { @Override public void run() {
             int n = 0;

@@ -153,7 +153,7 @@ public class GroupChatActivity extends BaseActivity {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.bottomMargin = UiKit.dp(this, 8);
                 msgBox.addView(row, lp);
-            } while (c.moveToNext());
+            } while (c != null && c.moveToNext());
         } catch (Throwable t) {
             msgBox.addView(UiKit.text(this, "消息加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
         } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
@@ -175,7 +175,7 @@ public class GroupChatActivity extends BaseActivity {
         try {
             c = db.getGroupMembers(gid);
             int n = 0;
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String id = c.getString(0);
                 sb.append("· ").append(ProfileStore.displayName(this, id))
                   .append("  (").append(id).append(")\n");

@@ -189,7 +189,7 @@ public class ScanQRActivity extends BaseActivity {
     /* renamed from: lambda$launchScanner$3$com-yuegchat-app-activities-ScanQRActivity, reason: not valid java name */
     public /* synthetic */ void m112x908ca07d(DialogInterface dialogInterface, int i) {
         try {
-            startActivity(new Intent("android.intent.action.VIEW", Uri.parse("market://details?id=com.google.zxing.client.android")));
+            com.yuegchat.app.core.Router.start(this, new Intent("android.intent.action.VIEW", Uri.parse("market://details?id=com.google.zxing.client.android")));
         } catch (Exception unused) {
             Toast.makeText(this, "请手动搜索安装 ZXing Barcode Scanner", 1).show();
         }

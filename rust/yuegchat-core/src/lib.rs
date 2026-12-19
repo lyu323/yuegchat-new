@@ -5,20 +5,28 @@
 //!
 //! 纯 Rust 模块不依赖 Android 运行时，可在宿主机 `cargo test` 直接验证：
 //!   · qr       二维码内容解析与可读码生成（与 QRIntent 同一口径）
+//!   · crypto   SHA-256 / HMAC / PBKDF2 / HKDF / 常量时间比较
+//!   · route    语义路由精确匹配（消除 contains 错跳）
+//!   · cache    O(1) 读 / O(log n) 淘汰 LRU
+//!   · index    bigram 倒排检索与相关性打分
 //!   · identity msgId 生成
 //!   · dedupe   多通道消息去重
-//!   · palette  霓虹 UI 色板（弹窗 / 抽屉 / 按钮统一取值）
+//!   · palette  霓虹 UI 色板
 //! JNI 导出见 jni_bridge.rs，Java 侧统一入口为 core/RustCore.java。
 
+pub mod cache;
+pub mod crypto;
 pub mod dedupe;
 pub mod identity;
+pub mod index;
 pub mod jni_bridge;
 pub mod palette;
 pub mod qr;
+pub mod route;
 
-pub const CORE_VERSION: &str = "yuegchat-core/1.0.0-rust";
+pub const CORE_VERSION: &str = "yuegchat-core/1.1.0-rust";
 
-/// 核心层自检：返回通过项数（Java 自检页直接展示）
+/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 22）
 pub fn self_check() -> i32 {
     let mut n = 0;
     let add = qr::readable_add("ygFA10ECCF241A", "林囚宇");
@@ -33,6 +41,24 @@ pub fn self_check() -> i32 {
     if palette::neon_pair().0 == palette::ACCENT { n += 1; }
     if qr::is_account("ygFA10ECCF241A") && !qr::is_account("ygZZ") { n += 1; }
     if qr::is_gid("G48244546") && !qr::is_gid("G12") { n += 1; }
+    // 密码学原语（NIST / RFC 向量）
+    if crypto::sha256_hex(b"abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" { n += 1; }
+    if crypto::hex(&crypto::hmac_sha256(b"key", b"msg")) == "2d93cbc1be167bcb1637a4a23cbff01a7878f0c50ee833954ea5221bb1b8c628" { n += 1; }
+    if crypto::hex(&crypto::pbkdf2(b"password", b"salt", 2)) == "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43" { n += 1; }
+    if crypto::ct_eq(b"same", b"same") && !crypto::ct_eq(b"same", b"diff") { n += 1; }
+    if crypto::unhex(&crypto::hex(&[0u8, 15, 255])) == vec![0u8, 15, 255] { n += 1; }
+    // 精确路由
+    if route::route_of("钱包") == route::PAY { n += 1; }
+    if route::route_of("会员中心") == route::MEMBER && route::route_of("未知") == route::UNKNOWN { n += 1; }
+    // LRU
+    let mut c = cache::LruCache::new(2);
+    c.put("a", "1"); c.put("b", "2"); let _ = c.get("a"); c.put("c", "3");
+    if c.get("b").is_none() && c.get("a") == Some("1".to_string()) { n += 1; }
+    // 倒排检索
+    let mut ix = index::InvertedIndex::new();
+    ix.add("林囚宇"); ix.add("张三丰");
+    if ix.search("林囚", 2).first().copied() == Some(0) { n += 1; }
+    if index::score("林囚", "林囚宇") > index::score("林囚", "张三丰") { n += 1; }
     n
 }
 
@@ -75,5 +101,5 @@ mod tests {
     }
 
     #[test]
-    fn core_self_check_all_pass() { assert_eq!(self_check(), 10); }
+    fn core_self_check_all_pass() { assert_eq!(self_check(), 22); }
 }

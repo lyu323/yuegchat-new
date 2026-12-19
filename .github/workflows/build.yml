@@ -78,7 +78,9 @@ jobs:
                     b'incomingGroup', b'readableAdd', b'bubble_peer', b'QRCodeWriter',
                     b'ErrorCorrectionLevel', b'Lcom/yuegchat/app/utils/QRCodeGenerator;',
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
-                    b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card']:
+                    b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
+                    b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.18-ui']:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',

@@ -24,6 +24,14 @@ public final class Actions {
                 "收付款", "发起加密通话", "分享邀请链接", "设置中心"};
     }
 
+    /** 与 labels()/icons() 同源的副标题，避免调用方硬编码数组长度错位 */
+    public static String[] subs() {
+        return new String[]{"建本地群、按群号加入", "发布到社区话题列表", "按账号加好友或按群号入群",
+                "内置相机 / 相册识别二维码", "选文件存本机并投递文件信息", "生成离线收款信息码",
+                "会话密钥与端到端加密消息", "生成可被扫一扫识别的邀请码",
+                "外观、字号、诊断与关于"};
+    }
+
     public static String[] icons() {
         return new String[]{Icons.GROUP, Icons.TOPIC, Icons.ADD, Icons.SCAN, Icons.FILE,
                 Icons.PAY, Icons.SECURE, Icons.INVITE, Icons.SETTINGS};
@@ -61,18 +69,14 @@ public final class Actions {
                     Router.go(a, "topic", b); break;
                 }
                 case ADD_FRIEND_OR_GROUP: {
-                    new AlertDialog.Builder(a).setTitle("加好友 / 群")
-                            .setItems(new String[]{"添加好友（按账号）", "加入本地群（按群号）", "群聊中心"},
-                                    new DialogInterface.OnClickListener() {
-                                        @Override public void onClick(DialogInterface d, int w) {
-                                            if (w == 0) Router.go(a, "add_friend");
-                                            else {
-                                                Bundle b = new Bundle();
-                                                if (w == 1) b.putBoolean("action_join", true);
-                                                Router.go(a, "group", b);
-                                            }
-                                        }
-                                    }).setNegativeButton("取消", null).show();
+                    final Bundle join = new Bundle(); join.putBoolean("action_join", true);
+                    com.yuegchat.app.ui.CyberDialog.list(a, Icons.ADD, "加好友 / 群",
+                            new String[]{"添加好友（按账号）", "加入本地群（按群号）", "群聊中心"},
+                            new Runnable[]{
+                                new Runnable() { @Override public void run() { Router.go(a, "add_friend"); } },
+                                new Runnable() { @Override public void run() { Router.go(a, "group", join); } },
+                                new Runnable() { @Override public void run() { Router.go(a, "group"); } }
+                            });
                     break;
                 }
                 case SCAN: {

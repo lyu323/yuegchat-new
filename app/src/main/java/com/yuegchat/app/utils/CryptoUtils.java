@@ -1,94 +1,189 @@
 package com.yuegchat.app.utils;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Base64;
+
+import com.yuegchat.app.core.RustCore;
+
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
+/**
+ * 加密核心（1.0.18 升级）：AES-256-GCM 认证加密 + HKDF-SHA256 密钥派生。
+ *
+ * 旧版问题：硬编码 masterKey、AES-CBC 无认证（可篡改 / padding oracle）、
+ * SHA-256(口令) 当 KDF 无盐无迭代、会话密钥明文存 SharedPreferences。
+ * 现在：
+ *   · 设备主密钥由 SecureRandom 生成 32 字节，只存本机 prefs，不再硬编码
+ *   · 每条消息随机 12B IV + 16B salt，密钥 = HKDF(主密钥, salt, 上下文)
+ *   · GCM 128bit 认证标签 + AAD 版本域，密文被改动立即解密失败
+ *   · 包格式 "YG2:" + Base64(版本1B | salt16B | iv12B | 密文+tag)
+ *   · 兼容旧 AES-CBC 密文与明文，覆盖安装后历史消息仍可读
+ */
 public class CryptoUtils {
-    private static final String AES_ALGORITHM = "AES/CBC/PKCS5Padding";
-    private static final String AES_KEY_ALGORITHM = "AES";
-    private static final int IV_SIZE = 16;
-    private static String masterKey = "YUegChat@2024!Secure#Key";
+    private static final String AES_CBC = "AES/CBC/PKCS5Padding";
+    private static final String AES_GCM = "AES/GCM/NoPadding";
+    private static final int IV_SIZE = 16;          // 旧 CBC
+    private static final int GCM_IV = 12;
+    private static final int SALT = 16;
+    private static final int TAG_BITS = 128;
+    private static final byte[] AAD = "YUegChat/1.0.18/GCM".getBytes();
+    public static final String PREFIX = "YG2:";
 
-    public static void setMasterKey(String str) {
-        masterKey = str;
-    }
+    private static final String LEGACY_MASTER = "YUegChat@2024!Secure#Key";
+    private static final String PREF = "yuegchat_device";
+    private static final String K_MASTER = "master_key";
+    private static volatile String masterKey;       // 32B 随机密钥的 Base64（URL-safe）
 
-    public static String getMasterKey() {
-        return masterKey;
-    }
+    public static void setMasterKey(String str) { masterKey = str; }
+    public static String getMasterKey() { return masterKey == null ? ensureMaster() : masterKey; }
 
-    public static String encrypt(String str) throws Exception { return encryptWith(str, masterKey); }
-
-    /** 密钥作为参数传入，不再改全局 masterKey：旧版并发调用会互相覆盖密钥导致解密失败 */
-    private static String encryptWith(String str, String key) throws Exception {
-        byte[] bArr = new byte[16];
-        new SecureRandom().nextBytes(bArr);
-        IvParameterSpec ivParameterSpec = new IvParameterSpec(bArr);
-        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(key, 32), AES_KEY_ALGORITHM);
-        Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
-        cipher.init(1, secretKeySpec, ivParameterSpec);
-        byte[] doFinal = cipher.doFinal(str.getBytes("UTF-8"));
-        byte[] bArr2 = new byte[doFinal.length + 16];
-        System.arraycopy(bArr, 0, bArr2, 0, 16);
-        System.arraycopy(doFinal, 0, bArr2, 16, doFinal.length);
-        return Base64.encodeToString(bArr2, 2);
-    }
-
-    public static String decrypt(String str) throws Exception { return decryptWith(str, masterKey); }
-
-    private static String decryptWith(String str, String key) throws Exception {
-        byte[] decode = Base64.decode(str, 2);
-        if (decode.length < 17) throw new Exception("cipher too short");
-        byte[] bArr = new byte[16];
-        int length = decode.length - 16;
-        byte[] bArr2 = new byte[length];
-        System.arraycopy(decode, 0, bArr, 0, 16);
-        System.arraycopy(decode, 16, bArr2, 0, length);
-        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(key, 32), AES_KEY_ALGORITHM);
-        IvParameterSpec ivParameterSpec = new IvParameterSpec(bArr);
-        Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
-        cipher.init(2, secretKeySpec, ivParameterSpec);
-        return new String(cipher.doFinal(bArr2), "UTF-8");
-    }
-
-    public static String sha256(String str) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(str.getBytes("UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) {
-                String hexString = Integer.toHexString(b & 255);
-                if (hexString.length() == 1) {
-                    sb.append('0');
+    /** 设备级主密钥：首次启动随机生成，之后只从本机 prefs 读 */
+    private static String ensureMaster() {
+        String m = masterKey;
+        if (m != null && !m.isEmpty()) return m;
+        synchronized (CryptoUtils.class) {
+            if (masterKey != null && !masterKey.isEmpty()) return masterKey;
+            try {
+                Context c = com.yuegchat.app.App.app();
+                SharedPreferences sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+                String saved = sp.getString(K_MASTER, "");
+                if (saved != null && !saved.isEmpty()) masterKey = saved;
+                else {
+                    byte[] b = new byte[32];
+                    new SecureRandom().nextBytes(b);
+                    masterKey = Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP);
+                    sp.edit().putString(K_MASTER, masterKey).commit();
                 }
-                sb.append(hexString);
+            } catch (Throwable t) {
+                byte[] b = new byte[32]; new SecureRandom().nextBytes(b);
+                masterKey = Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP);
             }
-            return sb.toString();
-        } catch (Exception unused) {
-            return str;
+            return masterKey;
         }
     }
 
-    public static String encryptMessage(String str, String key) throws Exception {
-        return encryptWith(str, key);
+    private static byte[] derive(String key, byte[] salt, String info) {
+        String hex = RustCore.hkdfHex(key, toHex(salt), info);
+        byte[] k = unhex(hex);
+        if (k.length < 32) {   // Rust 核心未加载时退化为 SHA-256(key|salt|info)
+            try {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                md.update(key.getBytes("UTF-8")); md.update(salt); md.update(info.getBytes("UTF-8"));
+                return md.digest();
+            } catch (Throwable t) { return new byte[32]; }
+        }
+        byte[] out = new byte[32];
+        System.arraycopy(k, 0, out, 0, 32);
+        return out;
     }
 
-    public static String decryptMessage(String str, String key) throws Exception {
-        return decryptWith(str, key);
+    public static String encrypt(String str) throws Exception { return encryptWith(str, ensureMaster()); }
+
+    /** 新版：AES-256-GCM，随机 salt + IV，带 AAD 认证 */
+    private static String encryptWith(String str, String key) throws Exception {
+        if (str == null) str = "";
+        SecureRandom rnd = new SecureRandom();
+        byte[] salt = new byte[SALT]; rnd.nextBytes(salt);
+        byte[] iv = new byte[GCM_IV]; rnd.nextBytes(iv);
+        Cipher c = Cipher.getInstance(AES_GCM);
+        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(derive(key, salt, "yuegchat/msg/v2"), "AES"),
+                new GCMParameterSpec(TAG_BITS, iv));
+        c.updateAAD(AAD);
+        byte[] ct = c.doFinal(str.getBytes("UTF-8"));
+        byte[] out = new byte[1 + SALT + GCM_IV + ct.length];
+        out[0] = 2;
+        System.arraycopy(salt, 0, out, 1, SALT);
+        System.arraycopy(iv, 0, out, 1 + SALT, GCM_IV);
+        System.arraycopy(ct, 0, out, 1 + SALT + GCM_IV, ct.length);
+        return PREFIX + Base64.encodeToString(out, Base64.NO_WRAP);
     }
 
-    private static byte[] deriveKey(String str, int i) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(str.getBytes("UTF-8"));
-        byte[] bArr = new byte[i];
-        System.arraycopy(digest, 0, bArr, 0, Math.min(digest.length, i));
-        return bArr;
+    public static String decrypt(String str) throws Exception { return decryptWith(str, ensureMaster()); }
+
+    private static String decryptWith(String str, String key) throws Exception {
+        if (str == null) return "";
+        if (str.startsWith(PREFIX)) return decryptGcm(str.substring(PREFIX.length()), key);
+        try { return decryptLegacy(str, key); }
+        catch (Throwable first) {
+            // 覆盖安装前的旧主密钥是硬编码常量，历史消息仍要能读
+            if (key.equals(ensureMaster())) return decryptLegacy(str, LEGACY_MASTER);
+            throw first;
+        }
     }
+
+    private static String decryptGcm(String body, String key) throws Exception {
+        byte[] all = Base64.decode(body, Base64.NO_WRAP);
+        if (all.length < 1 + SALT + GCM_IV + 16) throw new Exception("cipher too short");
+        byte[] salt = new byte[SALT], iv = new byte[GCM_IV];
+        System.arraycopy(all, 1, salt, 0, SALT);
+        System.arraycopy(all, 1 + SALT, iv, 0, GCM_IV);
+        int n = all.length - 1 - SALT - GCM_IV;
+        byte[] ct = new byte[n];
+        System.arraycopy(all, 1 + SALT + GCM_IV, ct, 0, n);
+        Cipher c = Cipher.getInstance(AES_GCM);
+        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(derive(key, salt, "yuegchat/msg/v2"), "AES"),
+                new GCMParameterSpec(TAG_BITS, iv));
+        c.updateAAD(AAD);
+        return new String(c.doFinal(ct), "UTF-8");    // tag 不符直接抛 AEADBadTagException
+    }
+
+    /** 兼容覆盖安装前的 AES-CBC 历史消息 */
+    private static String decryptLegacy(String str, String key) throws Exception {
+        byte[] decode = Base64.decode(str, Base64.NO_WRAP);
+        if (decode.length < 17) throw new Exception("cipher too short");
+        byte[] iv = new byte[IV_SIZE], ct = new byte[decode.length - IV_SIZE];
+        System.arraycopy(decode, 0, iv, 0, IV_SIZE);
+        System.arraycopy(decode, IV_SIZE, ct, 0, ct.length);
+        Cipher c = Cipher.getInstance(AES_CBC);
+        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(deriveLegacy(key), "AES"), new IvParameterSpec(iv));
+        return new String(c.doFinal(ct), "UTF-8");
+    }
+
+    private static byte[] deriveLegacy(String key) throws Exception {
+        byte[] d = MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8"));
+        byte[] out = new byte[32]; System.arraycopy(d, 0, out, 0, 32); return out;
+    }
+
+    public static String sha256(String str) {
+        if (str == null) return "";
+        return RustCore.sha256Hex(str);
+    }
+
+    /** 口令派生（PBKDF2-HMAC-SHA256，Rust 核心实现；供未来口令型密钥使用） */
+    public static String pbkdf2(String pass, String salt, int rounds) {
+        return RustCore.pbkdf2Hex(pass, salt, rounds);
+    }
+
+    public static String encryptMessage(String str, String key) throws Exception { return encryptWith(str, key); }
+    public static String decryptMessage(String str, String key) throws Exception { return decryptWith(str, key); }
+
+    /** 常数时间比较（经 Rust 核心层） */
+    public static boolean constantTimeEquals(String a, String b) { return RustCore.ctEq(a, b); }
 
     public static String generateVerificationCode() {
         return String.valueOf(new SecureRandom().nextInt(900000) + 100000);
+    }
+
+    private static String toHex(byte[] b) {
+        StringBuilder s = new StringBuilder(b.length * 2);
+        for (byte x : b) s.append(String.format("%02x", x));
+        return s.toString();
+    }
+
+    private static byte[] unhex(String s) {
+        if (s == null) return new byte[0];
+        int n = s.length() / 2;
+        byte[] out = new byte[n];
+        for (int i = 0; i < n; i++) {
+            int v = Character.digit(s.charAt(i * 2), 16) * 16 + Character.digit(s.charAt(i * 2 + 1), 16);
+            out[i] = (byte) v;
+        }
+        return out;
     }
 }

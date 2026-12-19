@@ -56,7 +56,7 @@ public class GroupCenterActivity extends BaseActivity {
                     android.content.Intent i = new android.content.Intent(GroupCenterActivity.this,
                             com.yuegchat.app.activities.ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
-                    startActivity(i);
+                    com.yuegchat.app.core.Router.start(this, i);
                 } }));
         gap();
         box.addView(UiKit.iconRow(this, "添加好友", "好友是建群时的可选成员", "打开",
@@ -115,7 +115,7 @@ public class GroupCenterActivity extends BaseActivity {
                 });
                 UiKit.press(t);
                 listBox.addView(t);
-            } while (c.moveToNext());
+            } while (c != null && c.moveToNext());
         } catch (Throwable t) {
             listBox.addView(UiKit.text(this, "群列表加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
         } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
@@ -125,7 +125,7 @@ public class GroupCenterActivity extends BaseActivity {
         Intent i = new Intent(this, GroupChatActivity.class);
         i.putExtra("group_id", gid);
         i.putExtra("group_name", name);
-        try { startActivity(i); }
+        com.yuegchat.app.core.Router.start(this, i); }
         catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "打开群聊失败"); }
     }
 
@@ -204,7 +204,7 @@ public class GroupCenterActivity extends BaseActivity {
         Cursor c = null;
         try {
             c = hub.friends();
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
                 String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_USERNAME));
                 ids.add(id); names.add(nm == null || nm.isEmpty() ? id : nm);

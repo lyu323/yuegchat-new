@@ -10,7 +10,7 @@ import com.yuegchat.app.utils.SessionManager;
 /**
  * 会话密钥协商层：修复「加密通话没有密钥协商、只能手动导入密钥」的缺陷。
  * 流程：A 生成本机会话密钥 → 发 key_offer（可被扫码或经近场/联网通道投递）
- * → B 导入并校验指纹 → 回 key_ack → 双方按对端持同一密钥收发 SECURE1: 密文。
+ * → B 导入并校验指纹 → 回 key_ack → 双方按对端持同一密钥收发 SECURE2 认证密文。
  * 不引入服务端：offer/ack 只是可复制、可扫码、可经现有通道投递的文本。
  */
 public final class Handshake {

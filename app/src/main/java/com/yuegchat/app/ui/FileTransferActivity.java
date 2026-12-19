@@ -150,7 +150,7 @@ public class FileTransferActivity extends BaseActivity {
                 TextView t = UiKit.text(this, "▸ " + name + "  " + (size / 1024) + " KB", 12, UiKit.TEXT_SUB);
                 t.setPadding(0, UiKit.dp(this, 5), 0, UiKit.dp(this, 5));
                 listBox.addView(t);
-            } while (c.moveToNext());
+            } while (c != null && c.moveToNext());
         } catch (Throwable t) {
             listBox.addView(UiKit.text(this, "读取失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
         } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }

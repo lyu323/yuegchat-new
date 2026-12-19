@@ -1,0 +1,95 @@
+package com.yuegchat.app.core;
+
+import android.app.Activity;
+import android.content.Intent;
+
+import com.yuegchat.app.ui.UiKit;
+
+/**
+ * 精确语义路由（1.0.18）：label → 目标页的唯一权威映射。
+ *
+ * 旧版各页面用 label.contains("钱包") || contains("会员") || contains("装扮")
+ * 一把抓到会员中心，导致「点钱包跳到会员中心」「点相册跳到收藏」这类错跳。
+ * 现在由 Rust 核心层的字符串跳转表做精确匹配，Java 侧只把 id 映射到 Class，
+ * 所有页面（抽屉 / 我页 / 资料页 / 快捷菜单）共用同一张表。
+ */
+public final class Nav {
+
+    public static final int UNKNOWN = 0, HUB = 1, NETWORK = 2, QR = 3, NEARBY = 4,
+            COLLECTION = 5, FILE = 6, PAY = 7, MEMBER = 8, SETTINGS = 9,
+            ACCOUNT_SETTINGS = 10, SECURE = 11, GROUP = 12, SCAN = 13,
+            ADD_FRIEND = 14, INVITE = 15, BACKUP = 16, EDIT_PROFILE = 17,
+            PROFILE = 18, SELFCHECK = 19, QR_LOGIN = 20, POST_MOMENT = 21,
+            TOPIC = 22, GROUP_CHAT = 23, LOGOUT = 24;
+
+    private Nav() {}
+
+    public static int id(String label) { return RustCore.routeId(label); }
+
+    public static Class<?> target(String label) { return target(id(label)); }
+
+    public static Class<?> target(int id) {
+        switch (id) {
+            case HUB: return com.yuegchat.app.ui.CommunicationHubActivity.class;
+            case NETWORK: return com.yuegchat.app.ui.NetworkActivity.class;
+            case QR: return com.yuegchat.app.ui.QRCenterActivity.class;
+            case NEARBY: return com.yuegchat.app.ui.NearbyActivity.class;
+            case COLLECTION: return com.yuegchat.app.ui.CollectionActivity.class;
+            case FILE: return com.yuegchat.app.ui.FileTransferActivity.class;
+            case PAY: return com.yuegchat.app.ui.PayCodeActivity.class;
+            case MEMBER: return com.yuegchat.app.ui.MemberCenterActivity.class;
+            case SETTINGS: return com.yuegchat.app.ui.SettingsActivity.class;
+            case ACCOUNT_SETTINGS: return com.yuegchat.app.activities.AccountSettingsActivity.class;
+            case SECURE: return com.yuegchat.app.ui.SecureCallActivity.class;
+            case GROUP: return com.yuegchat.app.ui.GroupCenterActivity.class;
+            case SCAN: return com.yuegchat.app.activities.ScanQRActivity.class;
+            case ADD_FRIEND: return com.yuegchat.app.activities.AddFriendActivity.class;
+            case INVITE: return com.yuegchat.app.ui.InviteActivity.class;
+            case BACKUP: return com.yuegchat.app.activities.BackupRestoreActivity.class;
+            case EDIT_PROFILE: return com.yuegchat.app.activities.EditProfileActivity.class;
+            case PROFILE: return com.yuegchat.app.activities.UserProfileActivity.class;
+            case SELFCHECK: return com.yuegchat.app.ui.SelfCheckActivity.class;
+            case QR_LOGIN: return com.yuegchat.app.activities.QRLoginActivity.class;
+            case POST_MOMENT: return com.yuegchat.app.activities.PostMomentActivity.class;
+            case TOPIC: return com.yuegchat.app.ui.CommunityTopicActivity.class;
+            case GROUP_CHAT: return com.yuegchat.app.ui.GroupChatActivity.class;
+            default: return null;
+        }
+    }
+
+    /** 统一入口：精确匹配 → Router 安全跳转 → 未知项明确提示，绝不猜页面 */
+    public static boolean go(Activity a, String label) {
+        if (a == null) return false;
+        int id = id(label);
+        if (id == LOGOUT) return false;   // 退出登录由页面自行处理，避免误触
+        Class<?> cls = target(id);
+        if (cls == null) {
+            CyberDialogCompat.hint(a, label);
+            return false;
+        }
+        Router.go(a, cls);
+        return true;
+    }
+
+    /** 兼容层：未知功能给统一霓虹弹窗，不再用系统白底 Builder */
+    public static final class CyberDialogCompat {
+        public static void hint(Activity a, String label) {
+            com.yuegchat.app.ui.CyberDialog.show(a,
+                    Icons.HELP, label == null ? "功能" : label,
+                    "本地版未收录该模块（远程后端已关闭）。\n功能入口集中在「设置中心」。",
+                    "知道了", null, null, null);
+        }
+    }
+
+    /** 带 flag 的退出登录等自定义跳转仍走 Router 的 Intent 包装 */
+    public static void logout(Activity a, Class<?> login) {
+        if (a == null || login == null) return;
+        try { com.yuegchat.app.utils.SessionManager.getInstance(a).logout(); } catch (Throwable ignored) {}
+        try {
+            Intent i = new Intent(a, login);
+            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            a.startActivity(i);
+            a.finish();
+        } catch (Throwable t) { AppLog.e("Nav.logout", t); UiKit.toast(a, "退出失败"); }
+    }
+}

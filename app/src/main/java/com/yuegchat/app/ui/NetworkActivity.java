@@ -69,7 +69,7 @@ public class NetworkActivity extends BaseActivity
                 } }));
         box.addView(UiKit.iconRow(this, "用浏览器打开本机服务页", "查看 HTTP 接口说明", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW,
+                    try { com.yuegchat.app.core.Router.start(this, new Intent(Intent.ACTION_VIEW,
                             Uri.parse("http://127.0.0.1:" + LocalNetworkServer.HTTP_PORT + "/"))); }
                     catch (Throwable t) { UiKit.toast(NetworkActivity.this, "本机没有浏览器"); }
                 } }));

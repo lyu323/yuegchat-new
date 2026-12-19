@@ -156,7 +156,7 @@ public class LoginActivity extends BaseActivity {
 
     /* renamed from: lambda$buildUI$1$com-yuegchat-app-activities-LoginActivity, reason: not valid java name */
     public /* synthetic */ void m83lambda$buildUI$1$comyuegchatappactivitiesLoginActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) ForgotPasswordActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) ForgotPasswordActivity.class));
     }
 
     /* renamed from: lambda$buildUI$2$com-yuegchat-app-activities-LoginActivity, reason: not valid java name */
@@ -166,7 +166,7 @@ public class LoginActivity extends BaseActivity {
 
     /* renamed from: lambda$buildUI$3$com-yuegchat-app-activities-LoginActivity, reason: not valid java name */
     public /* synthetic */ void m85lambda$buildUI$3$comyuegchatappactivitiesLoginActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) RegisterActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) RegisterActivity.class));
     }
 
     private TextView makeTab(String str, final int i, LinearLayout linearLayout) {
@@ -366,7 +366,7 @@ public class LoginActivity extends BaseActivity {
                 Toast.makeText(this, "登录成功", 0).show();
                 Intent intent = new Intent(this, (Class<?>) HomeActivity.class);
                 intent.setFlags(268468224);
-                startActivity(intent);
+                com.yuegchat.app.core.Router.start(this, intent);
                 finish();
                 return;
             }
@@ -395,7 +395,7 @@ public class LoginActivity extends BaseActivity {
         Toast.makeText(this, "登录成功", 0).show();
         Intent intent = new Intent(this, (Class<?>) HomeActivity.class);
         intent.setFlags(268468224);
-        startActivity(intent);
+        com.yuegchat.app.core.Router.start(this, intent);
         finish();
     }
 

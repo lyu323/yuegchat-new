@@ -306,3 +306,10 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **抽屉改参考图风格**：霓虹外框（右侧圆角 + 描边 + 右缘发光带）、96dp 发光头像环、24sp 名字 + 渐变「专属」胶囊、「YuegChat账号」副标、20sp 大字签名 + 渐变编辑资料、6 枚发光徽章轮播 + 分页点 + 金框 VIP会员 + 红点、青色进度条；列表行改 34dp 发光图标槽 + 17sp 粗体 + 渐变分隔线 + chevron；退出登录红框 2dp 霓虹按钮。
 - **Rust 架构落地**：新增 `rust/yuegchat-core`（cdylib + rlib，零业务逻辑依赖，仅 `jni-sys` 类型定义），纯 Rust 模块 `qr / identity / dedupe / palette`；`jni_bridge.rs` 导出 9 个 JNI 函数；Java 侧 `core/RustCore.java` 做安全包装（so 缺失自动 Java 兜底）。真实链路接入：`QRIntent.parse` 主路径走 Rust、`readableAdd/readableGroup` 由 Rust 生成、`DeliveryTracker.firstSeen` 去重下沉 Rust、`Envelope.newMsgId` 由 Rust 生成、`CyberDialog` 与抽屉发光色取自 Rust palette；自检页新增「Rust 核心层」10 项检查。
 - CI 增加 `cargo test --release`（宿主机验证纯 Rust 逻辑）+ 4 个 Android ABI 交叉编译并产出 `libyuegchat_core.so` 到 jniLibs；自查断言 4 个 .so 与 JNI 类均存在。
+
+## 1.0.18-ui · 流畅度 / 稳定性 / 精确路由 / 算法与加密升级
+- **精确语义路由**：`rust/route.rs` 编译期字符串跳转表 + `core/Nav.java` 唯一权威映射，替换各页面 `label.contains("钱包")||contains("会员")||contains("装扮")` 的模糊匹配；「钱包→收付款」「会员中心→会员中心」「相册/收藏→相册与收藏」各自归位，未知入口明确提示而非猜页。so 未加载时 `RustCore.fallbackRoute` 提供等价精确表。
+- **跳转安全**：39+ 处裸 `startActivity` 收敛到 `Router.start`（异常兜底），`Router` 补齐 9 条别名；`Actions.subs()` 与 labels/icons 同源，消除快捷菜单数组错位隐患；`CyberDialog.list` 逐项 Runnable 回调替代系统 `setItems`。
+- **流畅度**：`core/FrameGuard` 节流 + 数据指纹，`onResume` 从无条件重建 5 页改为只刷当前可见页，RefreshBus 事件按类型精准失效；`ProfileStore` 加 12MB LRU 头像缓存（带 lastModified 键），避免每次刷新重复 decodeFile；12 处游标循环补 null 守卫。
+- **加密系统**：`CryptoUtils` 升级 AES-256-GCM 认证加密（随机 12B IV + 16B salt + 128bit tag + AAD 版本域，包格式 `YG2:`），密钥经 Rust HKDF-SHA256 派生；设备主密钥由 SecureRandom 生成并存本机 prefs，废弃硬编码常量；兼容旧 AES-CBC 密文（含旧主密钥）与明文。端到端密文升级 `SECURE2:`（GCM）并兼容 `SECURE1:`，全通道识别同步；`SecureSession` 会话密钥落盘前用主密钥加密，不再裸存；指纹扩为 128bit 8 组。
+- **算法算力**：Rust 核心新增 `crypto`（手写 SHA-256 / HMAC / PBKDF2 / HKDF / 常量时间比较）、`route`（精确跳转表）、`cache`（O(1) 读 / O(log n) 淘汰 LRU）、`index`（bigram 倒排检索与相关性打分）；JNI 导出 10 → 20 个；纯 Rust 自检 10 → 22 项（含 NIST/RFC 向量），自检页新增「加密系统」（GCM 往返 / 篡改拒绝 / 向量）与「精确语义路由」检查。

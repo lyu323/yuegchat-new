@@ -40,6 +40,98 @@ public final class RustCore {
         try { return accentNative(); } catch (Throwable t) { return 0xFF00E5FF; }
     }
 
+    /** SHA-256（hex）；so 缺失时用 JCE 兜底 */
+    public static String sha256Hex(String s) {
+        if (s == null) return "";
+        if (ready) { try { String v = sha256Native(s); if (v != null && v.length() == 64) return v; } catch (Throwable ignored) {} }
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));
+            StringBuilder b = new StringBuilder();
+            for (byte x : d) b.append(String.format("%02x", x));
+            return b.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    public static String hmacHex(String key, String msg) {
+        if (ready) { try { String v = hmacNative(key, msg); if (v != null && !v.isEmpty()) return v; } catch (Throwable ignored) {} }
+        return "";
+    }
+
+    /** PBKDF2-HMAC-SHA256 派生 32 字节密钥（hex） */
+    public static String pbkdf2Hex(String pass, String salt, int rounds) {
+        if (ready) { try { String v = pbkdf2Native(pass, salt, rounds); if (v != null && v.length() == 64) return v; } catch (Throwable ignored) {} }
+        return sha256Hex(pass + "|" + salt + "|" + rounds);   // 弱兜底，仅 so 缺失时
+    }
+
+    public static String hkdfHex(String ikm, String salt, String info) {
+        if (ready) { try { String v = hkdfNative(ikm, salt, info); if (v != null && !v.isEmpty()) return v; } catch (Throwable ignored) {} }
+        return sha256Hex(ikm + salt + info);
+    }
+
+    public static boolean ctEq(String a, String b) {
+        if (a == null || b == null) return false;
+        if (ready) { try { return ctEqNative(a, b) != 0; } catch (Throwable ignored) {} }
+        return a.equals(b);
+    }
+
+    /** 精确语义路由 id（0 = 未知，见 Nav） */
+    public static int routeId(String label) {
+        if (label == null) return 0;
+        if (!ready) return fallbackRoute(label);
+        try { int v = routeNative(label); return v > 0 ? v : fallbackRoute(label); }
+        catch (Throwable t) { return fallbackRoute(label); }
+    }
+
+    /** so 未加载时的等价精确表（id 与 Nav 常量一致），保证路由永不降级成「未知」 */
+    private static int fallbackRoute(String label) {
+        String s = label.trim();
+        if (s.equals("通信中心") || s.equals("通信")) return 1;
+        if (s.equals("联网服务") || s.equals("联网")) return 2;
+        if (s.equals("二维码中心") || s.equals("我的二维码")) return 3;
+        if (s.equals("近场通信") || s.equals("近场")) return 4;
+        if (s.equals("相册") || s.equals("收藏") || s.equals("相册与收藏")) return 5;
+        if (s.equals("文件") || s.equals("传文件")) return 6;
+        if (s.equals("钱包") || s.equals("收付款") || s.equals("付款码")) return 7;
+        if (s.equals("会员中心") || s.equals("VIP会员") || s.equals("个性装扮") || s.equals("专属装扮")) return 8;
+        if (s.equals("设置中心") || s.equals("设置")) return 9;
+        if (s.equals("账号安全") || s.equals("安全设置")) return 10;
+        if (s.equals("加密通话") || s.equals("加密会话密钥")) return 11;
+        if (s.equals("本地群聊") || s.equals("群聊中心") || s.equals("创建群聊")) return 12;
+        if (s.equals("扫一扫")) return 13;
+        if (s.equals("加好友") || s.equals("加好友 / 群")) return 14;
+        if (s.equals("分享邀请链接") || s.equals("邀请码")) return 15;
+        if (s.equals("备份恢复") || s.equals("备份与还原")) return 16;
+        if (s.equals("编辑资料")) return 17;
+        if (s.equals("我的资料")) return 18;
+        if (s.equals("架构自检")) return 19;
+        if (s.equals("扫码登录页") || s.equals("扫码登录")) return 20;
+        if (s.equals("发布个人动态") || s.equals("发布动态")) return 21;
+        if (s.equals("社区话题") || s.equals("创建社区话题")) return 22;
+        if (s.equals("群会话")) return 23;
+        if (s.equals("退出登录")) return 24;
+        return 0;
+    }
+
+    /** 相关性打分（倒排检索 bigram 命中率，1000 表示子串完全命中） */
+    public static int score(String query, String candidate) {
+        if (!ready) return 0;
+        try { return scoreNative(query, candidate); } catch (Throwable t) { return 0; }
+    }
+
+    public static void cachePut(String k, String v) {
+        if (ready) { try { cachePutNative(k, v); } catch (Throwable ignored) {} }
+    }
+
+    public static String cacheGet(String k) {
+        if (ready) { try { String v = cacheGetNative(k); return v == null ? "" : v; } catch (Throwable ignored) {} }
+        return "";
+    }
+
+    public static int cacheSize() {
+        if (ready) { try { return cacheSizeNative(); } catch (Throwable ignored) {} }
+        return 0;
+    }
+
     public static int seenCount() {
         if (!ready) return FALLBACK_SEEN.size();
         try { return seenCountNative(); } catch (Throwable t) { return FALLBACK_SEEN.size(); }
@@ -104,4 +196,14 @@ public final class RustCore {
     private static native String qrParseNative(String raw);
     private static native String readableAddNative(String account, String name);
     private static native String readableGroupNative(String gid);
+    private static native String sha256Native(String s);
+    private static native String hmacNative(String key, String msg);
+    private static native String pbkdf2Native(String pass, String salt, int rounds);
+    private static native String hkdfNative(String ikm, String salt, String info);
+    private static native byte ctEqNative(String a, String b);
+    private static native int routeNative(String label);
+    private static native int scoreNative(String q, String candidate);
+    private static native void cachePutNative(String k, String v);
+    private static native String cacheGetNative(String k);
+    private static native int cacheSizeNative();
 }

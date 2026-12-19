@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * 统一路由层：全 App 的页面跳转只经此处，带参数/标志位/动效偏好/异常兜底。
- * 旧版 39 个页面散落 startActivity(new Intent(...))，跳转口径不一致且异常会直接崩。
+ * 旧版 39 个页面散落 com.yuegchat.app.core.Router.start(this, new Intent(...))，跳转口径不一致且异常会直接崩。
  */
 public final class Router {
 
@@ -43,6 +43,15 @@ public final class Router {
         ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
         ROUTES.put("hub", com.yuegchat.app.ui.CommunicationHubActivity.class);
         ROUTES.put("selfcheck", com.yuegchat.app.ui.SelfCheckActivity.class);
+        ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
+        ROUTES.put("pay", com.yuegchat.app.ui.PayCodeActivity.class);
+        ROUTES.put("member", com.yuegchat.app.ui.MemberCenterActivity.class);
+        ROUTES.put("account_settings", com.yuegchat.app.activities.AccountSettingsActivity.class);
+        ROUTES.put("backup", com.yuegchat.app.activities.BackupRestoreActivity.class);
+        ROUTES.put("edit_profile", com.yuegchat.app.activities.EditProfileActivity.class);
+        ROUTES.put("post_moment", com.yuegchat.app.activities.PostMomentActivity.class);
+        ROUTES.put("group_chat", com.yuegchat.app.ui.GroupChatActivity.class);
+        ROUTES.put("invite", com.yuegchat.app.ui.InviteActivity.class);
     }
 
     private Router() {}
@@ -68,6 +77,13 @@ public final class Router {
             AppLog.e("Router.go", t);
             UiKit.toast(a, "打开失败：" + t.getClass().getSimpleName());
         }
+    }
+
+    /** 安全启动任意 Intent：捕获 ActivityNotFound / 权限 / 状态异常，避免整页闪退 */
+    public static boolean start(Activity a, Intent i) {
+        if (a == null || i == null || a.isFinishing()) return false;
+        try { a.startActivity(i); return true; }
+        catch (Throwable t) { AppLog.e("Router.start", t); UiKit.toast(a, "打开失败：" + t.getClass().getSimpleName()); return false; }
     }
 
     /** 带一个字符串 extra 的常用跳转 */

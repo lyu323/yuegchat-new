@@ -86,7 +86,7 @@ public class BackupManager {
                         jSONObject.put(DatabaseHelper.TABLE_USERS, jSONArray);
                         rawQuery2 = readableDatabase.rawQuery("SELECT * FROM friends WHERE user_id=? OR friend_id=?", new String[]{accountId, accountId});
                         JSONArray jSONArray2 = new JSONArray();
-                        while (rawQuery2.moveToNext()) {
+                        while (rawQuery2 != null && rawQuery2.moveToNext()) {
                             JSONObject jSONObject3 = new JSONObject();
                             jSONObject3.put(DatabaseHelper.COL_USER_ID, rawQuery2.getString(rawQuery2.getColumnIndex(DatabaseHelper.COL_USER_ID)));
                             jSONObject3.put(DatabaseHelper.COL_FRIEND_ID, rawQuery2.getString(rawQuery2.getColumnIndex(DatabaseHelper.COL_FRIEND_ID)));
@@ -100,7 +100,7 @@ public class BackupManager {
                         jSONObject.put(DatabaseHelper.TABLE_FRIENDS, jSONArray2);
                         rawQuery3 = readableDatabase.rawQuery("SELECT * FROM messages WHERE sender_id=? OR receiver_id=? ORDER BY timestamp", new String[]{accountId, accountId});
                         JSONArray jSONArray3 = new JSONArray();
-                        while (rawQuery3.moveToNext()) {
+                        while (rawQuery3 != null && rawQuery3.moveToNext()) {
                             JSONObject jSONObject4 = new JSONObject();
                             String str7 = str4;
                             jSONObject4.put(str7, rawQuery3.getString(rawQuery3.getColumnIndex(str7)));
@@ -119,7 +119,7 @@ public class BackupManager {
                         jSONObject.put(DatabaseHelper.TABLE_MESSAGES, jSONArray3);
                         rawQuery4 = readableDatabase.rawQuery("SELECT * FROM moments WHERE user_id=? ORDER BY timestamp DESC", new String[]{accountId});
                         JSONArray jSONArray4 = new JSONArray();
-                        while (rawQuery4.moveToNext()) {
+                        while (rawQuery4 != null && rawQuery4.moveToNext()) {
                             JSONObject jSONObject5 = new JSONObject();
                             jSONObject5.put("content", rawQuery4.getString(rawQuery4.getColumnIndex("content")));
                             jSONObject5.put(DatabaseHelper.COL_TIMESTAMP, rawQuery4.getLong(rawQuery4.getColumnIndex(DatabaseHelper.COL_TIMESTAMP)));
@@ -174,19 +174,19 @@ public class BackupManager {
                     jSONObject7.put(DatabaseHelper.TABLE_USERS, jSONArray5);
                     rawQuery2 = readableDatabase.rawQuery("SELECT * FROM friends WHERE user_id=? OR friend_id=?", new String[]{accountId, accountId});
                     JSONArray jSONArray22 = new JSONArray();
-                    while (rawQuery2.moveToNext()) {
+                    while (rawQuery2 != null && rawQuery2.moveToNext()) {
                     }
                     rawQuery2.close();
                     jSONObject7.put(DatabaseHelper.TABLE_FRIENDS, jSONArray22);
                     rawQuery3 = readableDatabase.rawQuery("SELECT * FROM messages WHERE sender_id=? OR receiver_id=? ORDER BY timestamp", new String[]{accountId, accountId});
                     JSONArray jSONArray32 = new JSONArray();
-                    while (rawQuery3.moveToNext()) {
+                    while (rawQuery3 != null && rawQuery3.moveToNext()) {
                     }
                     rawQuery3.close();
                     jSONObject7.put(DatabaseHelper.TABLE_MESSAGES, jSONArray32);
                     rawQuery4 = readableDatabase.rawQuery("SELECT * FROM moments WHERE user_id=? ORDER BY timestamp DESC", new String[]{accountId});
                     JSONArray jSONArray42 = new JSONArray();
-                    while (rawQuery4.moveToNext()) {
+                    while (rawQuery4 != null && rawQuery4.moveToNext()) {
                     }
                     rawQuery4.close();
                     jSONObject7.put(DatabaseHelper.TABLE_MOMENTS, jSONArray42);

@@ -105,7 +105,7 @@ public class CollectionActivity extends BaseActivity {
         int pics = 0, others = 0;
         try {
             c = hub.files();
-            while (c.moveToNext()) {
+            while (c != null && c.moveToNext()) {
                 String name = c.getString(c.getColumnIndex("name"));
                 String path = c.getString(c.getColumnIndex("path"));
                 boolean image = name != null && name.toLowerCase().matches(".*\\.(jpg|jpeg|png|webp|bmp|gif)$");

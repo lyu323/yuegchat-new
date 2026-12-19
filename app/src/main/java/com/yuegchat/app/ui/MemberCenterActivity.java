@@ -79,7 +79,7 @@ public class MemberCenterActivity extends BaseActivity {
         box.addView(UiKit.iconRow(this, "云端数据", "本地版远程后端已关闭，数据只存本机", "离线", null));
         box.addView(UiKit.iconRow(this, "备份与还原", "导出 / 导入本地数据", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    try { startActivity(new android.content.Intent(MemberCenterActivity.this,
+                    try { com.yuegchat.app.core.Router.start(this, new android.content.Intent(MemberCenterActivity.this,
                             com.yuegchat.app.activities.BackupRestoreActivity.class)); }
                     catch (Throwable t) { UiKit.toast(MemberCenterActivity.this, "打开失败"); }
                 } }));

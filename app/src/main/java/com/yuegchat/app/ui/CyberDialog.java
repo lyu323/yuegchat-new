@@ -46,6 +46,33 @@ public final class CyberDialog {
         return build(a, icon, title, message, null, positive, onPositive, negative, onNegative);
     }
 
+    /** 逐项回调版本：每个条目独立 Runnable，避免 idx 与条目错位 */
+    public static Dialog list(Activity a, String icon, String title,
+                              CharSequence[] items, final Runnable[] actions) {
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog[] holder = new Dialog[1];
+        for (int i = 0; i < items.length; i++) {
+            final Runnable act = (actions != null && i < actions.length) ? actions[i] : null;
+            TextView row = UiKit.text(a, "▸  " + items[i], 15, UiKit.TEXT);
+            row.setPadding(UiKit.dp(a, 14), UiKit.dp(a, 13), UiKit.dp(a, 14), UiKit.dp(a, 13));
+            row.setBackground(UiKit.round(UiKit.C_1C2333, 12, a));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = UiKit.dp(a, 8);
+            row.setLayoutParams(lp);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { if (holder[0] != null) holder[0].dismiss(); } catch (Throwable ignored) {}
+                    if (act != null) act.run();
+                }
+            });
+            UiKit.press(row);
+            body.addView(row);
+        }
+        holder[0] = custom(a, icon, title, body, null, null, "取消", null);
+        return holder[0];
+    }
+
     private static Dialog build(final Activity a, String icon, String title, String message,
                                 View body, String positive, final Runnable onPositive,
                                 String negative, final Runnable onNegative) {

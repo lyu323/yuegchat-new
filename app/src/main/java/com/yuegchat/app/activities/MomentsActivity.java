@@ -111,7 +111,7 @@ public class MomentsActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-MomentsActivity, reason: not valid java name */
     public /* synthetic */ void m92lambda$onCreate$1$comyuegchatappactivitiesMomentsActivity(View view) {
-        startActivity(new Intent(this, (Class<?>) PostMomentActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) PostMomentActivity.class));
     }
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-MomentsActivity, reason: not valid java name */
@@ -141,7 +141,7 @@ public class MomentsActivity extends BaseActivity {
         Cursor moments = DatabaseHelper.getInstance(this).getMoments(this.currentAccount);
         int i2 = 1;
         boolean z2 = false;
-        while (moments.moveToNext()) {
+        while (moments != null && moments.moveToNext()) {
             long j = moments.getLong(moments.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
             if (cutoffTime <= 0 || j >= cutoffTime) {
                 final String string = moments.getString(moments.getColumnIndex("content"));
@@ -254,7 +254,7 @@ public class MomentsActivity extends BaseActivity {
         Intent intent = new Intent("android.intent.action.SEND");
         intent.setType("text/plain");
         intent.putExtra("android.intent.extra.TEXT", str + "\n——来自 YUegChat");
-        startActivity(Intent.createChooser(intent, "分享动态"));
+        com.yuegchat.app.core.Router.start(this, Intent.createChooser(intent, "分享动态"));
     }
 
     private void showComments(final String str) {

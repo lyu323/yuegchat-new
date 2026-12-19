@@ -86,7 +86,7 @@ public class UserProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$buildTopBar$1$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m144xe62542dc(View view) {
-        startActivity(new Intent(this, (Class<?>) EditProfileActivity.class));
+        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) EditProfileActivity.class));
     }
 
     private LinearLayout buildProfileHeader() {
@@ -235,29 +235,7 @@ public class UserProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$buildButtonGrid$2$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m142xdd8578f7(String str, View view) {
-        if (str.contains("二维码")) {
-            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
-            return;
-        }
-        if (str.contains("设置")) {
-            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.SettingsActivity.class);
-            return;
-        }
-        if (str.contains("文件")) {
-            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.FileTransferActivity.class);
-            return;
-        }
-        if (str.contains("相册") || str.contains("收藏")) {
-            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.CollectionActivity.class);
-            return;
-        }
-        if (str.contains("会员") || str.contains("装扮") || str.contains("钱包")) {
-            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class);
-            return;
-        }
-        new android.app.AlertDialog.Builder(this).setTitle(str)
-                .setMessage("本地版未收录该模块（远程后端已关闭）。功能入口集中在「设置中心」。")
-                .setPositiveButton("知道了", null).show();
+        com.yuegchat.app.core.Nav.go(UserProfileActivity.this, str);
     }
 
     private LinearLayout buildBottomBar() {
@@ -285,7 +263,7 @@ public class UserProfileActivity extends BaseActivity {
         com.yuegchat.app.ui.UiKit.press(textView);
         textView.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(UserProfileActivity.this,
+                com.yuegchat.app.core.Router.start(this, new Intent(UserProfileActivity.this,
                         com.yuegchat.app.ui.MemberCenterActivity.class));
             }
         });

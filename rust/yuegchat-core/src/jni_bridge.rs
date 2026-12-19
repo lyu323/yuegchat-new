@@ -3,8 +3,14 @@
 
 use jni_sys::{jboolean, jclass, jint, jstring, JNIEnv, JNINativeInterface_};
 use std::ffi::{CStr, CString};
+use std::sync::{Mutex, OnceLock};
 
-use crate::{dedupe, identity, palette, qr, self_check, CORE_VERSION};
+use crate::{cache, crypto, dedupe, identity, index, palette, qr, route, self_check, CORE_VERSION};
+
+fn global_cache() -> &'static Mutex<cache::LruCache> {
+    static C: OnceLock<Mutex<cache::LruCache>> = OnceLock::new();
+    C.get_or_init(|| Mutex::new(cache::LruCache::new(128)))
+}
 
 type Env = *mut JNIEnv;
 
@@ -87,4 +93,78 @@ pub extern "C" fn Java_com_yuegchat_app_core_RustCore_readableGroupNative(
     env: Env, _c: jclass, gid: jstring) -> jstring {
     let g = unsafe { from_jstring(env, gid) };
     unsafe { to_jstring(env, &qr::readable_group(&g)) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sha256Native(env: Env, _c: jclass, s: jstring) -> jstring {
+    let v = unsafe { from_jstring(env, s) };
+    unsafe { to_jstring(env, &crypto::sha256_hex(v.as_bytes())) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_hmacNative(
+    env: Env, _c: jclass, key: jstring, msg: jstring) -> jstring {
+    let k = unsafe { from_jstring(env, key) };
+    let m = unsafe { from_jstring(env, msg) };
+    unsafe { to_jstring(env, &crypto::hex(&crypto::hmac_sha256(k.as_bytes(), m.as_bytes()))) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_pbkdf2Native(
+    env: Env, _c: jclass, pass: jstring, salt: jstring, rounds: jint) -> jstring {
+    let p = unsafe { from_jstring(env, pass) };
+    let s = unsafe { from_jstring(env, salt) };
+    let out = crypto::hex(&crypto::pbkdf2(p.as_bytes(), s.as_bytes(), rounds.max(1) as u32));
+    unsafe { to_jstring(env, &out) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_hkdfNative(
+    env: Env, _c: jclass, ikm: jstring, salt: jstring, info: jstring) -> jstring {
+    let i = unsafe { from_jstring(env, ikm) };
+    let s = unsafe { from_jstring(env, salt) };
+    let f = unsafe { from_jstring(env, info) };
+    unsafe { to_jstring(env, &crypto::hex(&crypto::hkdf(i.as_bytes(), s.as_bytes(), f.as_bytes()))) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_ctEqNative(
+    env: Env, _c: jclass, a: jstring, b: jstring) -> jboolean {
+    let x = unsafe { from_jstring(env, a) };
+    let y = unsafe { from_jstring(env, b) };
+    if crypto::ct_eq(x.as_bytes(), y.as_bytes()) { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_routeNative(env: Env, _c: jclass, label: jstring) -> jint {
+    let s = unsafe { from_jstring(env, label) };
+    route::route_of(&s)
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_scoreNative(
+    env: Env, _c: jclass, q: jstring, candidate: jstring) -> jint {
+    let a = unsafe { from_jstring(env, q) };
+    let b = unsafe { from_jstring(env, candidate) };
+    index::score(&a, &b)
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_cachePutNative(
+    env: Env, _c: jclass, k: jstring, v: jstring) {
+    let key = unsafe { from_jstring(env, k) };
+    let val = unsafe { from_jstring(env, v) };
+    if let Ok(mut c) = global_cache().lock() { c.put(&key, &val); }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_cacheGetNative(env: Env, _c: jclass, k: jstring) -> jstring {
+    let key = unsafe { from_jstring(env, k) };
+    let out = global_cache().lock().ok().and_then(|mut c| c.get(&key)).unwrap_or_default();
+    unsafe { to_jstring(env, &out) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_cacheSizeNative(_env: Env, _c: jclass) -> jint {
+    global_cache().lock().map(|c| c.len() as jint).unwrap_or(0)
 }

@@ -242,7 +242,7 @@ public final class LocalNetworkServer {
         try {
             if (peer != null && !peer.isEmpty()) {
                 android.database.Cursor c = DatabaseHelper.getInstance(ctx).getMessages(account, peer);
-                while (c.moveToNext()) {
+                while (c != null && c.moveToNext()) {
                     arr.put(new JSONObject()
                             .put("sender", c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID)))
                             .put("receiver", c.getString(c.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID)))
@@ -381,7 +381,7 @@ public final class LocalNetworkServer {
         String shown = text;
         com.yuegchat.app.net.Envelope e = com.yuegchat.app.net.Envelope.parse(text);
         if (e != null) shown = e.payload;
-        if (shown != null && shown.startsWith("SECURE1:")) shown = "[加密通话消息]";
+        if (shown != null && (shown.startsWith("SECURE2:") || shown.startsWith("SECURE1:"))) shown = "[加密通话消息]";
         log("⇄ 转发给 " + n + " 个连接：" + shown);
     }
 
@@ -390,10 +390,10 @@ public final class LocalNetworkServer {
         ensureRemoteUser(from, nm);
         try {
             // 统一收件入口：编码/占位用户/好友策略/刷新事件由 DataHub 收口，
-            // SECURE1: 密文原样落库，由聊天页用会话密钥解密
+            // SECURE2 / SECURE1 密文原样落库，由聊天页用会话密钥解密
             com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text);
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("Server.incoming", t); }
-        boolean secure = text.startsWith("SECURE1:");
+        boolean secure = (text.startsWith("SECURE2:") || text.startsWith("SECURE1:"));
         String shown = secure ? "[加密通话消息]" : text;
         log("◂ 收到 " + nm + " (" + from + ")：" + shown);
         if (listener != null) listener.onIncoming(from, nm, shown);

@@ -121,8 +121,19 @@ public final class ProfileStore {
         }
     }
 
+    /** 头像解码缓存：避免每次刷新页面重复 decodeFile（主线程掉帧主要来源之一） */
+    private static final android.util.LruCache<String, Bitmap> AVATAR_CACHE =
+            new android.util.LruCache<String, Bitmap>(12 * 1024 * 1024) {
+                @Override protected int sizeOf(String k, Bitmap v) {
+                    return v == null ? 0 : v.getByteCount();
+                }
+            };
+
     public static Bitmap avatarBitmap(String path, int maxPx) {
         if (path == null || path.isEmpty() || !new File(path).exists()) return null;
+        String key = path + "@" + maxPx + "@" + new File(path).lastModified();
+        Bitmap cached = AVATAR_CACHE.get(key);
+        if (cached != null && !cached.isRecycled()) return cached;
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
@@ -131,7 +142,9 @@ public final class ProfileStore {
             while (o.outWidth / s > maxPx || o.outHeight / s > maxPx) s *= 2;
             BitmapFactory.Options o2 = new BitmapFactory.Options();
             o2.inSampleSize = s;
-            return BitmapFactory.decodeFile(path, o2);
+            Bitmap bmp = BitmapFactory.decodeFile(path, o2);
+            if (bmp != null) AVATAR_CACHE.put(key, bmp);
+            return bmp;
         } catch (Throwable t) { return null; }
     }
 }

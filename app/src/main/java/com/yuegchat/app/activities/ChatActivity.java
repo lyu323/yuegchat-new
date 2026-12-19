@@ -189,7 +189,7 @@ public class ChatActivity extends BaseActivity {
         try {
             Intent i = new Intent(ChatActivity.this, com.yuegchat.app.ui.SecureCallActivity.class);
             i.putExtra("peer", friendId);
-            startActivity(i);
+            com.yuegchat.app.core.Router.start(this, i);
         } catch (Throwable t) { UiKit.toast(ChatActivity.this, "打开加密会话失败"); }
     }
 
@@ -283,7 +283,7 @@ public class ChatActivity extends BaseActivity {
             msgLayout.removeAllViews();
             messages = hub.messages(this.friendId);
             String lastDate = "";
-            while (messages.moveToNext()) {
+            while (messages != null && messages.moveToNext()) {
                 String sender = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String stored = messages.getString(messages.getColumnIndex("content"));
                 long ts = messages.getLong(messages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));

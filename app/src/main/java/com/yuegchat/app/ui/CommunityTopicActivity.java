@@ -88,7 +88,7 @@ public class CommunityTopicActivity extends BaseActivity {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.bottomMargin = UiKit.dp(this, 8);
                 listBox.addView(item, lp);
-            } while (c.moveToNext());
+            } while (c != null && c.moveToNext());
         } catch (Throwable t) {
             listBox.addView(UiKit.text(this, "话题加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
         } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
