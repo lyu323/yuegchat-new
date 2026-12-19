@@ -29,7 +29,6 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeReleaseResources
 > Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseArtProfile
-> Task :app:mergeExtDexRelease
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
@@ -37,6 +36,7 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
 > Task :app:collectReleaseDependencies
+> Task :app:mergeExtDexRelease
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
@@ -45,46 +45,45 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeReleaseJavaResource
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:205: error: go(Class<?>) in SettingsActivity cannot override go(Class<?>) in BaseActivity
-    private View.OnClickListener go(final Class<?> cls) {
-                                 ^
-  attempting to assign weaker access privileges; was protected
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/NearbyActivity.java:251: error: cannot find symbol
-    @Override public void onLog(final String s) { ui(new Runnable() { @Override public void run() { log(s); } }); }
-                                                  ^
-  symbol:   method ui(<anonymous Runnable>)
-  location: class NearbyActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/NearbyActivity.java:252: error: cannot find symbol
-    @Override public void onPeersChanged() { ui(new Runnable() { @Override public void run() { refresh(); } }); }
-                                             ^
-  symbol:   method ui(<anonymous Runnable>)
-  location: class NearbyActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/NearbyActivity.java:253: error: cannot find symbol
-    @Override public void onChanged() { ui(new Runnable() { @Override public void run() { refresh(); } }); }
-                                        ^
-  symbol:   method ui(<anonymous Runnable>)
-  location: class NearbyActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/NearbyActivity.java:256: error: cannot find symbol
-        ui(new Runnable() { @Override public void run() { log(name + " (" + from + ") → 我：" + text); } });
-        ^
-  symbol:   method ui(<anonymous Runnable>)
-  location: class NearbyActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/NearbyActivity.java:260: error: cannot find symbol
-        ui(new Runnable() { @Override public void run() { log("[蓝牙] " + from + " → 我：" + text); } });
-        ^
-  symbol:   method ui(<anonymous Runnable>)
-  location: class NearbyActivity
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/HomeActivity.java:900: error: method dp in class HomeActivity cannot be applied to given types;
-                        getResources(), Icons.bitmap(tabIcons[i2], tint, dp(this, 22))));
-                                                                         ^
-  required: int
-  found:    HomeActivity,int
-  reason: actual and formal argument lists differ in length
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
+                                   ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
+                                                                 ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
+                                                                                            ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:80: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            String d = Identity.describe(this);
+                                         ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:84: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            String raw = Envelope.message(this, "自检消息").encode();
+                                          ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:95: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            String o = Handshake.offer(this, "ygSELFCHECK0001");
+                                       ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:96: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            String a = Handshake.ack(this, "ygSELFCHECK0001");
+                                     ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:100: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            boolean local = ActionPolicy.check(this, "com.yuegchat.terminal", "local");
+                                               ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:101: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            boolean remote = ActionPolicy.check(this, "com.yuegchat.terminal", "remote");
+                                                ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:117: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+            check("通知权限", UiKit.notificationGranted(this),
+                                                    ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:118: error: incompatible types: <anonymous Runnable> cannot be converted to Context
+                    UiKit.notificationGranted(this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
+                                              ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-7 errors
+Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
+11 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -128,34 +127,6 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:199)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:264)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:255)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:249)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:109)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:200)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler error output for details.
@@ -306,37 +277,9 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:199)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:264)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:255)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:249)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:109)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:200)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 1m 23s
+BUILD FAILED in 1m 15s
 26 actionable tasks: 26 executed
