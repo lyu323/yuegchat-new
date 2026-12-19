@@ -360,3 +360,10 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **Root/系统能力**：按用户要求**不恢复**终端/Shizuku/插件；`cap/CapabilityPolicy` 固定 su 关闭、系统状态写入禁止、危险命令黑名单与许可证边界。
 - **自组网/离线通信**：`PeerDirectory`（账号↔地址解耦、地址可迁移）、`RelayRouter`（有限一跳中继 + 去重环路拦截）、离线存储转发接入 TransportHub/LanHub。
 - 逐项对照与未做部分见 `docs/ARCH-对照与补齐.md`、`LICENSE-NOTICE.md`。
+
+## 1.0.26-ui · 霓虹玻璃主题 + 3D 启动深度优化 + 稳定性加固
+- **快捷菜单**：QQ 式锚定下拉改回图二霓虹配色——暗色圆角卡片、青紫渐变顶线、青色矢量图标、亮字+灰副标题+青 chevron、行间分割线与按压反馈；9 项动作不减。
+- **深度 UI/图标/导航**：新增 `ui/GlassKit` 自绘玻璃叠层接入卡片、顶栏、底栏、抽屉与页面底层；`Icons` 补 GLASS/LIQUID/EFFECT；设置中心可循环「经典霓虹 / 毛玻璃 / 液态动态玻璃 / 动态特效」。
+- **玻璃与动态特效**：纯 Canvas（半透明渐变 + 顶部高光 + 细描边 + 流动光斑 + 光带/扫描线），30fps 节流、遵守界面动效开关、启动降级自动静态化、页面暂停/销毁统一 pause/release。
+- **3D 启动界面**：曲面渐隐网格、三层 Camera 旋转椭圆光环、液态光斑、近景粒子拖尾，保持 30fps 节流与生命周期清理。
+- **莫名退出**：快捷菜单由「单个静态 PopupWindow」改为按 Activity 弱引用绑定，显示前校验 window token / isAttachedToWindow，销毁只收自己那一个；玻璃 animator 生命周期收口，clipPath 不支持的 ROM 降级矩形裁剪。

@@ -186,14 +186,20 @@ public class SplashActivity extends AppCompatActivity {
         private ValueAnimator animator;
         private long lastFrame = 0L;
         private final android.graphics.Path wire = new android.graphics.Path();
+        private final android.graphics.Path orbit = new android.graphics.Path();
+        private final Paint blob = new Paint(Paint.ANTI_ALIAS_FLAG);
         private RadialGradient halo;
         private float[][] stars;
         private static int STAR_COUNT = 32;
+        private final boolean glassFx;
 
         Cyber3DView(Context c, int accent, boolean animate, boolean lite) {
             super(c);
             this.accent = accent;
             this.animate = animate;
+            // 1.0.26：液态/动态特效主题时启用 3D 场景内的流动光斑与旋转光环
+            this.glassFx = animate && (com.yuegchat.app.ui.GlassKit.mode(c) >= com.yuegchat.app.ui.GlassKit.LIQUID);
+            blob.setStyle(Paint.Style.FILL);
             int count = lite ? 14 : 32;   // 降级时减少粒子与网格开销
             STAR_COUNT = count;
             line.setStyle(Paint.Style.STROKE);
@@ -267,13 +273,21 @@ public class SplashActivity extends AppCompatActivity {
                 dot.setColor(Color.argb(Math.max(20, alpha),
                         Color.red(accent), Color.green(accent), Color.blue(accent)));
                 canvas.drawCircle(px, py, s[3] * scale, dot);
+                // 近景粒子带短拖尾，强化 z 景深（仅少量，避免每帧多绘制开销）
+                if (s[2] < 0.9f) {
+                    canvas.drawLine(px, py, px, py + s[3] * scale * 3.2f, dot);
+                }
             }
+
+            // 液态玻璃光斑：随相位缓慢漂移的两枚大范围辉光
+            if (glassFx) drawGlassBlobs(canvas, w, h, t);
 
             // 透视网格地面：Camera 俯仰后画网格
             drawGrid(canvas, cx, h * 0.72f, w, t);
 
             // 3D 旋转线框 logo（三层同心六边形，Camera 绕 Y/X 旋转）
             drawWireLogo(canvas, cx, cy, t);
+            if (glassFx) drawOrbits(canvas, cx, cy, t);
         }
 
         private void drawGrid(Canvas canvas, float cx, float baseY, float w, float t) {
@@ -294,6 +308,9 @@ public class SplashActivity extends AppCompatActivity {
             }
             float drift = (t / 360f) * step;
             for (float y = -span + drift; y <= span; y += step) {
+                // 远端网格随距离渐隐，形成曲面纵深而不是平铺等亮线
+                int a = (int) (0x2A * (1f - Math.min(0.85f, Math.abs(y) / span)));
+                line.setColor(accent & 0x00FFFFFF | (Math.max(8, a) << 24));
                 canvas.drawLine(cx - span, baseY + y, cx + span, baseY + y, line);
             }
             canvas.restore();
@@ -328,6 +345,47 @@ public class SplashActivity extends AppCompatActivity {
             // 中心光点
             dot.setColor(Color.argb(220, Color.red(accent), Color.green(accent), Color.blue(accent)));
             canvas.drawCircle(cx, cy, dp(5) + 2f * (float) Math.sin(t * Math.PI / 90f), dot);
+        }
+
+        /** 液态玻璃光斑：两枚相位错开的径向辉光，30fps 节流之下仍很轻 */
+        private void drawGlassBlobs(Canvas canvas, float w, float h, float t) {
+            float rad = w * 0.55f;
+            float a = (float) (t * Math.PI / 180f);
+            int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
+            for (int i = 0; i < 2; i++) {
+                float px = w * (0.5f + 0.34f * (float) Math.cos(a + i * 2.4f));
+                float py = h * (0.42f + 0.28f * (float) Math.sin(a * 0.8f + i * 1.7f));
+                blob.setShader(new RadialGradient(px, py, rad,
+                        Color.argb(i == 0 ? 34 : 22, ar, ag, ab),
+                        Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                canvas.drawRect(0, 0, w, h, blob);
+            }
+            blob.setShader(null);
+        }
+
+        /** 3D 旋转光环：三层椭圆轨迹，Camera 绕 X/Y 交错旋转，模拟液态玻璃折射环 */
+        private void drawOrbits(Canvas canvas, float cx, float cy, float t) {
+            float r = dp(96);
+            for (int i = 0; i < 3; i++) {
+                canvas.save();
+                camera.save();
+                camera.rotateY(t * (i == 1 ? -1f : 1f) + i * 42f);
+                camera.rotateX(28f + 14f * (float) Math.sin((t + i * 60f) * Math.PI / 180f));
+                camera.getMatrix(matrix);
+                camera.restore();
+                matrix.preTranslate(-cx, -cy);
+                matrix.postTranslate(cx, cy);
+                canvas.concat(matrix);
+                int alpha = 120 - i * 28;
+                line.setColor(Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent)));
+                line.setStrokeWidth(1.6f);
+                orbit.reset();
+                orbit.addOval(cx - r - i * dp(9), cy - r * 0.42f - i * dp(5),
+                        cx + r + i * dp(9), cy + r * 0.42f + i * dp(5),
+                        android.graphics.Path.Direction.CW);
+                canvas.drawPath(orbit, line);
+                canvas.restore();
+            }
         }
 
         private int dp(int v) {

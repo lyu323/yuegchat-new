@@ -65,16 +65,19 @@ public class App extends Application {
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
+                try { com.yuegchat.app.ui.GlassKit.resumeAll(a); } catch (Throwable ignored) {}
                 try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
                         com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityPaused(android.app.Activity a) {
                 if (foreground == a) foreground = null;
+                try { com.yuegchat.app.ui.GlassKit.pauseAll(); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStopped(android.app.Activity a) {}
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
             @Override public void onActivityDestroyed(android.app.Activity a) {
                 if (foreground == a) foreground = null;
+                try { com.yuegchat.app.ui.GlassKit.detach(a); } catch (Throwable ignored) {}
             }
         });
     }

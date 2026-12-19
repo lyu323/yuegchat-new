@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.25-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.26-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -68,6 +68,14 @@ public class SelfCheckActivity extends BaseActivity {
                     && !com.yuegchat.app.cap.CapabilityPolicy.allowed("su -c id")
                     && com.yuegchat.app.cap.CapabilityPolicy.allowed("id");
             check("系统能力边界", su && deny, com.yuegchat.app.cap.CapabilityPolicy.statement());
+        }});
+        safe("glass", new Runnable() { @Override public void run() {
+            String n = com.yuegchat.app.ui.GlassKit.modeName(SelfCheckActivity.this);
+            String sm = com.yuegchat.app.ui.GlassKit.summary(SelfCheckActivity.this);
+            boolean ok = n != null && !n.isEmpty() && sm.contains("叠层")
+                    && com.yuegchat.app.core.Icons.has(com.yuegchat.app.core.Icons.LIQUID)
+                    && com.yuegchat.app.core.Icons.has(com.yuegchat.app.core.Icons.GLASS);
+            check("玻璃与特效主题", ok, sm + " · 图标 GLASS/LIQUID/EFFECT 就位");
         }});
         safe("rust", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.core.RustCore.available()

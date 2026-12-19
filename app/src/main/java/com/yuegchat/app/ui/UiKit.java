@@ -190,6 +190,8 @@ public final class UiKit {
         CYAN = C_00D8C6; CYAN_BRIGHT = C_00E5FF; PURPLE = C_7C4DFF;
         BLUE = (a == 1) ? 0xFFFF9100 : (a == 3 ? 0xFFFF5252 : 0xFF297BFF);
         try { Icons.clearCache(); } catch (Throwable ignored) {}
+        // 1.0.26：主题/强调色/动效变更后，所有现存玻璃叠层同步换色与重绘
+        try { GlassKit.onThemeChanged(c); } catch (Throwable ignored) {}
         com.yuegchat.app.core.RefreshBus.emit(com.yuegchat.app.core.RefreshBus.THEME);
     }
 
@@ -333,7 +335,9 @@ public final class UiKit {
     /** 统一卡片容器：布局由 res/layout/view_card.xml 定义 */
     public static LinearLayout card(Context c) {
         LinearLayout l = (LinearLayout) XmlUi.card(c);
-        l.setBackground(round(CARD_2, 16, c));
+        // 1.0.26 玻璃主题：卡片底换成半透明液态叠层，经典模式仍是实色卡片
+        if (GlassKit.enabled(c)) GlassKit.decorate(l, c, 16);
+        else l.setBackground(round(CARD_2, 16, c));
         l.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
         return l;
     }
@@ -477,6 +481,7 @@ public final class UiKit {
             hi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
                     c.getResources(), Icons.bitmap(ic, accent(c), dp(c, 22))));
         else hi.setVisibility(View.GONE);
+        try { GlassKit.decorate(h, c, 14); } catch (Throwable ignored) {}
         if (back != null) { backBox.setOnClickListener(back); press(backBox); }
         return h;
     }
@@ -495,6 +500,8 @@ public final class UiKit {
             @Override public void onClick(View v) { Router.back(a); }
         }));
         a.setContentView(s.scroll);
+        // 整页底层光带/雾面（上层卡片仍由 card() 各自绘制）
+        try { GlassKit.decorate(a.getWindow().getDecorView(), a, 0); } catch (Throwable ignored) {}
         return s;
     }
 

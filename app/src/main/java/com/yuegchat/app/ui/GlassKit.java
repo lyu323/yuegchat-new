@@ -1,0 +1,275 @@
+package com.yuegchat.app.ui;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.view.animation.LinearInterpolator;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 毛玻璃 / 液态动态玻璃 / 动态特效主题引擎（1.0.26）。
+ *
+ * 纯 Canvas 自绘，不依赖系统 blur（RenderEffect 仅 API 31+ 且对本 View 生效，
+ * BlurMaskFilter 在硬件加速下不可用），因此全版本一致、零第三方库：
+ *   · 半透明叠层 + 顶部高光 + 细描边 → 毛玻璃质感
+ *   · 多枚光斑随相位流动、圆角呼吸 → 液态动态玻璃
+ *   · 追加流动光带与扫描线 → 动态特效主题
+ *
+ * 约束（吸取前面「卡一下退桌面」的教训）：
+ *   · 30fps 节流，不在每帧 invalidate 整屏；
+ *   · 遵守「界面动效」开关与启动降级/安全模式，降级时只画静态玻璃；
+ *   · 所有 animator 登记在弱引用表，页面暂停/销毁时统一 pause / release，不留后台线程。
+ */
+public final class GlassKit {
+
+    public static final int CLASSIC = 0, FROST = 1, LIQUID = 2, DYNAMIC = 3;
+    public static final int MODE_COUNT = 4;
+
+    private static final String KEY = "glass_mode";
+    private static final List<WeakReference<FrostDrawable>> LIVE =
+            new ArrayList<WeakReference<FrostDrawable>>();
+    private static final long FRAME_MS = 32L;
+
+    private GlassKit() {}
+
+    public static int mode(Context c) {
+        try { return UiKit.prefs(c).getInt(KEY, CLASSIC) % MODE_COUNT; }
+        catch (Throwable t) { return CLASSIC; }
+    }
+
+    public static void cycle(Context c) {
+        try { UiKit.prefs(c).edit().putInt(KEY, (mode(c) + 1) % MODE_COUNT).apply(); }
+        catch (Throwable ignored) {}
+        onThemeChanged(c);
+    }
+
+    public static String modeName(Context c) {
+        switch (mode(c)) {
+            case FROST: return "毛玻璃";
+            case LIQUID: return "液态动态玻璃";
+            case DYNAMIC: return "动态特效";
+            default: return "经典霓虹";
+        }
+    }
+
+    /** 是否启用玻璃叠层（动效关闭 / 启动降级时仍可显示静态玻璃，但不启动 animator） */
+    public static boolean enabled(Context c) { return mode(c) != CLASSIC; }
+
+    public static boolean animated(Context c) {
+        if (!enabled(c) || !UiKit.animation(c)) return false;
+        try { return !com.yuegchat.app.core.StartupGuard.degraded(); }
+        catch (Throwable t) { return false; }
+    }
+
+    /** 给任意 View 套上玻璃背景，返回 drawable 便于释放；经典模式返回 null */
+    public static FrostDrawable decorate(View v, Context c) {
+        return decorate(v, c, 18);
+    }
+
+    public static FrostDrawable decorate(View v, Context c, int radiusDp) {
+        if (v == null || c == null || !enabled(c)) return null;
+        try {
+            FrostDrawable d = new FrostDrawable(c, mode(c), radiusDp, animated(c));
+            v.setBackground(d);
+            register(d);
+            return d;
+        } catch (Throwable t) { return null; }
+    }
+
+    public static void onThemeChanged(Context c) {
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) {
+                FrostDrawable d = w.get();
+                if (d != null) { try { d.configure(c, mode(c), animated(c)); } catch (Throwable ignored) {} }
+            }
+        }
+    }
+
+    public static void pauseAll() {
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) {
+                FrostDrawable d = w.get();
+                if (d != null) { try { d.pause(); } catch (Throwable ignored) {} }
+            }
+        }
+    }
+
+    public static void resumeAll(Context c) {
+        if (!animated(c)) return;
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) {
+                FrostDrawable d = w.get();
+                if (d != null) { try { d.resume(); } catch (Throwable ignored) {} }
+            }
+        }
+    }
+
+    public static void detach(Activity a) {
+        // 页面销毁时清掉已失效的弱引用，避免表无限增长；animator 由 onDetachedFromWindow 兜底
+        synchronized (LIVE) {
+            java.util.Iterator<WeakReference<FrostDrawable>> it = LIVE.iterator();
+            while (it.hasNext()) {
+                FrostDrawable d = it.next().get();
+                if (d == null) { it.remove(); continue; }
+                if (d.owner != null && d.owner.get() == a) { d.release(); it.remove(); }
+            }
+            if (LIVE.size() > 96) {
+                List<WeakReference<FrostDrawable>> keep = new ArrayList<WeakReference<FrostDrawable>>();
+                for (int i = Math.max(0, LIVE.size() - 48); i < LIVE.size(); i++) keep.add(LIVE.get(i));
+                LIVE.clear(); LIVE.addAll(keep);
+            }
+        }
+    }
+
+    private static void register(FrostDrawable d) { synchronized (LIVE) { LIVE.add(new WeakReference<FrostDrawable>(d)); } }
+
+    public static String summary(Context c) {
+        int n = 0;
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) if (w.get() != null) n++;
+        }
+        return modeName(c) + " · 叠层 " + n + " 处 · 动效 " + (animated(c) ? "30fps" : "静态/关闭");
+    }
+
+    /** 自绘玻璃 Drawable：渐变底 + 高光边 + 流动光斑 + 可选光带 */
+    public static final class FrostDrawable extends Drawable {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint blob = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final Path clip = new Path();
+        private int mode = FROST;
+        private int accent = 0xFF00D8C6;
+        private float radius = 24f, phase = 0f;
+        private boolean animate = false, released = false;
+        private ValueAnimator animator;
+        private long lastFrame = 0L;
+        WeakReference<Context> owner;
+
+        FrostDrawable(Context c, int mode, int radiusDp, boolean animate) {
+            owner = new WeakReference<Context>(c);
+            this.radius = UiKit.dp(c, radiusDp);
+            fill.setStyle(Paint.Style.FILL);
+            edge.setStyle(Paint.Style.STROKE);
+            blob.setStyle(Paint.Style.FILL);
+            band.setStyle(Paint.Style.FILL);
+            configure(c, mode, animate);
+        }
+
+        void configure(Context c, int m, boolean anim) {
+            this.mode = m;
+            this.accent = UiKit.accent(c);
+            if (anim && !released) start(); else stop();
+            invalidateSelf();
+        }
+
+        private void start() {
+            if (animator != null) return;
+            animate = true;
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(mode == DYNAMIC ? 5200L : 7600L);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(ValueAnimator a) {
+                    if (released) return;
+                    phase = (Float) a.getAnimatedValue();
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - lastFrame >= FRAME_MS) { lastFrame = now; invalidateSelf(); }
+                }
+            });
+            try { animator.start(); } catch (Throwable t) { stop(); }
+        }
+
+        private void stop() {
+            animate = false;
+            if (animator != null) { try { animator.cancel(); } catch (Throwable ignored) {} animator = null; }
+        }
+
+        void pause() { if (animator != null) { try { animator.pause(); } catch (Throwable ignored) {} } }
+
+        void resume() { if (animator != null) { try { animator.resume(); } catch (Throwable ignored) {} } }
+
+        void release() { released = true; stop(); }
+
+        @Override protected void onBoundsChange(android.graphics.Rect bounds) { super.onBoundsChange(bounds); }
+
+        @Override public void draw(Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width(), h = b.height();
+            if (w <= 0 || h <= 0) return;
+            rect.set(0, 0, w, h);
+            float r = Math.min(radius, Math.min(w, h) / 2f);
+            canvas.save();
+            clip.reset();
+            clip.addRoundRect(rect, r, r, Path.Direction.CW);
+            // 部分 ROM 硬件加速下 clipPath 可能不支持：降级为矩形裁剪，绝不因渲染异常拖垮页面
+            try { canvas.clipPath(clip); } catch (Throwable ignored) { canvas.clipRect(rect); }
+
+            // 底层：半透明暗色渐变（毛玻璃"雾化"感）
+            int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
+            int base = mode == FROST ? 0xE2141A26 : 0xD6121A2E;
+            fill.setShader(new LinearGradient(0, 0, w, h,
+                    Color.argb(0xF0, 0x16, 0x1D, 0x2E), base, Shader.TileMode.CLAMP));
+            canvas.drawRect(rect, fill);
+            fill.setShader(null);
+
+            float t = phase * (float) (Math.PI * 2);
+            if (mode == LIQUID || mode == DYNAMIC) {
+                // 液态光斑：三枚 RadialGradient 沿不同相位漂移
+                for (int i = 0; i < 3; i++) {
+                    float px = w * (0.5f + 0.36f * (float) Math.cos(t + i * 2.1f));
+                    float py = h * (0.5f + 0.42f * (float) Math.sin(t * (i == 1 ? 1.3f : 0.8f) + i));
+                    float rad = Math.max(w, h) * (0.34f + 0.06f * (float) Math.sin(t + i));
+                    blob.setShader(new RadialGradient(px, py, rad,
+                            Color.argb(i == 0 ? 58 : 34, ar, ag, ab),
+                            Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                    canvas.drawRect(rect, blob);
+                }
+                blob.setShader(null);
+            }
+            if (mode == DYNAMIC) {
+                // 流动光带 + 扫描线（叠加而非重绘整屏）
+                float y = h * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t)));
+                band.setShader(new LinearGradient(0, y - h * 0.12f, 0, y + h * 0.12f,
+                        Color.TRANSPARENT, Color.argb(26, ar, ag, ab), Shader.TileMode.CLAMP));
+                canvas.drawRect(rect, band);
+                band.setShader(null);
+                band.setColor(Color.argb(18, 0xFF, 0xFF, 0xFF));
+                canvas.drawRect(0, y, w, y + 1.2f, band);
+            }
+
+            // 顶部高光 + 细描边（玻璃边缘）
+            edge.setShader(new LinearGradient(0, 0, w, 0,
+                    Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(58, ar, ag, ab),
+                    Shader.TileMode.CLAMP));
+            edge.setStrokeWidth(2.2f);
+            canvas.drawLine(r, 1.2f, w - r, 1.2f, edge);
+            edge.setShader(null);
+            edge.setColor(Color.argb(46, ar, ag, ab));
+            edge.setStrokeWidth(1.4f);
+            canvas.drawRoundRect(rect, r, r, edge);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int a) { fill.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter cf) { fill.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+}

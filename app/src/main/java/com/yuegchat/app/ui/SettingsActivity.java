@@ -85,6 +85,18 @@ public class SettingsActivity extends BaseActivity {
                         recreate();
                     }
                 }));
+        box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.LIQUID,
+                "玻璃与特效主题", "经典霓虹 / 毛玻璃 / 液态动态玻璃 / 动态特效",
+                com.yuegchat.app.ui.GlassKit.modeName(this),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.ui.GlassKit.cycle(SettingsActivity.this);
+                        setRowValue(v, com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this));
+                        UiKit.toast(SettingsActivity.this,
+                                "已切换为「" + com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this) + "」");
+                        recreate();
+                    }
+                }));
         addGap();
         box.addView(UiKit.iconRow(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
                 new View.OnClickListener() {

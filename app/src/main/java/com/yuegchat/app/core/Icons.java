@@ -42,7 +42,9 @@ public final class Icons {
             HELP = "help", SHOP = "shop", CHECK = "check", CIRCLE = "circle",
             GLOBE = "globe", CROWN = "crown", SPARKLE = "sparkle", SHIELD = "shield",
             STATS = "stats", DIAMOND = "diamond", HEX = "hex", BADGE = "badge",
-            FRIENDS = "friends", CAMERA = "camera";
+            FRIENDS = "friends", CAMERA = "camera",
+            // 1.0.26：玻璃/液态/特效主题图标
+            GLASS = "glass", LIQUID = "liquid", EFFECT = "effect";
 
     private static final int VIEW = 64;
     private static final Map<String, String> PATHS = new HashMap<String, String>();
@@ -88,6 +90,9 @@ public final class Icons {
         PATHS.put(CLOUD, "O 22,32,10; O 38,28,12; O 46,38,10; M 14,44 L 52,44; M 20,44 L 16,50; M 34,44 L 30,52; M 46,44 L 44,50");
         PATHS.put(VIP, "M 10,22 L 18,44 L 32,52 L 46,44 L 54,22 L 42,32 L 32,16 L 22,32 L 10,22; M 18,44 L 46,44");
         PATHS.put(CHEVRON, "M 26,14 L 42,32 L 26,50");
+        PATHS.put(GLASS, "R 10,10,44,44; M 10,28 L 54,28; M 18,18 L 18,44; M 46,18 L 46,44; M 16,44 L 48,18");
+        PATHS.put(LIQUID, "O 32,32,18; M 32,14 L 32,50; M 14,32 L 50,32; O 22,22,5; O 44,40,4; M 18,44 L 46,20");
+        PATHS.put(EFFECT, "M 32,6 L 37,24 L 54,32 L 37,40 L 32,58 L 27,40 L 10,32 L 27,24 L 32,6; O 50,14,3; O 14,50,3; M 46,18 L 46,18");
         PATHS.put(MENU, "M 10,18 L 54,18; M 10,32 L 54,32; M 10,46 L 54,46");
         PATHS.put(CLOSE, "M 16,16 L 48,48; M 48,16 L 16,48");
         PATHS.put(IMAGE, "R 8,12,48,40; O 22,26,5; M 12,48 L 26,36 L 36,44 L 46,34 L 54,46");
