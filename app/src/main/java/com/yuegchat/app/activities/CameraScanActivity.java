@@ -75,7 +75,7 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         close.setTextColor(0xFF00E5FF);
         close.setTextSize(15f);
         close.setPadding(0, dp(16), 0, 0);
-        close.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
+        close.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); } });
         bar.addView(close);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, -2);
         blp.gravity = android.view.Gravity.TOP;
@@ -226,7 +226,7 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         i.putExtra(EXTRA_RESULT, text);
         setResult(RESULT_OK, i);
         releaseCamera();
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     @Override protected void onDestroy() {

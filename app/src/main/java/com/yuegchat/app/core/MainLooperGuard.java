@@ -30,37 +30,57 @@ public final class MainLooperGuard {
     private static volatile long lastSigAt = 0L;
     private static volatile long lastToastAt = 0L;
     private static volatile int intercepted = 0;
+    private static volatile int rearmed = 0;
 
     private MainLooperGuard() {}
+
+    private static volatile Context appCtx;
+    private static volatile boolean quitting = false;
+    private static volatile long lastRearmAt = 0L;
 
     public static void install(final Context app) {
         if (installed) return;
         installed = true;
+        appCtx = app == null ? null : app.getApplicationContext();
+        arm();
+    }
+
+    /** 重新武装：Looper.loop 异常返回 / 守卫退役后，恢复对主线程消息的兜底 */
+    public static void rearm() {
+        if (!installed || quitting) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastRearmAt < 400L) return;   // 防风暴
+        lastRearmAt = now;
+        rearmed++;
+        arm();
+    }
+
+    private static void arm() {
         try {
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override public void run() {
                     while (true) {
                         try {
                             Looper.loop();   // 阻塞消费主线程消息队列（嵌套于 framework 的 loop 之内）
-                            // loop 正常返回只可能是队列已 quit（进程即将结束）：
-                            // 绝不再次调用 loop()，避免空转忙循环把 CPU 打满导致「卡一下退桌面」
+                            // loop 正常返回只可能是队列已 quit：记录并退出内层循环，
+                            // 但由 rearm() 在下次异常/恢复路径上重新武装，避免永久失去兜底
                             try { AppLog.e("MainLooperGuard", new IllegalStateException("主线程队列已退出")); }
                             catch (Throwable ignored) {}
                             return;
                         } catch (Throwable t) {
-                            handle(app, t);
+                            handle(appCtx, t);
                         }
                     }
                 }
             });
         } catch (Throwable t) {
-            installed = false;
-            AppLog.e("MainLooperGuard.install", t);
+            AppLog.e("MainLooperGuard.arm", t);
         }
     }
 
     public static boolean installed() { return installed; }
     public static int intercepted() { return intercepted; }
+    public static int rearmed() { return rearmed; }
 
     private static void handle(final Context app, Throwable t) {
         intercepted++;

@@ -83,7 +83,7 @@ public class UserProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$buildTopBar$0$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m143xe69ba8db(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: lambda$buildTopBar$1$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
@@ -99,13 +99,15 @@ public class UserProfileActivity extends BaseActivity {
         android.widget.FrameLayout halo = new android.widget.FrameLayout(this);
         GradientDrawable glow = new GradientDrawable();
         glow.setShape(GradientDrawable.OVAL);
-        glow.setColor(0x2200E5FF);
-        glow.setStroke(dp(2), Color.parseColor(CYAN));
+        // 1.0.29：跟随主题色，不再写死青色（换配色后头像环与页面图标不一致）
+        int accent = com.yuegchat.app.ui.UiKit.accent(this);
+        glow.setColor(accent & 0x00FFFFFF | 0x22000000);
+        glow.setStroke(dp(2), accent);
         halo.setBackground(glow);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setLayoutParams(new android.widget.FrameLayout.LayoutParams(dp(100), dp(100)));
         GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{Color.parseColor(CYAN), Color.parseColor(PURPLE)});
+        gradientDrawable.setColors(new int[]{accent, com.yuegchat.app.ui.UiKit.PURPLE});
         gradientDrawable.setShape(1);
         linearLayout2.setBackground(gradientDrawable);
         linearLayout2.setGravity(17);
@@ -131,22 +133,36 @@ public class UserProfileActivity extends BaseActivity {
         this.tvBigName = textView2;
         textView2.setText("加载中...");
         this.tvBigName.setTextColor(-1);
-        this.tvBigName.setTextSize(26.0f);
+        this.tvBigName.setTextSize(22.0f);
         this.tvBigName.setTypeface(null, 1);
+        // 1.0.29：单行省略号，避免大字号档下把整行撑开/换行错位
+        this.tvBigName.setSingleLine(true);
+        this.tvBigName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         linearLayout3.addView(this.tvBigName);
         TextView textView3 = new TextView(this);
         this.tvAccount = textView3;
         textView3.setText("");
         this.tvAccount.setTextColor(UiKit.C_7788AA);
-        this.tvAccount.setTextSize(13.0f);
+        this.tvAccount.setTextSize(12.0f);
+        this.tvAccount.setSingleLine(true);
+        this.tvAccount.setEllipsize(android.text.TextUtils.TruncateAt.END);
         linearLayout3.addView(this.tvAccount);
         TextView textView4 = new TextView(this);
         this.tvSig = textView4;
         textView4.setText("");
         this.tvSig.setTextColor(UiKit.C_A1B4D8);
-        this.tvSig.setTextSize(15.0f);
+        this.tvSig.setTextSize(14.0f);
+        this.tvSig.setMaxLines(2);
+        this.tvSig.setEllipsize(android.text.TextUtils.TruncateAt.END);
         this.tvSig.setPadding(0, dp(6), 0, 0);
         linearLayout3.addView(this.tvSig);
+        // 1.0.29：玻璃透明后下层文字会透上来，给文字区加一个局部柔和底衬保证可读，
+        // 不盖整页（否则又回到「不透明板」）
+        GradientDrawable textShade = new GradientDrawable();
+        textShade.setColor(0x660A0E17);
+        textShade.setCornerRadius(dp(14));
+        linearLayout3.setBackground(textShade);
+        linearLayout3.setPadding(dp(12), dp(10), dp(10), dp(10));
         linearLayout.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
         loadUserInfo();
         return linearLayout;

@@ -561,15 +561,30 @@ public final class UiKit {
      * 就是「一返回就关闭」。这里显式把 HomeActivity 拉回栈顶。
      */
     public static void back(Activity a) {
+        if (a == null) { try { a = com.yuegchat.app.App.foreground(); } catch (Throwable ignored) {} }
         if (a == null || a.isFinishing()) return;
         try {
-            // 1.0.24：task root 返回时先确保主页已经起得来，再 finish；
-            // 否则 home 启动失败 + 立刻 finish 会直接把用户送回桌面
-            if (a.isTaskRoot() && !Router.home(a, null)) return;
+            // 1.0.29：task root 时先把主页拉回栈顶；home 失败再降级为普通启动，
+            // 只有两次都失败才放弃（绝不「home 失败还 finish」把用户送回桌面）
+            if (a.isTaskRoot()) {
+                boolean ok = Router.home(a, null);
+                if (!ok) ok = tryHomeFallback(a);
+                if (!ok) return;
+            }
             a.finish();
-        } catch (Throwable t) { AppLog.e("UiKit.back", t); try { a.finish(); } catch (Throwable ignored) {} }
+        } catch (Throwable t) {
+            AppLog.e("UiKit.back", t);
+            // 异常兜底也不直接 finish：先确保有页面承接
+            try { if (a.isTaskRoot() && !tryHomeFallback(a)) return; a.finish(); }
+            catch (Throwable ignored) {}
+        }
         try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
         catch (Throwable ignored) {}
+    }
+
+    private static boolean tryHomeFallback(Activity a) {
+        try { Router.go(a, com.yuegchat.app.activities.HomeActivity.class); return true; }
+        catch (Throwable t) { AppLog.e("UiKit.back.fallback", t); return false; }
     }
 
     /** 统一页面跳转：带动效偏好 */

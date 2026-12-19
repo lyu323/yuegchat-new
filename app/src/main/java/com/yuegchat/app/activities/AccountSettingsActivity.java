@@ -129,7 +129,7 @@ public class AccountSettingsActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
     public /* synthetic */ void m12x80ebcff6(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
@@ -230,7 +230,7 @@ public class AccountSettingsActivity extends BaseActivity {
             public void onSuccess() {
             }
         });
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: lambda$showChangeEmail$8$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
@@ -460,20 +460,12 @@ public class AccountSettingsActivity extends BaseActivity {
                 }
             });
         }
-        SessionManager.getInstance(this).logout();
         Toast.makeText(this, "账号已注销", 0).show();
-        Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
-        intent.setFlags(268468224);
-        com.yuegchat.app.core.Router.start(AccountSettingsActivity.this, intent);
-        finish();
+        com.yuegchat.app.core.Nav.logout(AccountSettingsActivity.this, LoginActivity.class);
     }
 
     private void logout() {
-        SessionManager.getInstance(this).logout();
-        Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
-        intent.setFlags(268468224);
-        com.yuegchat.app.core.Router.start(AccountSettingsActivity.this, intent);
-        finish();
+        com.yuegchat.app.core.Nav.logout(AccountSettingsActivity.this, LoginActivity.class);
     }
 
     private void addItem(String str, View.OnClickListener onClickListener) {

@@ -54,7 +54,7 @@ public class AddFriendActivity extends BaseActivity {
         bt.setTextColor(UiKit.accent(this));
         bt.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
         bt.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); }
         });
         UiKit.press(bt);
         back.addView(bt);
@@ -151,7 +151,7 @@ public class AddFriendActivity extends BaseActivity {
     public /* synthetic */ void m32x537cc4ff(DatabaseHelper databaseHelper, String str, String str2, String str3, DialogInterface dialogInterface, int i) {
         if (databaseHelper.addFriendRequest(str, str2, str3)) {
             toast("添加成功！");
-            finish();
+            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
         } else {
             toast("可能已经是好友");
         }

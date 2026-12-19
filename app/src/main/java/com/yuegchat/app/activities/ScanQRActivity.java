@@ -166,7 +166,7 @@ public class ScanQRActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-ScanQRActivity, reason: not valid java name */
     public /* synthetic */ void m115lambda$onCreate$2$comyuegchatappactivitiesScanQRActivity(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /** 启动 App 内置相机扫码（ZXing core 解码），不再依赖外部扫码应用 */
@@ -280,7 +280,7 @@ public class ScanQRActivity extends BaseActivity {
     public /* synthetic */ void m111lambda$addFriend$4$comyuegchatappactivitiesScanQRActivity(DatabaseHelper databaseHelper, String str, String str2, String str3, DialogInterface dialogInterface, int i) {
         if (databaseHelper.addFriendRequest(str, str2, str3)) {
             Toast.makeText(this, "添加成功！", 0).show();
-            finish();
+            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
         } else {
             Toast.makeText(this, "添加失败，可能已经是好友", 0).show();
         }

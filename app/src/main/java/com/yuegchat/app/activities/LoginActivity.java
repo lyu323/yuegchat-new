@@ -365,8 +365,7 @@ public class LoginActivity extends BaseActivity {
                 Toast.makeText(this, "登录成功", 0).show();
                 Intent intent = new Intent(this, (Class<?>) HomeActivity.class);
                 intent.setFlags(268468224);
-                com.yuegchat.app.core.Router.start(LoginActivity.this, intent);
-                finish();
+                if (com.yuegchat.app.core.Router.start(LoginActivity.this, intent)) finish();
                 return;
             }
             Toast.makeText(this, ApiClient.ERR_CONNECT, 1).show();
@@ -394,8 +393,7 @@ public class LoginActivity extends BaseActivity {
         Toast.makeText(this, "登录成功", 0).show();
         Intent intent = new Intent(this, (Class<?>) HomeActivity.class);
         intent.setFlags(268468224);
-        com.yuegchat.app.core.Router.start(LoginActivity.this, intent);
-        finish();
+        if (com.yuegchat.app.core.Router.start(LoginActivity.this, intent)) finish();
     }
 
     private EditText makeInput(String str) {

@@ -137,7 +137,7 @@ public class ForgotPasswordActivity extends BaseActivity {
             userByEmail.close();
             Toast.makeText(this, "密码重置成功，请登录", 0).show();
             com.yuegchat.app.core.Router.start(ForgotPasswordActivity.this, new Intent(this, (Class<?>) LoginActivity.class));
-            finish();
+            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
             return;
         }
         userByEmail.close();

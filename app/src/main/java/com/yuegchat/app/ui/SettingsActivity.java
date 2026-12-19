@@ -192,7 +192,7 @@ public class SettingsActivity extends BaseActivity {
         box.addView(about);
 
         TextView back = UiKit.primaryButton(this, "返回", new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(this, 24);

@@ -105,7 +105,7 @@ public class MomentsActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-MomentsActivity, reason: not valid java name */
     public /* synthetic */ void m91lambda$onCreate$0$comyuegchatappactivitiesMomentsActivity(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-MomentsActivity, reason: not valid java name */

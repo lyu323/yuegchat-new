@@ -125,6 +125,24 @@ public class App extends Application {
                     if (com.yuegchat.app.core.Router.home(app, b)) return;
                 } catch (Throwable ignored) {}
             }
+            // 1.0.29 深度排查：这是全工程唯一会把异常交给系统默认处理器（→ 杀进程 → 回桌面）
+            // 的路径。此前只要 crashLoop 计数超 3、home 恢复失败或 allowHomeRecovery 达上限，
+            // 就会走到这里，长时间使用后「点某个功能突然退出」几乎必然发生。
+            // 现在：只要主线程守卫已安装，一律不交回系统，改为重新武装守卫并就地留痕；
+            // 只有守卫尚未安装（Application 极早期 / so 加载前）才交给系统，避免无界面僵尸进程。
+            if (com.yuegchat.app.core.MainLooperGuard.installed()) {
+                try { com.yuegchat.app.core.MainLooperGuard.rearm(); } catch (Throwable ignored) {}
+                try {
+                    com.yuegchat.app.core.AppExecutors.main(new Runnable() {
+                        @Override public void run() {
+                            try { com.yuegchat.app.ui.UiKit.toast(app,
+                                    "已拦截异常，界面保持可用：" +
+                                    com.yuegchat.app.core.CrashLog.shortCause(ex)); } catch (Throwable ignored) {}
+                        }
+                    });
+                } catch (Throwable ignored) {}
+                return;
+            }
             if (previous != null) previous.uncaughtException(thread, ex);
         }
 
@@ -138,7 +156,8 @@ public class App extends Application {
                 int n = sp.getInt("count", 0);
                 if (now - last > 60000L) { n = 0; last = now; }
                 n++;
-                sp.edit().putLong("window_start", last).putInt("count", n).commit();
+                // apply() 异步落盘：崩溃路径上 commit() 同步写磁盘可能引发 ANR → 系统杀进程
+                sp.edit().putLong("window_start", last).putInt("count", n).apply();
                 return n > 3;
             } catch (Throwable t) { return true; }
         }

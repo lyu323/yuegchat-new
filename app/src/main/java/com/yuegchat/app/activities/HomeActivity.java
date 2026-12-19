@@ -356,8 +356,9 @@ public class HomeActivity extends BaseActivity {
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        this.drawerName = UiKit.text(this, "加载中...", 24, UiKit.C_FFFFFF);
+        this.drawerName = UiKit.text(this, "加载中...", 21, UiKit.C_FFFFFF);
         this.drawerName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        this.drawerName.setMaxLines(1);
         this.drawerName.setSingleLine(true);
         this.drawerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameRow.addView(this.drawerName);
@@ -373,8 +374,11 @@ public class HomeActivity extends BaseActivity {
         vipTag.setLayoutParams(vlp);
         nameRow.addView(vipTag);
         who.addView(nameRow);
-        TextView brand = UiKit.text(this, "YuegChat账号", 13, UiKit.TEXT_SUB);
+        TextView brand = UiKit.text(this, "YuegChat账号", 12, UiKit.TEXT_SUB);
         brand.setPadding(0, dp(4), 0, 0);
+        // 1.0.29：单行省略，避免窄抽屉里「YuegChat账 / 号」折行
+        brand.setSingleLine(true);
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
         who.addView(brand);
         head.addView(who, new LinearLayout.LayoutParams(0, -2, 1f));
         // 头像行 → 个人资料页（1.0.17 重写抽屉时漏挂，导致 UserProfileActivity 进不去）
@@ -389,9 +393,10 @@ public class HomeActivity extends BaseActivity {
         sigRow.setOrientation(LinearLayout.HORIZONTAL);
         sigRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         sigRow.setPadding(0, dp(18), 0, dp(14));
-        this.drawerSig = UiKit.text(this, "", 20, UiKit.C_FFFFFF);
+        // 1.0.29：签名改两行省略，不再把「这个人很懒，什么…」砍得只剩几个字
+        this.drawerSig = UiKit.text(this, "", 16, UiKit.C_FFFFFF);
         this.drawerSig.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        this.drawerSig.setSingleLine(true);
+        this.drawerSig.setMaxLines(2);
         this.drawerSig.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sigRow.addView(this.drawerSig, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView edit = new TextView(this);
@@ -579,11 +584,11 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$buildDrawer$9$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m70lambda$buildDrawer$9$comyuegchatappactivitiesHomeActivity(View view) {
-        SessionManager.getInstance(this).logout();
-        Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
-        intent.setFlags(268468224);
-        com.yuegchat.app.core.Router.start(HomeActivity.this, intent);
-        finish();
+        // 1.0.29 深度排查真凶：旧值 268468224 = NEW_TASK|CLEAR_TASK，
+        // 抽屉点「退出登录」会先清空整个任务栈，目标页稍慢/失败就直接掉回桌面，
+        // 且后面还无条件 finish() —— 长时间使用后「点一下莫名退出」的高频路径。
+        // 统一走已修好的 Nav.logout（CLEAR_TOP + Router 兜底 + 成功才收尾）。
+        com.yuegchat.app.core.Nav.logout(HomeActivity.this, LoginActivity.class);
     }
 
     private void addDrawerItem(LinearLayout linearLayout, String str, View.OnClickListener onClickListener) {
@@ -1332,48 +1337,292 @@ public class HomeActivity extends BaseActivity {
         }
     }
 
+    /** 1.0.29：联系人页仿 QQ 分组导航（图四） */
+    private int contactTab = 0;          // 0 分组 / 1 好友 / 2 群聊 / 3 频道 / 4 机器人 / 5 设备
+    private boolean contactFoldFriends = false, contactFoldStar = false;
+    private String contactQuery = "";
+
     private void refreshFriendsList() {
         this.contactLayout.removeAllViews();
-        Cursor friends = DatabaseHelper.getInstance(this).getFriends(this.currentAccount);
-        if (friends.getCount() == 0) {
-            LinearLayout linearLayout = new LinearLayout(this);
-            linearLayout.setOrientation(1);
-            linearLayout.setGravity(17);
-            linearLayout.setPadding(0, 80, 0, 0);
-            TextView textView = new TextView(this);
-            textView.setText("暂无好友\n快去添加好友吧");
-            textView.setTextColor(UiKit.C_66FFFFFF);
-            textView.setTextSize(14.0f);
-            textView.setGravity(17);
-            linearLayout.addView(textView);
-            TextView textView2 = new TextView(this);
-            textView2.setText("＋ 添加好友");
-            textView2.setTextColor(UiKit.C_0A0E17);
-            textView2.setTextSize(15.0f);
-            textView2.setTypeface(null, 1);
-            textView2.setPadding(40, 18, 40, 18);
-            textView2.setBackground(makeGradient());
-            textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda2
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
-                    HomeActivity.this.m77x2a11f509(view);
+        try {
+            buildContactsHeader();
+            buildContactsTabs();
+            buildContactsBody();
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("refreshFriendsList", t);
+            this.contactLayout.addView(com.yuegchat.app.ui.UiKit.empty(this,
+                    com.yuegchat.app.core.Icons.CONTACTS, "联系人加载失败", "可下拉刷新或重进页面"));
+        }
+    }
+
+    /** 页内标题 + 搜索框 + 推荐条 + 新朋友/群通知 */
+    private void buildContactsHeader() {
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        titleRow.setPadding(dp(20), dp(16), dp(20), dp(8));
+        TextView title = com.yuegchat.app.ui.UiKit.text(this, "联系人", 20, UiKit.C_FFFFFF);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.ImageView add = com.yuegchat.app.core.Icons.view(this,
+                com.yuegchat.app.core.Icons.ADD, 22, com.yuegchat.app.ui.UiKit.accent(this));
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.core.Router.go(HomeActivity.this, "add_friend");
+            }
+        });
+        titleRow.addView(add);
+        this.contactLayout.addView(titleRow);
+
+        // 搜索框：点击后输入关键字即时过滤本地好友/群
+        TextView search = com.yuegchat.app.ui.UiKit.text(this, "🔍  搜索", 14, UiKit.C_868FB8);
+        search.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        search.setPadding(dp(18), dp(12), dp(18), dp(12));
+        search.setBackground(com.yuegchat.app.ui.UiKit.round(UiKit.C_141A26, 12, this));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.setMargins(dp(16), dp(6), dp(16), dp(10));
+        search.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showContactSearch(); }
+        });
+        com.yuegchat.app.ui.UiKit.press(search);
+        this.contactLayout.addView(search, slp);
+
+        // 推荐开启条（可关闭）
+        if (!com.yuegchat.app.ui.UiKit.prefs(this).getBoolean("contact_tip_closed", false)) {
+            LinearLayout tip = new LinearLayout(this);
+            tip.setOrientation(LinearLayout.HORIZONTAL);
+            tip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            tip.setPadding(dp(18), dp(10), dp(14), dp(10));
+            TextView tv = com.yuegchat.app.ui.UiKit.text(this,
+                    "开启推荐，发现可能认识的人。", 13, UiKit.C_868FB8);
+            tip.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView go = com.yuegchat.app.ui.UiKit.text(this, "开启", 13,
+                    com.yuegchat.app.ui.UiKit.accent(this));
+            go.setPadding(dp(10), dp(4), dp(10), dp(4));
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    com.yuegchat.app.ui.UiKit.toast(HomeActivity.this, "本地版无推荐服务，可用「加好友 / 群」按账号添加");
                 }
             });
-            LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
-            layoutParams.topMargin = 24;
-            linearLayout.addView(textView2, layoutParams);
-            this.contactLayout.addView(linearLayout);
+            tip.addView(go);
+            TextView close = com.yuegchat.app.ui.UiKit.text(this, "✕", 14, UiKit.C_868FB8);
+            close.setPadding(dp(10), dp(4), dp(4), dp(4));
+            close.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    com.yuegchat.app.ui.UiKit.prefs(HomeActivity.this)
+                            .edit().putBoolean("contact_tip_closed", true).apply();
+                    refreshFriendsList();
+                }
+            });
+            tip.addView(close);
+            this.contactLayout.addView(tip);
         }
-        while (friends != null && friends.moveToNext()) {
-            String string = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
-            String string2 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            String string3 = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
-            if (string3 == null || string3.isEmpty()) {
-                string3 = "这个人很懒，什么都没写";
+
+        addContactEntry("新朋友", com.yuegchat.app.core.Icons.ADD, "加好友 / 群", "add_friend");
+        addContactEntry("群通知", com.yuegchat.app.core.Icons.GROUP, "本地群聊", "group");
+    }
+
+    private void addContactEntry(String label, String icon, String sub, final String route) {
+        LinearLayout row = com.yuegchat.app.ui.UiKit.iconRow(this, icon, label, sub, null,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.core.Router.go(HomeActivity.this, route);
+                    }
+                });
+        this.contactLayout.addView(row);
+        View sep = new View(this);
+        sep.setBackgroundColor(UiKit.C_1E2838);
+        this.contactLayout.addView(sep, new LinearLayout.LayoutParams(-1, 1));
+    }
+
+    /** 分组 / 好友 / 群聊 / 频道 / 机器人 / 设备 六个 tab（横向等权） */
+    private void buildContactsTabs() {
+        final String[] tabs = {"分组", "好友", "群聊", "频道", "机器人", "设备"};
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(8), dp(6), dp(8), dp(6));
+        for (int i = 0; i < tabs.length; i++) {
+            final int idx = i;
+            TextView t = com.yuegchat.app.ui.UiKit.text(this, tabs[i], 14,
+                    i == contactTab ? com.yuegchat.app.ui.UiKit.accent(this) : UiKit.C_868FB8);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setTypeface(i == contactTab ? android.graphics.Typeface.DEFAULT_BOLD
+                    : android.graphics.Typeface.DEFAULT);
+            t.setPadding(dp(4), dp(9), dp(4), dp(9));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { contactTab = idx; refreshFriendsList(); }
+            });
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        this.contactLayout.addView(row);
+        View line = new View(this);
+        line.setBackgroundColor(com.yuegchat.app.ui.UiKit.accent(this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(2));
+        this.contactLayout.addView(line, lp);
+    }
+
+    private void buildContactsBody() {
+        if (contactTab >= 3) {
+            this.contactLayout.addView(com.yuegchat.app.ui.UiKit.empty(this,
+                    com.yuegchat.app.core.Icons.TOOLBOX,
+                    "暂无" + new String[]{"", "", "", "频道", "机器人", "设备"}[contactTab],
+                    "本地版不接入云端目录服务"));
+            return;
+        }
+        Cursor friends = null;
+        try { friends = DatabaseHelper.getInstance(this).getFriends(this.currentAccount); }
+        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("getFriends", t); }
+        int total = friends == null ? 0 : friends.getCount();
+        int star = 0;
+        try {
+            com.yuegchat.app.utils.ChatStore cs = com.yuegchat.app.utils.ChatStore.get(this);
+            if (friends != null) {
+                int ci = friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID);
+                int pos = friends.getPosition();
+                friends.moveToFirst();
+                while (!friends.isAfterLast()) {
+                    try { if (cs.pinned(friends.getString(ci))) star++; } catch (Throwable ignored) {}
+                    friends.moveToNext();
+                }
+                friends.moveToPosition(pos < 0 ? -1 : pos);
             }
-            this.contactLayout.addView(makeContactItem(string2, string3, 0L, string));
+        } catch (Throwable ignored) {}
+
+        if (contactTab == 2) { buildGroupList(); if (friends != null) friends.close(); return; }
+
+        if (contactTab == 1) {
+            // 好友 tab：平铺全部
+            if (total == 0) { emptyContact(); if (friends != null) friends.close(); return; }
+            while (friends != null && friends.moveToNext()) {
+                addFriendRow(friends);
+            }
+            if (friends != null) friends.close();
+            return;
         }
-        friends.close();
+
+        // 分组 tab：特别关心 / 我的好友 两个可折叠分组
+        addFoldGroup("特别关心", star + "/1", com.yuegchat.app.core.Icons.COLLECTION,
+                contactFoldStar, new View.OnClickListener() {
+                    @Override public void onClick(View v) { contactFoldStar = !contactFoldStar; refreshFriendsList(); }
+                });
+        if (!contactFoldStar && friends != null) {
+            int ci = friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID);
+            int pos = friends.getPosition();
+            friends.moveToPosition(-1);
+            while (friends.moveToNext()) {
+                try {
+                    if (com.yuegchat.app.utils.ChatStore.get(HomeActivity.this)
+                            .pinned(friends.getString(ci))) addFriendRow(friends);
+                } catch (Throwable ignored) {}
+            }
+            friends.moveToPosition(pos);
+        }
+        addFoldGroup("我的好友", total + "/131", com.yuegchat.app.core.Icons.FRIENDS,
+                contactFoldFriends, new View.OnClickListener() {
+                    @Override public void onClick(View v) { contactFoldFriends = !contactFoldFriends; refreshFriendsList(); }
+                });
+        if (!contactFoldFriends) {
+            if (total == 0) emptyContact();
+            else if (friends != null) {
+                friends.moveToPosition(-1);
+                while (friends.moveToNext()) addFriendRow(friends);
+            }
+        }
+        if (friends != null) friends.close();
+    }
+
+    private void addFoldGroup(String name, String count, String icon, boolean folded,
+                              View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(18), dp(14), dp(18), dp(14));
+        TextView arrow = com.yuegchat.app.ui.UiKit.text(this, folded ? "▸" : "▾", 13,
+                com.yuegchat.app.ui.UiKit.accent(this));
+        row.addView(arrow);
+        row.addView(com.yuegchat.app.core.Icons.view(this, icon, 18,
+                com.yuegchat.app.ui.UiKit.accent(this)));
+        TextView tv = com.yuegchat.app.ui.UiKit.text(this, name, 15, UiKit.C_FFFFFF);
+        tv.setPadding(dp(10), 0, 0, 0);
+        tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        row.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView c = com.yuegchat.app.ui.UiKit.text(this, count, 12, UiKit.C_868FB8);
+        row.addView(c);
+        row.setOnClickListener(click);
+        com.yuegchat.app.ui.UiKit.press(row);
+        this.contactLayout.addView(row);
+    }
+
+    private void addFriendRow(Cursor friends) {
+        try {
+            String id = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
+            String name = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_USERNAME));
+            String sig = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
+            if (sig == null || sig.isEmpty()) sig = "这个人很懒，什么都没写";
+            if (contactQuery != null && contactQuery.length() > 0
+                    && !(name != null && name.contains(contactQuery))
+                    && !(id != null && id.contains(contactQuery))) return;
+            this.contactLayout.addView(makeContactItem(name, sig, 0L, id));
+        } catch (Throwable ignored) {}
+    }
+
+    private void buildGroupList() {
+        Cursor groups = null;
+        try { groups = com.yuegchat.app.data.DataHub.get(this).groups(); }
+        catch (Throwable ignored) {}
+        int n = groups == null ? 0 : groups.getCount();
+        addFoldGroup("我的群聊", String.valueOf(n), com.yuegchat.app.core.Icons.GROUP,
+                false, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.core.Router.go(HomeActivity.this, "group");
+                    }
+                });
+        if (n == 0) {
+            this.contactLayout.addView(com.yuegchat.app.ui.UiKit.empty(this,
+                    com.yuegchat.app.core.Icons.GROUP, "暂无群聊", "可在「本地群聊」创建或按群号加入"));
+        }
+        if (groups != null) groups.close();
+    }
+
+    private void emptyContact() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(17);
+        l.setPadding(0, dp(48), 0, dp(24));
+        TextView tv = com.yuegchat.app.ui.UiKit.text(this, "暂无好友\n快去添加好友吧", 14, UiKit.C_66FFFFFF);
+        tv.setGravity(17);
+        l.addView(tv);
+        TextView b = com.yuegchat.app.ui.UiKit.text(this, "＋ 添加好友", 15, UiKit.C_0A0E17);
+        b.setTypeface(null, 1);
+        b.setPadding(40, 18, 40, 18);
+        b.setBackground(makeGradient());
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.core.Router.go(HomeActivity.this, "add_friend");
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = 24;
+        l.addView(b, lp);
+        this.contactLayout.addView(l);
+    }
+
+    private void showContactSearch() {
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setHint("输入好友名或账号");
+        et.setTextColor(UiKit.C_FFFFFF);
+        et.setHintTextColor(UiKit.C_868FB8);
+        et.setBackground(com.yuegchat.app.ui.UiKit.round(UiKit.C_1C2333, 10, this));
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        com.yuegchat.app.ui.CyberDialog.custom(this, com.yuegchat.app.core.Icons.SEARCH,
+                "搜索联系人", et, "搜索", new Runnable() {
+                    @Override public void run() {
+                        contactQuery = et.getText().toString().trim();
+                        refreshFriendsList();
+                    }
+                }, "清空", new Runnable() {
+                    @Override public void run() { contactQuery = ""; refreshFriendsList(); }
+                }, "取消", null);
     }
 
     /* renamed from: lambda$refreshFriendsList$25$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */

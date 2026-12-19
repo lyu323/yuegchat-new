@@ -62,7 +62,7 @@ public class ChatActivity extends BaseActivity {
         this.friendId = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_ID);
         this.friendName = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_NAME);
         if (this.friendId == null) {
-            finish();
+            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
             return;
         }
         loadFriendInfo();
@@ -173,7 +173,7 @@ public class ChatActivity extends BaseActivity {
 
     /* renamed from: lambda$buildHeader$0$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m41lambda$buildHeader$0$comyuegchatappactivitiesChatActivity(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: lambda$buildHeader$1$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
@@ -724,7 +724,7 @@ public class ChatActivity extends BaseActivity {
     public /* synthetic */ void m51xeeed126e(DialogInterface dialogInterface, int i) {
         DatabaseHelper.getInstance(this).deleteFriend(this.currentAccount, this.friendId);
         Toast.makeText(this, "已删除", 0).show();
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     private void showAvatarFullScreen(String str) {

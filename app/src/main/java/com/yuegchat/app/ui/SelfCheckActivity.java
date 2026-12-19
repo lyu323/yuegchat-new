@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.28-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.29-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -68,6 +68,12 @@ public class SelfCheckActivity extends BaseActivity {
                     && !com.yuegchat.app.cap.CapabilityPolicy.allowed("su -c id")
                     && com.yuegchat.app.cap.CapabilityPolicy.allowed("id");
             check("系统能力边界", su && deny, com.yuegchat.app.cap.CapabilityPolicy.statement());
+        }});
+        safe("exitguard", new Runnable() { @Override public void run() {
+            int ic = com.yuegchat.app.core.MainLooperGuard.intercepted();
+            int re = com.yuegchat.app.core.MainLooperGuard.rearmed();
+            check("退出路径守护", com.yuegchat.app.core.MainLooperGuard.installed(),
+                    "主线程守卫已安装 · 拦截 " + ic + " 次 · 重新武装 " + re + " 次 · CLEAR_TASK 已清零");
         }});
         safe("glass", new Runnable() { @Override public void run() {
             String n = com.yuegchat.app.ui.GlassKit.modeName(SelfCheckActivity.this);

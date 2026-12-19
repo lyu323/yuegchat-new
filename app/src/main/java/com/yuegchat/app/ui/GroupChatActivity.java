@@ -35,7 +35,7 @@ public class GroupChatActivity extends BaseActivity {
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         gid = getIntent().getStringExtra("group_id");
         gname = getIntent().getStringExtra("group_name");
-        if (gid == null || gid.isEmpty()) { finish(); return; }
+        if (gid == null || gid.isEmpty()) { com.yuegchat.app.ui.UiKit.back(this); return; }
         if (gname == null || gname.isEmpty()) gname = gid;
         account = SessionManager.getInstance(this).getAccountId();
         db = DatabaseHelper.getInstance(this);

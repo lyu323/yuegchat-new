@@ -76,7 +76,7 @@ public class BackupRestoreActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-BackupRestoreActivity, reason: not valid java name */
     public /* synthetic */ void m33xcc3126b2(View view) {
-        finish();
+        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
     }
 
     /* renamed from: com.yuegchat.app.activities.BackupRestoreActivity$1, reason: invalid class name */

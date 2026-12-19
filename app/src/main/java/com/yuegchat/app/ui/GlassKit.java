@@ -43,7 +43,8 @@ public final class GlassKit {
     private static final String KEY = "glass_mode";
     private static final List<WeakReference<FrostDrawable>> LIVE =
             new ArrayList<WeakReference<FrostDrawable>>();
-    private static final long FRAME_MS = 32L;
+    // 1.0.29：24fps，降低光带/光斑的闪烁感（用户反馈「过于晃眼」）
+    private static final long FRAME_MS = 42L;
 
     private GlassKit() {}
 
@@ -227,6 +228,7 @@ public final class GlassKit {
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint blob = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint scatter = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final Path clip = new Path();
         private int mode = FROST;
@@ -245,6 +247,7 @@ public final class GlassKit {
             edge.setStyle(Paint.Style.STROKE);
             blob.setStyle(Paint.Style.FILL);
             band.setStyle(Paint.Style.FILL);
+            scatter.setStyle(Paint.Style.FILL);
             configure(c, mode, animate);
         }
 
@@ -260,7 +263,7 @@ public final class GlassKit {
             if (animator != null) return;
             animate = true;
             animator = ValueAnimator.ofFloat(0f, 1f);
-            animator.setDuration(mode == DYNAMIC ? 3600L : mode == AURORA ? 4400L : 5600L);
+            animator.setDuration(mode == DYNAMIC ? 9000L : mode == AURORA ? 11000L : 9000L);
             animator.setRepeatCount(ValueAnimator.INFINITE);
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
@@ -302,22 +305,42 @@ public final class GlassKit {
             // 底层：半透明暗色渐变（毛玻璃"雾化"感）
             int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
             // 1.0.28：底色改半透明（旧版 0xE2/0xD6 几乎实色，挡死下层 → 没有玻璃感）
-            int base = mode == FROST ? 0x92141A26 : 0x84121A2E;
-            int mist = (int) (0x18 + 0x20 * strength);
+            int base = mode == FROST ? 0x8A1B2231 : 0x7E18202E;
+            int mist = (int) (0x16 + 0x18 * strength);
             fill.setShader(new LinearGradient(0, 0, w, h,
-                    Color.argb(Math.min(0xA0, mist + 0x2C), 0x16, 0x1D, 0x2E),
+                    Color.argb(Math.min(0x88, mist + 0x24), 0x1B, 0x22, 0x31),
                     base, Shader.TileMode.CLAMP));
             canvas.drawRect(rect, fill);
             fill.setShader(null);
+
+            // 1.0.29 散射模糊层：纯 Canvas 拿不到下层像素做真高斯模糊，
+            // 用「多层大半径、低对比的冷灰白径向渐变」把背景色块均匀化、边界柔化，
+            // 视觉上接近图三系统毛玻璃那种「背景被虚化 + 一层灰白雾」的观感。
+            // 层数固定 3，不随动画帧变化，24fps 下开销可控。
+            int scatAlpha = mode == FROST ? 0x22 : 0x18;
+            for (int i = 0; i < 3; i++) {
+                float px = w * (0.2f + 0.3f * i), py = h * (0.25f + 0.25f * (i % 2));
+                float rad = Math.max(w, h) * (0.72f + 0.12f * i);
+                scatter.setShader(new RadialGradient(px, py, rad,
+                        Color.argb(scatAlpha, 0xE6, 0xEE, 0xF6),
+                        Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                canvas.drawRect(rect, scatter);
+            }
+            scatter.setShader(null);
+            // 磨砂颗粒：极淡的横向细线，模拟散射质感，不用随机噪声避免每帧抖动
+            scatter.setColor(Color.argb(0x0A, 0xFF, 0xFF, 0xFF));
+            for (float y = 0; y < h; y += 6f) canvas.drawRect(0, y, w, y + 0.6f, scatter);
 
             float t = phase * (float) (Math.PI * 2);
             if (mode == LIQUID || mode == DYNAMIC || mode == AURORA) {
                 // 液态光斑：沿不同相位漂移；极光档用多色相循环，观感更丰富但不脏
                 int count = mode == AURORA ? 4 : 3;
                 for (int i = 0; i < count; i++) {
-                    float px = w * (0.5f + 0.36f * (float) Math.cos(t + i * 2.1f));
-                    float py = h * (0.5f + 0.42f * (float) Math.sin(t * (i == 1 ? 1.3f : 0.8f) + i));
-                    float rad = Math.max(w, h) * (0.34f + 0.06f * (float) Math.sin(t + i));
+                    // 1.0.29：漂移幅度与速度都收一半，避免大面积亮块来回扫造成晃眼
+                    float tt = t * 0.5f;
+                    float px = w * (0.5f + 0.22f * (float) Math.cos(tt + i * 2.1f));
+                    float py = h * (0.5f + 0.24f * (float) Math.sin(tt * (i == 1 ? 1.3f : 0.8f) + i));
+                    float rad = Math.max(w, h) * (0.40f + 0.03f * (float) Math.sin(tt + i));
                     int cr, cg, cb;
                     if (mode == AURORA) {
                         float hue = (phase * 360f + i * 85f) % 360f;
@@ -328,7 +351,7 @@ public final class GlassKit {
                         cr = (ar + 0xE8) / 2; cg = (ag + 0xF4) / 2; cb = (ab + 0xFF) / 2;
                     }
                     blob.setShader(new RadialGradient(px, py, rad,
-                            Color.argb((int) ((i == 0 ? 46 : 28) * strength), cr, cg, cb),
+                            Color.argb((int) ((i == 0 ? 22 : 12) * strength), cr, cg, cb),
                             Color.TRANSPARENT, Shader.TileMode.CLAMP));
                     canvas.drawRect(rect, blob);
                 }
@@ -338,32 +361,32 @@ public final class GlassKit {
                 // 极光流光：三条斜向渐变光带缓慢横移
                 for (int i = 0; i < 3; i++) {
                     float off = w * ((phase + i * 0.33f) % 1f) - w * 0.25f;
-                    band.setShader(new LinearGradient(off - w * 0.18f, 0, off + w * 0.18f, h,
-                            Color.TRANSPARENT, Color.argb(20, ar, ag, ab), Shader.TileMode.CLAMP));
+                    band.setShader(new LinearGradient(off - w * 0.22f, 0, off + w * 0.22f, h,
+                            Color.TRANSPARENT, Color.argb(7, ar, ag, ab), Shader.TileMode.CLAMP));
                     canvas.drawRect(rect, band);
                 }
                 band.setShader(null);
             }
             if (mode == DYNAMIC) {
                 // 流动光带 + 扫描线（叠加而非重绘整屏）
-                float y = h * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t)));
+                float y = h * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t * 0.5f)));
                 band.setShader(new LinearGradient(0, y - h * 0.12f, 0, y + h * 0.12f,
-                        Color.TRANSPARENT, Color.argb((int) (26 * strength), ar, ag, ab),
+                        Color.TRANSPARENT, Color.argb((int) (6 * strength), ar, ag, ab),
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(rect, band);
                 band.setShader(null);
-                band.setColor(Color.argb(18, 0xFF, 0xFF, 0xFF));
+                band.setColor(Color.argb(5, 0xFF, 0xFF, 0xFF));
                 canvas.drawRect(0, y, w, y + 1.2f, band);
             }
 
             // 顶部高光 + 细描边（玻璃边缘）
             edge.setShader(new LinearGradient(0, 0, w, 0,
-                    Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(58, ar, ag, ab),
+                    Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(22, ar, ag, ab),
                     Shader.TileMode.CLAMP));
             edge.setStrokeWidth(2.2f);
             canvas.drawLine(r, 1.2f, w - r, 1.2f, edge);
             edge.setShader(null);
-            edge.setColor(Color.argb(46, ar, ag, ab));
+            edge.setColor(Color.argb(20, ar, ag, ab));
             edge.setStrokeWidth(1.4f);
             canvas.drawRoundRect(rect, r, r, edge);
             canvas.restore();

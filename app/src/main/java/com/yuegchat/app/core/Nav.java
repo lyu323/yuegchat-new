@@ -89,10 +89,13 @@ public final class Nav {
         if (a == null || login == null) return;
         try { com.yuegchat.app.utils.SessionManager.getInstance(a).logout(); } catch (Throwable ignored) {}
         try {
+            // 1.0.29 深度排查：CLEAR_TASK 会先清空整个任务栈，一旦目标页没起来就直接掉回桌面；
+            // 且旧版是裸 startActivity + 无条件 finish，异常时同样表现成「点一下就退出」。
+            // 改为 CLEAR_TOP|SINGLE_TOP + Router 安全启动，只有确认启动成功才收尾。
             Intent i = new Intent(a, login);
-            i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            a.startActivity(i);
-            a.finish();
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (!Router.start(a, i)) { UiKit.toast(a, "退出失败，请重试"); return; }
+            try { UiKit.back(a); } catch (Throwable ignored) {}
         } catch (Throwable t) { AppLog.e("Nav.logout", t); UiKit.toast(a, "退出失败"); }
     }
 }
