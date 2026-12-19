@@ -28,11 +28,11 @@ public class SelfCheckActivity extends BaseActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        UiKit.Screen s = UiKit.screen(this, "架构自检", "运行时逐项校验底座、协议、身份、信任域与组件");
+        UiKit.Screen s = UiKit.screen(SelfCheckActivity.this, "架构自检", "运行时逐项校验底座、协议、身份、信任域与组件");
         box = s.box;
-        box.addView(UiKit.section(this, "检查结果"));
+        box.addView(UiKit.section(SelfCheckActivity.this, "检查结果"));
         run();
-        box.addView(UiKit.primaryButton(this, "复制自检报告", new View.OnClickListener() {
+        box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.13-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
@@ -45,7 +45,7 @@ public class SelfCheckActivity extends BaseActivity {
         String line = (ok ? "✔ " : "✘ ") + name + " — " + detail;
         lines.add(line);
         try {
-            box.addView(UiKit.iconRow(this, ok ? Icons.SECURE : Icons.SETTINGS,
+            box.addView(UiKit.iconRow(SelfCheckActivity.this, ok ? Icons.SECURE : Icons.SETTINGS,
                     name, detail, ok ? "通过" : "异常", null));
         } catch (Throwable t) { AppLog.e("SelfCheck.check", t); }
     }
@@ -65,7 +65,7 @@ public class SelfCheckActivity extends BaseActivity {
             check("core 底座", ok == cls.length, ok + "/" + cls.length + " 个类可加载");
         }});
         safe("xmlui", new Runnable() { @Override public void run() {
-            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
+            boolean ok = XmlUi.row(SelfCheckActivity.this) != null && XmlUi.screen(SelfCheckActivity.this) != null && XmlUi.tab(SelfCheckActivity.this) != null;
             check("布局 inflate", ok, "行 / 页面骨架 / tab 均可实例化");
         }});
         safe("icons", new Runnable() { @Override public void run() {
@@ -77,11 +77,11 @@ public class SelfCheckActivity extends BaseActivity {
             check("统一路由", n >= 25, n + " 条路由登记");
         }});
         safe("identity", new Runnable() { @Override public void run() {
-            String d = Identity.describe(this);
+            String d = Identity.describe(SelfCheckActivity.this);
             check("稳定身份", d.contains("yg"), d);
         }});
         safe("envelope", new Runnable() { @Override public void run() {
-            String raw = Envelope.message(this, "自检消息").encode();
+            String raw = Envelope.message(SelfCheckActivity.this, "自检消息").encode();
             Envelope e = Envelope.parse(raw);
             boolean ok = e != null && "自检消息".equals(e.payload) && !e.msgId.isEmpty();
             check("版本化信封", ok, ok ? "YGE1 往返成功，msgId=" + e.msgId : "解析失败");
@@ -92,13 +92,13 @@ public class SelfCheckActivity extends BaseActivity {
             check("消息去重", a && !b, "同一 msgId 第二次被拦截");
         }});
         safe("handshake", new Runnable() { @Override public void run() {
-            String o = Handshake.offer(this, "ygSELFCHECK0001");
-            String a = Handshake.ack(this, "ygSELFCHECK0001");
+            String o = Handshake.offer(SelfCheckActivity.this, "ygSELFCHECK0001");
+            String a = Handshake.ack(SelfCheckActivity.this, "ygSELFCHECK0001");
             check("密钥协商", Handshake.isOffer(o) && Handshake.isAck(a), "offer/ack 信封可生成");
         }});
         safe("policy", new Runnable() { @Override public void run() {
-            boolean local = ActionPolicy.check(this, "com.yuegchat.terminal", "local");
-            boolean remote = ActionPolicy.check(this, "com.yuegchat.terminal", "remote");
+            boolean local = ActionPolicy.check(SelfCheckActivity.this, "com.yuegchat.terminal", "local");
+            boolean remote = ActionPolicy.check(SelfCheckActivity.this, "com.yuegchat.terminal", "remote");
             check("插件信任域", local && !remote,
                     ActionPolicy.whitelistSize() + " 个白名单动作；远程来源高权限动作被拒");
         }});
@@ -114,8 +114,8 @@ public class SelfCheckActivity extends BaseActivity {
             check("组件注册", n >= 30, n + " 个 Activity 已注册");
         }});
         safe("notify", new Runnable() { @Override public void run() {
-            check("通知权限", UiKit.notificationGranted(this),
-                    UiKit.notificationGranted(this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
+            check("通知权限", UiKit.notificationGranted(SelfCheckActivity.this),
+                    UiKit.notificationGranted(SelfCheckActivity.this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
         }});
         safe("crashlog", new Runnable() { @Override public void run() {
             boolean exists = new java.io.File(getFilesDir(), com.yuegchat.app.App.CRASH_FILE).exists();
