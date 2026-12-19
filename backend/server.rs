@@ -4,7 +4,7 @@
 //!
 //! 与 App 内置协议兼容：HTTP 47832 (/api/status|/api/peers|/api/messages|POST /api/message|
 //! /api/friend|/api/ack|/api/health) + TCP 47833 行协议 (hello/msg/ping/peers)。
-//! YG2: / SECURE2: / YGE1: 密文与信封原样透传，后端只按 msgId 去重、按 to 路由、不解密。
+//! YG2: / SECURE3: / SECURE2: / YGE1: 密文与信封原样透传，后端只按 msgId 去重、按 to 路由、不解密。
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
@@ -86,14 +86,14 @@ fn field(s: &str, key: &str) -> String {
 }
 
 fn crypto_of(text: &str) -> String {
-    for p in ["YG2:", "SECURE2:", "SECURE1:"] {
+    for p in ["YG2:", "SECURE3:", "SECURE2:", "SECURE1:"] {
         if text.starts_with(p) { return p.trim_end_matches(':').to_string(); }
     }
     "none".to_string()
 }
 
 fn summarize(text: &str) -> String {
-    for p in ["YG2:", "SECURE2:", "SECURE1:", "YGE1:", "YUEGSEC:"] {
+    for p in ["YG2:", "SECURE3:", "SECURE2:", "SECURE1:", "YGE1:", "YUEGSEC:"] {
         if text.starts_with(p) { return format!("{}… [{} 字, 不解密]", p, text.len()); }
     }
     if text.len() > 24 { format!("{}…", &text[..24]) } else { text.to_string() }
@@ -310,7 +310,7 @@ fn status_json(st: &Shared) -> String {
     let enc = g.msgs.iter().filter(|m| m.crypto != "none").count();
     let ok = g.msgs.iter().filter(|m| m.delivered).count();
     let pending = g.msgs.len() - ok;
-    format!("{{\"ok\":true,\"service\":\"{}\",\"uptime\":{},\"http_port\":{},\"tcp_port\":{},\"auth\":{},\"ttl_seconds\":{},\"accounts\":{},\"tcp_connections\":{},\"messages\":{},\"queue_pending\":{},\"delivery_ok\":{},\"delivery_fail\":{},\"ewma_ms\":0.0,\"rate_60s\":{},\"crypto_total\":{},\"crypto_recent\":{},\"crypto\":\"YG2/SECURE2 原样透传(不解密)\"}}",
+    format!("{{\"ok\":true,\"service\":\"{}\",\"uptime\":{},\"http_port\":{},\"tcp_port\":{},\"auth\":{},\"ttl_seconds\":{},\"accounts\":{},\"tcp_connections\":{},\"messages\":{},\"queue_pending\":{},\"delivery_ok\":{},\"delivery_fail\":{},\"ewma_ms\":0.0,\"rate_60s\":{},\"crypto_total\":{},\"crypto_recent\":{},\"crypto\":\"YG2/SECURE3/SECURE2 原样透传(不解密)\"}}",
         VERSION, now.saturating_sub(g.started) / 1000, g.http_port, g.tcp_port, !g.token.is_empty(), g.ttl,
         g.peers.len(), g.conns.len(), g.msgs.len(), pending, ok, pending,
         recent, enc, enc_recent)

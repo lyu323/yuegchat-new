@@ -21,7 +21,7 @@ YUegChat 局域网消息中心（零第三方依赖，Python 3.8+ 直接运行�
   GET|POST /api/config  查看 / 修改离线队列 TTL
   POST /api/clear    清空已投递消息（保留未投递队列）
 
-设计原则：YGE1 信封、YG2 本地认证密文、SECURE2/SECURE1 端到端密文一律原样透传，
+设计原则：YGE1 信封、YG2 本地认证密文、SECURE3/SECURE2/SECURE1 端到端密文一律原样透传，
 后端只按 msgId 去重、按 to 路由、按 TTL 清理，日志只记前缀与长度，绝不打印明文。
 """
 import argparse
@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 VERSION = "yuegchat-backend/1.1.0-web"
 HTTP_PORT = 47832
 TCP_PORT = 47833
-ENC_PREFIXES = ("YG2:", "SECURE2:", "SECURE1:", "YGE1:", "YUEGSEC:", "YUEGPAY:")
+ENC_PREFIXES = ("YG2:", "SECURE3:", "SECURE2:", "SECURE1:", "YGE1:", "YUEGSEC:", "YUEGPAY:")
 
 CFG = {"token": "", "ttl": 86400, "db": "yuegchat_backend.db", "host": "0.0.0.0",
        "web": os.path.join(os.path.dirname(os.path.abspath(__file__)), "web"),
@@ -117,7 +117,7 @@ def msg_id_of(text, from_id):
 
 
 def crypto_of(text):
-    for p in ("YG2:", "SECURE2:", "SECURE1:"):
+    for p in ("YG2:", "SECURE3:", "SECURE2:", "SECURE1:"):
         if text and text.startswith(p):
             return p[:-1]
     return "none"
@@ -245,7 +245,7 @@ def stats_dict():
             "ewma_ms": round(STATS["ewma_ms"], 1),
             "rate_60s": recent, "crypto_total": enc, "crypto_recent": enc_recent,
             "crypto_breakdown": by_crypto,
-            "crypto": "YG2/SECURE2 原样透传（后端不解密）"}
+            "crypto": "YG2/SECURE3/SECURE2 原样透传（后端不解密）"}
 
 
 def record_fanout(took_ms, sent):

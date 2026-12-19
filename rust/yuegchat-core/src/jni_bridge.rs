@@ -1,11 +1,16 @@
 //! JNI 桥：Java 侧 com.yuegchat.app.core.RustCore 的 native 实现
 //! 只做字符串/标量转换，业务逻辑全部落在 lib.rs 的纯 Rust 模块里。
 
-use jni_sys::{jboolean, jclass, jint, jstring, JNIEnv, JNINativeInterface_};
+use jni_sys::{jboolean, jclass, jint, jlong, jstring, JNIEnv, JNINativeInterface_};
 use std::ffi::{CStr, CString};
 use std::sync::{Mutex, OnceLock};
 
-use crate::{cache, crypto, dedupe, identity, index, metrics, palette, qr, route, self_check, CORE_VERSION};
+use crate::{cache, crypto, dedupe, identity, index, metrics, palette, qr, route, seal, self_check, CORE_VERSION};
+
+fn global_seal() -> &'static Mutex<seal::ReplayGuard> {
+    static M: OnceLock<Mutex<seal::ReplayGuard>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(seal::ReplayGuard::new()))
+}
 
 fn global_metrics() -> &'static Mutex<metrics::Metrics> {
     static M: OnceLock<Mutex<metrics::Metrics>> = OnceLock::new();
@@ -186,4 +191,35 @@ pub extern "C" fn Java_com_yuegchat_app_core_RustCore_metricsRecordNative(
 pub extern "C" fn Java_com_yuegchat_app_core_RustCore_metricsSummaryNative(env: Env, _c: jclass) -> jstring {
     let out = global_metrics().lock().map(|m| m.summary()).unwrap_or_default();
     unsafe { to_jstring(env, &out) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sealCheckNative(
+    env: Env, _c: jclass, tag: jstring, ts_ms: jlong) -> jboolean {
+    let s = unsafe { from_jstring(env, tag) };
+    if let Ok(mut g) = global_seal().lock() {
+        let key = seal::fnv1a(s.as_bytes());
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64).unwrap_or(0);
+        if g.check(key, ts_ms.max(0) as u64, now) { 1 } else { 0 }
+    } else { 0 }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sealRejectedNative(_env: Env, _c: jclass) -> jint {
+    global_seal().lock().map(|g| g.rejected() as jint).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sealRatchetNative(env: Env, _c: jclass, k: jstring) -> jstring {
+    let s = unsafe { from_jstring(env, k) };
+    unsafe { to_jstring(env, &seal::ratchet(&s)) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sealCanonicalNative(
+    env: Env, _c: jclass, a: jstring, b: jstring) -> jstring {
+    let x = unsafe { from_jstring(env, a) };
+    let y = unsafe { from_jstring(env, b) };
+    unsafe { to_jstring(env, &seal::canonical(&x, &y)) }
 }

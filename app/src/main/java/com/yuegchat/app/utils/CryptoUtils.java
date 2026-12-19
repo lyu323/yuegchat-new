@@ -68,6 +68,9 @@ public class CryptoUtils {
         }
     }
 
+    /** 供认证加密层复用的 HKDF-SHA256 派生（Rust 核心优先，so 缺失时 SHA-256 兜底） */
+    public static byte[] deriveKey(String key, byte[] salt, String info) { return derive(key, salt, info); }
+
     private static byte[] derive(String key, byte[] salt, String info) {
         String hex = RustCore.hkdfHex(key, toHex(salt), info);
         byte[] k = unhex(hex);

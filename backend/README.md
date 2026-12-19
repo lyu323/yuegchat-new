@@ -17,7 +17,7 @@
 | `server.py` | Python 3.8+ 零依赖主服务：网站 + HTTP 47832 + TCP 47833 + SQLite 离线队列 + 去重 + TTL + 心跳 + 可选 token + 日志脱敏 |
 | `server.rs` | Rust 单文件版（`rustc -O server.rs -o yuegchat-backend`，零 crate）：`include_str!` 把网站编进二进制，接口与 Python 版对齐 |
 | `web/index.html` `web/style.css` `web/app.js` | 管理站点前端（2 秒轮询、canvas 速率图、发送/配置交互） |
-| `test_backend.py` | 19 项端到端自检（网站 3 项 + HTTP 11 项 + TCP 4 项 + 扩展接口），本地实测全通过 |
+| `test_backend.py` | 20 项端到端自检（网站 3 项 + HTTP 11 项 + TCP 4 项 + 扩展接口），本地实测全通过 |
 
 ## 启动
 ```bash

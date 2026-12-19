@@ -1,0 +1,112 @@
+package com.yuegchat.app.core;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import com.yuegchat.app.ui.UiKit;
+
+/**
+ * 主线程消息循环守卫（1.0.22）：让「点击某个功能/UI 就退出 App」不再发生。
+ *
+ * 根因：Android 主线程的所有点击、生命周期、绘制、刷新回调都是主线程 Looper 派发的消息；
+ * 任何一条消息里抛出未捕获异常，都会冲出 ActivityThread.main 里的 Looper.loop()，
+ * 触发系统默认 UncaughtExceptionHandler → 进程被杀 → 用户看到 App 突然消失。
+ * 旧版虽然装了 CrashHandler，但它仍会 killProcess 重启，体感依然是「莫名其妙退出」。
+ *
+ * 做法（经典 Cockroach 思路，只用公开 API、无反射、无隐藏 API）：
+ * 在主线程 post 一个 Runnable，内部循环调用 Looper.loop()，由内层循环消费队列消息；
+ * 某条消息抛异常时异常从内层 loop() 抛出被捕获，记录日志后继续下一次 loop()，
+ * 主线程不死亡、Activity 栈保持、App 不退出。
+ *
+ * 生命周期类异常（页面创建/恢复阶段）会让 framework 状态机半初始化，
+ * 这类异常额外尝试回主页；普通点击/刷新异常只做提示并留在当前页。
+ * 同一异常短时间内重复出现会节流提示，避免刷屏。
+ */
+public final class MainLooperGuard {
+
+    private static volatile boolean installed = false;
+    private static volatile String lastSig = "";
+    private static volatile long lastSigAt = 0L;
+    private static volatile long lastToastAt = 0L;
+    private static volatile int intercepted = 0;
+
+    private MainLooperGuard() {}
+
+    public static void install(final Context app) {
+        if (installed) return;
+        installed = true;
+        try {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override public void run() {
+                    while (true) {
+                        try {
+                            Looper.loop();   // 阻塞消费主线程消息队列（嵌套于 framework 的 loop 之内）
+                            return;          // 正常退出（实际不会）
+                        } catch (Throwable t) {
+                            handle(app, t);
+                        }
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            installed = false;
+            AppLog.e("MainLooperGuard.install", t);
+        }
+    }
+
+    public static boolean installed() { return installed; }
+    public static int intercepted() { return intercepted; }
+
+    private static void handle(final Context app, Throwable t) {
+        intercepted++;
+        final Context c = app == null ? com.yuegchat.app.App.app() : app.getApplicationContext();
+        try { CrashLog.write(c, "main-looper", t); } catch (Throwable ignored) {}
+        try { AppLog.e("MainLooperGuard", t); } catch (Throwable ignored) {}
+
+        String sig = signature(t);
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean same = sig.equals(lastSig) && now - lastSigAt < 5000L;
+        lastSig = sig; lastSigAt = now;
+
+        // 生命周期类异常：framework 状态机可能已损坏，尝试回主页但不结束进程
+        if (lifecycleCrash(t)) {
+            try {
+                Router.home(c, null);
+            } catch (Throwable ignored) {}
+        }
+        if (!same && now - lastToastAt > 3000L && c != null) {
+            lastToastAt = now;
+            final String msg = "已拦截界面异常，页面保持可用：" + CrashLog.shortCause(t);
+            AppExecutors.main(new Runnable() {
+                @Override public void run() {
+                    try { UiKit.toast(c, msg); } catch (Throwable ignored) {}
+                }
+            });
+        }
+    }
+
+    private static String signature(Throwable t) {
+        try {
+            StackTraceElement[] s = t.getStackTrace();
+            String top = s.length > 0 ? s[0].toString() : t.getClass().getName();
+            return t.getClass().getName() + "|" + top;
+        } catch (Throwable x) { return "unknown"; }
+    }
+
+    /** 判断异常是否发生在 Activity 创建/恢复等 framework 回调里 */
+    private static boolean lifecycleCrash(Throwable t) {
+        try {
+            for (StackTraceElement e : t.getStackTrace()) {
+                String n = e.getClassName();
+                String m = e.getMethodName();
+                if (n.startsWith("android.app.ActivityThread") &&
+                        (m.contains("performLaunch") || m.contains("performResume")
+                                || m.contains("handleResume") || m.contains("handleLaunch"))) return true;
+                if (n.equals("android.app.Activity") &&
+                        (m.equals("performCreate") || m.equals("performResume") || m.equals("performStart"))) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+}

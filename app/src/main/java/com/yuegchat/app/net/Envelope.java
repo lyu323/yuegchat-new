@@ -41,14 +41,14 @@ public final class Envelope {
     public static Envelope message(android.content.Context c, String text) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
-                86400000L, "text/plain", (text != null && (text.startsWith("SECURE2:") || text.startsWith("SECURE1:"))) ? "AES-GCM" : "none", text, "", "");
+                86400000L, "text/plain", (text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:"))) ? "AES-GCM" : "none", text, "", "");
     }
 
     /** 带目标与群号的消息信封：投递层统一使用 */
     public static Envelope routed(android.content.Context c, String to, String gid, String text) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
-                86400000L, "text/plain", text != null && (text.startsWith("SECURE2:") || text.startsWith("SECURE1:")) ? "AES-GCM" : "none",
+                86400000L, "text/plain", text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")) ? "AES-GCM" : "none",
                 text == null ? "" : text, to, gid);
     }
 

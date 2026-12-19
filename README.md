@@ -333,3 +333,10 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **会员系统**：`member_state` / `member_orders`；`MemberStore`（8 级经验、每日签到双倍、积分兑换 3 档套餐、惰性过期、权益矩阵、开通记录）；`MemberCenterActivity` 重写为 VIP 卡 + 经验条 + 签到 + 套餐 + 权益 + 记录 + 装扮 + 数据入口。全程无真实扣费。
 - **聊天系统（QQ/微信式）**：`ChatStore` + `message_meta`/`chat_settings` —— 草稿、置顶、免打扰、未读数、消息状态（发送中/已发送/已送达/已读）、2 分钟内撤回、引用回复、表情回应、长按消息菜单；`ChatActivity` 接入全部交互，`DataHub.incoming` 联动未读。不改 `messages` 表，历史数据零迁移。
 - **云端数据后端**：`CloudSync` 客户端 + `backend/cloud_server.py`（47834，带网站 `cloud_web/`）+ `test_cloud.py` 16 项自检；快照含钱包/会员/装扮/会话设置，默认不含聊天明文，服务端原样存储不解密；App「云端数据」页可配置地址、上传、按快照恢复。「云端数据」路由从会员中心改为独立 `CLOUD`(25)。
+
+## 1.0.22-ui · 根治「点功能就退出 App」 + 加密系统升级
+- **崩溃根因**：主线程任何点击/生命周期/绘制回调抛未捕获异常，会冲出 `Looper.loop()` 触发系统默认处理器杀进程；旧 CrashHandler 还会 `killProcess` 重启，体感都是「莫名其妙退出」。后台线程崩溃同样由默认处理器杀掉整个进程。
+- **根治**：新增 `core/MainLooperGuard`（主线程嵌套消息循环守卫，仅公开 API、无反射）——异常从内层 loop 抛出即被捕获、留痕、节流提示后继续 loop，主线程与 Activity 栈不死；生命周期类异常额外尝试回主页但绝不结束进程。`App.CrashHandler` 改为：非主线程异常只隔离记录 + toast、进程存活；不再 `killProcess` / `System.exit`。
+- **统一留痕**：`core/CrashLog` 提供追加写（96KB 滚动截断）/读/清空/摘要/计数，设置页与「安全与诊断」页可查看、复制、清空。
+- **加密系统**：Rust 核心新增 `seal.rs`（256 槽防重放窗口 + 5 分钟时间窗、FNV-1a 键压缩、HKDF 密钥链 ratchet、规范化会话 AAD），JNI 导出 22→26；`utils/MessageCipher` 实现 **SECURE3** 端到端认证加密（AAD 绑定双方账号字典序 + 时间戳、每条消息 HKDF 独立派生密钥、5 分钟窗口内去重）；`SecureCallActivity` 默认发 SECURE3，`MessageCodec`/`DataHub`/`Envelope`/`LocalNetworkServer`/`TransportHub`/Python·Rust 后端全链路兼容 SECURE3/SECURE2/SECURE1；`SecureSession.rotate` 支持双方各自轮换一次得到同一新密钥。纯 Rust 自检 24→26 项。
+- **其他系统**：新增「安全与诊断」页（加密状态、主密钥指纹、会话密钥轮换、防重放拦截数、崩溃拦截数、日志查看/复制/清空、自检/通道/加密通话入口），路由 `SECURITY`(26)；消息免打扰联动通知（仍落库计未读、不弹通知）；后端自检扩到 20 项（含 SECURE3 透传）。

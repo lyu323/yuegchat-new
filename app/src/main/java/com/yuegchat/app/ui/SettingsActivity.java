@@ -141,6 +141,12 @@ public class SettingsActivity extends BaseActivity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showCrashLog(); }
                 }));
+        box.addView(UiKit.iconRow(this, "安全与诊断", "加密状态 / 密钥链 / 防重放 / 异常日志", "打开",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.core.Nav.go(SettingsActivity.this, "安全与诊断");
+                    }
+                }));
         box.addView(UiKit.iconRow(this, "通道诊断", "局域网 / 蓝牙 / TCP·HTTP / 加密会话", "查看",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showDiagnose(); }

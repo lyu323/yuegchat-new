@@ -98,6 +98,7 @@ public final class RustCore {
                 || s.equals("装扮") || s.equals("会员") || s.equals("云端装扮")
                 || s.equals("开通会员")) return 8;
         if (s.equals("云端数据") || s.equals("云同步") || s.equals("云端备份")) return 25;
+        if (s.equals("安全与诊断") || s.equals("安全中心") || s.equals("安全诊断")) return 26;
         if (s.equals("设置中心") || s.equals("设置") || s.equals("系统设置")) return 9;
         if (s.equals("账号安全") || s.equals("安全设置")) return 10;
         if (s.equals("加密通话") || s.equals("加密会话密钥")) return 11;
@@ -142,6 +143,34 @@ public final class RustCore {
     public static String deliverySummary() {
         if (ready) { try { String s = metricsSummaryNative(); if (s != null) return s; } catch (Throwable ignored) {} }
         return "0,0,0.000,0.0,0.0";
+    }
+
+    /** 防重放窗口：同一密文标识 + 时间戳在 5 分钟窗口内只接受一次，超时/重复返回 false */
+    public static boolean sealCheck(String tag, long tsMs) {
+        if (ready) { try { return sealCheckNative(tag == null ? "" : tag, tsMs); }
+            catch (Throwable ignored) {} }
+        return true;   // so 缺失时降级为不拦截，不影响正常收发
+    }
+
+    /** 被防重放窗口拒绝的包数（通道诊断展示） */
+    public static int sealRejected() {
+        if (ready) { try { return sealRejectedNative(); } catch (Throwable ignored) {} }
+        return 0;
+    }
+
+    /** 会话密钥链推进：k(n+1)=HKDF(k(n))，返回 64 位 hex；失败返回空串 */
+    public static String ratchet(String keyHex) {
+        if (ready) { try { String v = sealRatchetNative(keyHex == null ? "" : keyHex);
+                    return v == null ? "" : v; } catch (Throwable ignored) {} }
+        return "";
+    }
+
+    /** 规范化会话上下文（双方账号字典序拼接），收发两端一致 */
+    public static String canonical(String a, String b) {
+        if (ready) { try { String v = sealCanonicalNative(a == null ? "" : a, b == null ? "" : b);
+                    if (v != null) return v; } catch (Throwable ignored) {} }
+        String x = a == null ? "" : a, y = b == null ? "" : b;
+        return x.compareTo(y) <= 0 ? x + "|" + y : y + "|" + x;
     }
 
     public static int cacheSize() {
@@ -225,4 +254,8 @@ public final class RustCore {
     private static native int cacheSizeNative();
     private static native void metricsRecordNative(byte ok, int latencyMs);
     private static native String metricsSummaryNative();
+    private static native boolean sealCheckNative(String tag, long tsMs);
+    private static native int sealRejectedNative();
+    private static native String sealRatchetNative(String keyHex);
+    private static native String sealCanonicalNative(String a, String b);
 }

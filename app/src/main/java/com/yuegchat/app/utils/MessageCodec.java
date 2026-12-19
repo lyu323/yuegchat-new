@@ -27,6 +27,8 @@ public final class MessageCodec {
 
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        // 1.0.22 端到端：会话上下文绑定 + 防重放窗口
+        if (stored.startsWith(com.yuegchat.app.utils.MessageCipher.PREFIX)) return decodeSealed(stored, peer);
         // 新版端到端：会话密钥 + GCM 认证
         if (stored.startsWith("SECURE2:")) return decodeSecure(stored.substring(8), peer, true);
         // 旧版端到端：AES-CBC，保持可读
@@ -44,6 +46,22 @@ public final class MessageCodec {
         if (s.isEmpty()) return "";
         if (!looksLikeBase64(s)) return stored;
         return "🔒 加密消息";
+    }
+
+    /** SECURE3：AAD 绑定收发双方与时间戳，Rust 窗口拦截重放 */
+    private static String decodeSealed(String stored, String peer) {
+        android.content.Context c = com.yuegchat.app.App.app();
+        if (c == null) return "🔒 加密消息（会话未初始化）";
+        String k = SecureSession.key(c, peer);
+        if (k.isEmpty()) return "🔒 加密消息（未导入会话密钥）";
+        String me = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
+        try {
+            String s = com.yuegchat.app.utils.MessageCipher.open(stored, k, peer, me);
+            return "🔐 " + (s == null ? "" : s);
+        } catch (Throwable t) {
+            String m = t.getMessage();
+            return "🔒 加密消息（" + (m == null ? "校验失败" : m) + "）";
+        }
     }
 
     private static String decodeSecure(String body, String peer, boolean gcm) {

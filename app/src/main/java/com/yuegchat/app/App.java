@@ -4,14 +4,8 @@ import android.app.Application;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.os.Build;
-import android.util.Log;
-
 import com.yuegchat.app.ui.UiKit;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 
 /** 全局初始化：崩溃留栈、通知渠道、外观偏好。 */
 public class App extends Application {
@@ -32,6 +26,8 @@ public class App extends Application {
         try { com.yuegchat.app.core.Identity.ensureStable(this); }
         catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureStable", t); }
         try { installCrashHandler(); } catch (Throwable ignored) {}
+        // 1.0.22：主线程 Looper 守卫，点击/刷新回调抛异常不再导致进程被杀
+        try { com.yuegchat.app.core.MainLooperGuard.install(this); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
         try { com.yuegchat.app.core.AppLog.d("RustCore " + com.yuegchat.app.core.RustCore.version()); } catch (Throwable ignored) {}
         // 启动即拉起局域网 / 本机服务 / 蓝牙，用户不必先去工具页手动点「启动」
@@ -77,50 +73,38 @@ public class App extends Application {
 
         @Override
         public void uncaughtException(Thread thread, Throwable ex) {
-            try {
-                StringWriter sw = new StringWriter();
-                PrintWriter pw = new PrintWriter(sw);
-                pw.println("time=" + new java.util.Date());
-                pw.println("thread=" + thread.getName());
-                ex.printStackTrace(pw);
-                Throwable cause = ex.getCause();
-                while (cause != null) {
-                    pw.println("--- caused by ---");
-                    cause.printStackTrace(pw);
-                    cause = cause.getCause();
-                }
-                pw.flush();
-                Log.e("YUegChat", "uncaught exception\n" + sw.toString());
-                Application app = AppHolder.app;
+            final android.app.Application app = AppHolder.app;
+            // 统一留痕（主线程由 MainLooperGuard 记录，这里主要接后台线程）
+            try { com.yuegchat.app.core.CrashLog.write(app,
+                    "uncaught/" + (thread == null ? "?" : thread.getName()), ex); }
+            catch (Throwable ignored) {}
+
+            // 非主线程崩溃：默认处理器会杀掉整个进程，正是「点个功能 App 突然消失」的元凶。
+            // 这里只记录并让该线程自然结束，进程与界面保持存活。
+            boolean main = thread != null && thread == android.os.Looper.getMainLooper().getThread();
+            if (!main) {
                 if (app != null) {
-                    File f = new File(app.getFilesDir(), CRASH_FILE);
-                    FileOutputStream out = new FileOutputStream(f, false);
-                    out.write(sw.toString().getBytes("UTF-8"));
-                    out.flush();
-                    out.close();
+                    final String msg = "后台任务异常已隔离：" + com.yuegchat.app.core.CrashLog.shortCause(ex);
+                    try { com.yuegchat.app.core.AppExecutors.main(new Runnable() {
+                        @Override public void run() {
+                            try { com.yuegchat.app.ui.UiKit.toast(app, msg); } catch (Throwable ignored) {}
+                        }
+                    }); } catch (Throwable ignored) {}
                 }
-            } catch (Throwable ignored) {}
-            // 旧版把异常直接交回系统 → 进程被杀、用户看到「莫名其妙闪退」。
-            // 现在先落栈，再自动恢复到主页；连续崩溃则交给系统默认处理，避免重启死循环。
-            Application app = AppHolder.app;
-            boolean recover = app != null && !crashLoop(app);
-            if (recover) {
+                return;
+            }
+
+            // 主线程兜底：guard 已安装时不会走到这里；万一走到，尝试恢复主页但绝不 killProcess
+            if (app != null && !crashLoop(app)) {
                 try {
                     android.content.Intent i = new android.content.Intent(app,
                             com.yuegchat.app.activities.HomeActivity.class);
                     i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
                             | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     i.putExtra("crash_recover", true);
-                    i.putExtra("crash_summary", shortCause(ex));
                     app.startActivity(i);
-                } catch (Throwable t) { recover = false; }
-            }
-            if (recover) {
-                // 让恢复 Intent 有机会投递，然后干净结束自己，不再弹系统 FC 对话框
-                try { Thread.sleep(180); } catch (Throwable ignored) {}
-                android.os.Process.killProcess(android.os.Process.myPid());
-                System.exit(10);
-                return;
+                    return;
+                } catch (Throwable ignored) {}
             }
             if (previous != null) previous.uncaughtException(thread, ex);
         }
@@ -141,10 +125,7 @@ public class App extends Application {
         }
 
         private String shortCause(Throwable ex) {
-            Throwable t = ex;
-            while (t.getCause() != null && t.getCause() != t) t = t.getCause();
-            String m = t.getMessage();
-            return t.getClass().getSimpleName() + (m == null ? "" : "：" + m);
+            return com.yuegchat.app.core.CrashLog.shortCause(ex);
         }
     }
 

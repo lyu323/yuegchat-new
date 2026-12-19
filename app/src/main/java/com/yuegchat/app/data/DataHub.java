@@ -98,7 +98,7 @@ public final class DataHub {
 
     /**
      * 统一收件入口：局域网 / 蓝牙 / 联网服务 / 扫码都调这里。
-     * SECURE2 / SECURE1 密文原样落库且不建好友；普通消息编码落库并自动建好友。
+     * SECURE3 / SECURE2 / SECURE1 密文原样落库且不建好友；普通消息编码落库并自动建好友。
      */
     public void incoming(String from, String name, String text) {
         if (from == null || from.isEmpty() || text == null) return;

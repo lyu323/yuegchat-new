@@ -99,6 +99,29 @@ public final class SecureSession {
         return b.toString();   // 128bit 指纹，8 组便于人工比对
     }
 
+    /**
+     * 会话密钥链轮换（1.0.22）：k(n+1) = HKDF(k(n), "yuegchat-ratchet-salt", "yuegchat/ratchet/v3")。
+     * 确定性派生，通信双方各自轮换一次后得到同一把新密钥；旧密文仍用旧密钥可读。
+     * 返回新指纹，失败返回空串。
+     */
+    public static String rotate(Context c, String peer) {
+        String k = key(c, peer);
+        if (k.isEmpty()) return "";
+        try {
+            byte[] raw = Base64.decode(k, Base64.URL_SAFE | Base64.NO_WRAP);
+            if (raw.length < 32) return "";
+            StringBuilder h = new StringBuilder(64);
+            for (int i = 0; i < 32; i++) h.append(String.format("%02x", raw[i] & 0xff));
+            String next = com.yuegchat.app.core.RustCore.ratchet(h.toString());
+            if (next.length() != 64) return "";
+            byte[] nb = new byte[32];
+            for (int i = 0; i < 32; i++) nb[i] = (byte) Integer.parseInt(next.substring(i * 2, i * 2 + 2), 16);
+            String nk = Base64.encodeToString(nb, Base64.URL_SAFE | Base64.NO_WRAP);
+            store(c, peer, nk);
+            return fingerprint(nk);
+        } catch (Throwable t) { return ""; }
+    }
+
     public static String payload(String k) { return "YUEGSEC:" + k; }
 
     /** 已建立密钥的会话数（通信中心状态用） */

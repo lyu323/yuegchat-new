@@ -76,6 +76,9 @@ def main():
         check("/api/messages 密文标记与 msgId 可读",
               any(m["msgId"] == "test-001" for m in msgs)
               and any(m["crypto"] != "none" for m in msgs))
+        r4 = req("/api/message", {"from": "ygCCCCCCCCCCCC", "name": "测试C",
+                                  "text": "SECURE3:QUJDREVGMDEyMzQ1Njc4OQ=="})
+        check("SECURE3 认证密文原样透传", r4["ok"] is True)
         check("POST /api/ack", req("/api/ack", {"msgId": "test-001"})["ok"] is True)
         check("POST /api/friend", req("/api/friend", {"from": "ygAAAAAAAAAAAA", "name": "测试A"})["ok"] is True)
         # ---- 网站扩展接口 ----

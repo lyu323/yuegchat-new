@@ -21,13 +21,14 @@ pub mod identity;
 pub mod index;
 pub mod jni_bridge;
 pub mod metrics;
+pub mod seal;
 pub mod palette;
 pub mod qr;
 pub mod route;
 
 pub const CORE_VERSION: &str = "yuegchat-core/1.1.0-rust";
 
-/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 24）
+/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 26）
 pub fn self_check() -> i32 {
     let mut n = 0;
     let add = qr::readable_add("ygFA10ECCF241A", "林囚宇");
@@ -68,6 +69,14 @@ pub fn self_check() -> i32 {
     if m.total_ok() == 1 && m.total_fail() == 1
             && m.window_avg_latency() == 150.0 { n += 1; }
     if metrics::Metrics::new().summary() == "0,0,0.000,0.0,0.0" { n += 1; }
+    let mut rg = seal::ReplayGuard::new();
+    let tag = seal::fnv1a(b"a|b|1");
+    if rg.check(tag, 1000, 1000) && !rg.check(tag, 1000, 1000)
+            && !rg.check(seal::fnv1a(b"x"), 1000, 1000 + seal::WINDOW_MS + 1)
+            && rg.rejected() == 2 { n += 1; }
+    let k = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    if seal::ratchet(k).len() == 64
+            && seal::canonical("b", "a") == seal::canonical("a", "b") { n += 1; }
     n
 }
 
@@ -110,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn core_self_check_all_pass() { assert_eq!(self_check(), 24); }
+    fn core_self_check_all_pass() { assert_eq!(self_check(), 26); }
     #[test]
     fn metrics_ewma_smoothing() {
         let mut m = metrics::Metrics::new();

@@ -31,6 +31,8 @@ public final class NotifyHelper {
     public static void message(Context c, String from, String name, String text) {
         try {
             if (!enabled(c) || !UiKit.notificationGranted(c)) return;
+            // 会话免打扰：仍落库、仍计入未读，但不弹通知
+            if (from != null && com.yuegchat.app.utils.ChatStore.get(c).muted(from)) return;
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
             int id = (from == null ? "lan" : from).hashCode() & 0x7fffffff;

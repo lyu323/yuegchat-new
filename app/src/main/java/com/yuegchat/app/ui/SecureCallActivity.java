@@ -33,7 +33,8 @@ import com.yuegchat.app.data.DataHub;
  */
 public class SecureCallActivity extends BaseActivity {
 
-    private static final String TAG = "SECURE2:";   // 1.0.18 起用 AES-256-GCM 认证密文
+    private static final String TAG = com.yuegchat.app.utils.MessageCipher.PREFIX; // 1.0.22 起上下文绑定 + 防重放
+    private static final String TAG_OLD2 = "SECURE2:";
     private static final String TAG_OLD = "SECURE1:";
 
     private LinearLayout box, statusBox, msgBox;
@@ -327,7 +328,7 @@ public class SecureCallActivity extends BaseActivity {
         String plain = input.getText().toString().trim();
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
-            String cipher = TAG + CryptoUtils.encryptMessage(plain, k);
+            String cipher = com.yuegchat.app.utils.MessageCipher.seal(plain, k, account, peer);
             hub.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             hub.sendSecure(peer, cipher);
             String host = hostInput.getText().toString().trim();
@@ -346,7 +347,7 @@ public class SecureCallActivity extends BaseActivity {
         String plain = input.getText().toString().trim();
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
-            String cipher = TAG + CryptoUtils.encryptMessage(plain, k);
+            String cipher = com.yuegchat.app.utils.MessageCipher.seal(plain, k, account, peer);
             hub.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             hub.sendSecure(peer, cipher);
             com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(this);
@@ -388,7 +389,8 @@ public class SecureCallActivity extends BaseActivity {
             java.util.List<String> rows = new java.util.ArrayList<String>();
             while (c != null && c.moveToNext()) {
                 String stored = c.getString(c.getColumnIndex(DatabaseHelper.COL_CONTENT));
-                if (stored == null || !(stored.startsWith(TAG) || stored.startsWith(TAG_OLD))) continue;
+                if (stored == null || !(stored.startsWith(TAG) || stored.startsWith(TAG_OLD2)
+                        || stored.startsWith(TAG_OLD))) continue;
                 String sender = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String text = hub.decode(stored, peer);
                 rows.add((sender != null && sender.equals(account) ? "我 → " : "对方 → ") + text);
