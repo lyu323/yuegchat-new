@@ -110,7 +110,7 @@ jobs:
         run: |
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
-          if [ -s rust-build.log ]; then cp rust-build.log ci-failure.log; else cp build.log ci-failure.log 2>/dev/null || true; fi
+          cat rust-build.log build.log > ci-failure.log 2>/dev/null || cp build.log ci-failure.log 2>/dev/null || true
           cp YUegChat-全新版.apk ci-apk.bin 2>/dev/null || true
           git add -f ci-failure.log ci-apk.bin
           git commit -m "CI 失败日志 [skip ci]" || echo 无变更
