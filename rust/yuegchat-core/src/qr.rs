@@ -76,7 +76,7 @@ fn token_at(line: &str, from: usize) -> Option<(String, i32)> {
             if j - (i + 3) >= 8 { return Some((line[i..j].to_string(), ADD_FRIEND)); }
         }
         // G + 6..12 数字
-        if (b[i] == b'g' || b[i] == b'G') {
+        if b[i] == b'g' || b[i] == b'G' {
             let mut j = i + 1;
             while j < b.len() && b[j].is_ascii_digit() && j - (i + 1) <= 12 { j += 1; }
             if (6..=12).contains(&(j - (i + 1))) {

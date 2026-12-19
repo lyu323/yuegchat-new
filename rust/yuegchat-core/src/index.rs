@@ -50,6 +50,7 @@ fn grams(s: &str) -> Vec<String> {
 pub fn score(query: &str, candidate: &str) -> i32 {
     let q = query.to_lowercase();
     let c = candidate.to_lowercase();
+    if q.is_empty() { return 0; }
     if c.contains(&q) { return 1000 - (c.len() - q.len()) as i32; }
     let qs: Vec<String> = grams(&q);
     let cs: Vec<String> = grams(&c);
