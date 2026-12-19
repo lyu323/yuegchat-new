@@ -13,7 +13,11 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "yuegchat-backend-rs/1.0.0";
+const VERSION: &str = "yuegchat-backend-rs/1.1.0-web";
+// 网站文件编译进二进制，单文件发布即可直接用浏览器管理
+const WEB_INDEX: &str = include_str!("web/index.html");
+const WEB_CSS: &str = include_str!("web/style.css");
+const WEB_JS: &str = include_str!("web/app.js");
 
 #[derive(Clone)]
 struct Msg {
@@ -29,9 +33,19 @@ struct State {
     token: String,
     http_port: u16, tcp_port: u16,
     db: String,
+    logs: Vec<String>,
+    ttl: u64,
+    started: u64,
 }
 
 type Shared = Arc<Mutex<State>>;
+
+fn push_log(st: &Shared, msg: &str) {
+    if let Ok(mut g) = st.lock() {
+        g.logs.push(format!("[{}] {}", now_ms() / 1000 % 86400, msg));
+        if g.logs.len() > 300 { g.logs.remove(0); }
+    }
+}
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -234,6 +248,7 @@ fn tcp_client(stream: TcpStream, addr: std::net::SocketAddr, st: Shared) {
                 }
                 broadcast_peers(&st);
                 println!("[tcp] hello {} ({})", id, addr.ip());
+                push_log(&st, &format!("[tcp] hello {} ({})", id, addr.ip()));
             }
             "msg" => {
                 let text = field(&s, "text");
@@ -289,11 +304,17 @@ fn respond(stream: &mut TcpStream, code: u16, ctype: &str, body: &str) {
 
 fn status_json(st: &Shared) -> String {
     let g = st.lock().unwrap();
-    format!("{{\"ok\":true,\"service\":\"{}\",\"http_port\":{},\"tcp_port\":{},\"accounts\":{},\"tcp_connections\":{},\"messages\":{},\"queue_pending\":{},\"crypto\":\"YG2/SECURE2 原样透传(不解密)\"}}",
-        VERSION, g.http_port, g.tcp_port, g.peers.len(), g.conns.len(), g.msgs.len(),
-        g.msgs.iter().filter(|m| !m.delivered).count())
+    let now = now_ms();
+    let recent = g.msgs.iter().filter(|m| now.saturating_sub(m.ts) < 60_000).count();
+    let enc_recent = g.msgs.iter().filter(|m| now.saturating_sub(m.ts) < 60_000 && m.crypto != "none").count();
+    let enc = g.msgs.iter().filter(|m| m.crypto != "none").count();
+    let ok = g.msgs.iter().filter(|m| m.delivered).count();
+    let pending = g.msgs.len() - ok;
+    format!("{{\"ok\":true,\"service\":\"{}\",\"uptime\":{},\"http_port\":{},\"tcp_port\":{},\"auth\":{},\"ttl_seconds\":{},\"accounts\":{},\"tcp_connections\":{},\"messages\":{},\"queue_pending\":{},\"delivery_ok\":{},\"delivery_fail\":{},\"ewma_ms\":0.0,\"rate_60s\":{},\"crypto_total\":{},\"crypto_recent\":{},\"crypto\":\"YG2/SECURE2 原样透传(不解密)\"}}",
+        VERSION, now.saturating_sub(g.started) / 1000, g.http_port, g.tcp_port, !g.token.is_empty(), g.ttl,
+        g.peers.len(), g.conns.len(), g.msgs.len(), pending, ok, pending,
+        recent, enc, enc_recent)
 }
-
 fn peers_json(st: &Shared) -> String {
     let g = st.lock().unwrap();
     let mut live: Vec<String> = Vec::new();
@@ -344,13 +365,19 @@ fn http_client(mut stream: TcpStream, st: Shared) {
     let need = st.lock().unwrap().token.clone();
     let authorized = need.is_empty() || token == need;
 
-    if path == "/" && method == "GET" {
-        let html = format!("<!doctype html><html><head><meta charset=\"utf-8\"><title>YUegChat 后端 (Rust)</title>\
-<style>body{{background:#0A0E17;color:#F8FBFF;font:14px monospace;padding:32px}}h1{{color:#00E5FF}}pre{{background:#141A26;padding:16px;border-radius:12px}}</style>\
-</head><body><h1>YUegChat 局域网后端 · Rust 版</h1><pre>{}</pre>\
-<p>HTTP /api/status · /api/peers · /api/messages?peer= · POST /api/message · POST /api/friend · POST /api/ack</p>\
-<p>YG2: / SECURE2: 密文原样透传，后端不解密。</p></body></html>", status_json(&st));
-        return respond(&mut stream, 200, "text/html; charset=utf-8", &html);
+    if method == "GET" {
+        if path == "/" || path == "/index.html" {
+            return respond(&mut stream, 200, "text/html; charset=utf-8", WEB_INDEX);
+        }
+        if path == "/static/style.css" {
+            return respond(&mut stream, 200, "text/css; charset=utf-8", WEB_CSS);
+        }
+        if path == "/static/app.js" {
+            return respond(&mut stream, 200, "application/javascript; charset=utf-8", WEB_JS);
+        }
+        if path == "/favicon.ico" {
+            return respond(&mut stream, 204, "image/x-icon", "");
+        }
     }
     if !authorized {
         return respond(&mut stream, 401, "application/json", "{\"ok\":false,\"error\":\"token 不正确\"}");
@@ -358,7 +385,22 @@ fn http_client(mut stream: TcpStream, st: Shared) {
     match (method.as_str(), path.as_str()) {
         ("GET", "/api/health") => respond(&mut stream, 200, "application/json",
             &format!("{{\"ok\":true,\"service\":\"{}\"}}", VERSION)),
-        ("GET", "/api/status") => respond(&mut stream, 200, "application/json", &status_json(&st)),
+        ("GET", "/api/status") | ("GET", "/api/stats") =>
+            respond(&mut stream, 200, "application/json", &status_json(&st)),
+        ("GET", "/api/log") => {
+            let lines: Vec<String> = {
+                let g = st.lock().unwrap();
+                g.logs.iter().map(|l| format!("\"{}\"", json_escape(l))).collect()
+            };
+            respond(&mut stream, 200, "application/json",
+                &format!("{{\"ok\":true,\"lines\":[{}]}}", lines.join(",")))
+        }
+        ("GET", "/api/config") => {
+            let g = st.lock().unwrap();
+            respond(&mut stream, 200, "application/json",
+                &format!("{{\"ok\":true,\"ttl\":{},\"auth\":{},\"version\":\"{}\"}}",
+                    g.ttl, !g.token.is_empty(), VERSION))
+        },
         ("GET", "/api/peers") => respond(&mut stream, 200, "application/json", &peers_json(&st)),
         ("GET", "/api/messages") => {
             let peer = query.split('&').find_map(|kv| kv.strip_prefix("peer=")).unwrap_or("");
@@ -372,7 +414,7 @@ fn http_client(mut stream: TcpStream, st: Shared) {
             respond(&mut stream, 200, "application/json",
                 &format!("{{\"ok\":true,\"messages\":[{}]}}", arr.join(",")))
         }
-        ("POST", "/api/message") => {
+        ("POST", "/api/send") | ("POST", "/api/message") => {
             let frm = field(&body, "from");
             let name = field(&body, "name");
             let text = field(&body, "text");
@@ -391,6 +433,28 @@ fn http_client(mut stream: TcpStream, st: Shared) {
                     json_escape(&mid), !ok, sent, !ok || sent == 0))
         }
         ("POST", "/api/friend") => respond(&mut stream, 200, "application/json", "{\"ok\":true}"),
+        ("POST", "/api/config") => {
+            let v = field(&body, "ttl").parse::<u64>().unwrap_or(0);
+            if v < 60 || v > 2592000 {
+                return respond(&mut stream, 400, "application/json",
+                    "{\"ok\":false,\"error\":\"ttl 需在 60 ~ 2592000 秒\"}");
+            }
+            { let mut g = st.lock().unwrap(); g.ttl = v; }
+            push_log(&st, &format!("[config] TTL → {} 秒", v));
+            respond(&mut stream, 200, "application/json",
+                &format!("{{\"ok\":true,\"ttl\":{}}}", v))
+        }
+        ("POST", "/api/clear") => {
+            let n = {
+                let mut g = st.lock().unwrap();
+                let before = g.msgs.len();
+                g.msgs.retain(|m| !m.delivered);
+                before - g.msgs.len()
+            };
+            push_log(&st, &format!("[clear] 清理已投递消息 {} 条", n));
+            respond(&mut stream, 200, "application/json",
+                &format!("{{\"ok\":true,\"removed\":{}}}", n))
+        },
         ("POST", "/api/ack") => {
             let mid = field(&body, "msgId");
             let mut g = st.lock().unwrap();
@@ -416,7 +480,7 @@ fn main() {
     let db = arg(&args, "--db", "yuegchat_backend.jsonl");
     let st: Shared = Arc::new(Mutex::new(State {
         msgs: Vec::new(), seen: HashSet::new(), peers: HashMap::new(), conns: HashMap::new(),
-        token, http_port, tcp_port, db,
+        token, http_port, tcp_port, db, logs: Vec::new(), ttl: 604800, started: now_ms(),
     }));
     load_db(&st);
     let s2 = st.clone();
@@ -425,7 +489,8 @@ fn main() {
     let l = TcpListener::bind((host.as_str(), http_port)).expect("HTTP 端口被占用");
     println!("[http] 监听 {}:{} · 持久化 {} · token {}", host, http_port,
         st.lock().unwrap().db, if st.lock().unwrap().token.is_empty() { "关闭（局域网模式）" } else { "已启用" });
-    println!("[ready] {} 已启动", VERSION);
+    push_log(&st, &format!("[ready] {} 已启动 · 网站 http://{}:{}/", VERSION, host, http_port));
+    println!("[ready] {} 已启动 · 网站 http://{}:{}/", VERSION, host, http_port);
     for s in l.incoming().flatten() {
         let s3 = st.clone();
         std::thread::spawn(move || http_client(s, s3));

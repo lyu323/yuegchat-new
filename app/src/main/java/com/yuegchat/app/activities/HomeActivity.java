@@ -676,7 +676,7 @@ public class HomeActivity extends BaseActivity {
         try {
             ScrollView sv = (ScrollView) XmlUi.quickDialog(this);
             LinearLayout box = XmlUi.v(sv, R.id.quick_box);
-            final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
+            final android.app.Dialog[] holder = new android.app.Dialog[1];
             for (int i = 0; i < labels.length; i++) {
                 final int idx = i;
                 LinearLayout row = (LinearLayout) XmlUi.quickItem(this);

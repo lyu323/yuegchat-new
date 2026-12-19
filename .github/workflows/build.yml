@@ -48,8 +48,10 @@ jobs:
             cp "target/$target/release/libyuegchat_core.so" "../../app/src/main/jniLibs/$abi/"
           done
           ls -l ../../app/src/main/jniLibs/*/
-          echo "== 后端 Rust 单文件编译检查 =="
+          echo "== 后端 Rust 单文件编译检查（含内嵌网站） =="
           rustc -O ../../backend/server.rs -o /tmp/yuegchat-backend-rs && echo "backend/server.rs 编译通过"
+          echo "== 后端网站与接口自检 =="
+          python3 ../../backend/test_backend.py
           } 2>&1 | tee rust-build.log
 
       - name: 从源码编译全新 APK

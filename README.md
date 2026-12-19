@@ -321,3 +321,9 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **TCP 客户端**：`LocalNetworkClient` 增加 20s 心跳、keepAlive、断线有限次数（3 次、间隔 3s）自动重连（不递归无限重连）、日志脱敏（长文本只打长度摘要）。
 - **算法/UI**：好友搜索命中按 Rust `index.score` bigram 相关性排序；`GroupCenter` 三处系统弹窗统一为 `CyberDialog`（列表 / 自定义 / 确认）。
 - **后端代码**：新增 `backend/`（Python 零依赖主服务 + Rust 单文件版 + 自检脚本 + 对接文档），完全兼容 App 内置 HTTP 47832 / TCP 47833 协议与 `YGE1` 信封，密文 `YG2:`/`SECURE2:` 原样透传不解密。
+
+## 1.0.20-ui · 弹窗统一 / 传输统计 / 带网站的后端
+- **UI 细节**：新增 `ui/CyberBuilder`（AlertDialog.Builder 链式签名兼容层），把 31 处系统白底弹窗全部收敛到 `CyberDialog` 霓虹组件，页面业务代码零重写；`CyberDialog` 增加生命周期守卫（防 BadTokenException 闪退）、三按钮/表单消息组合、条目 emoji 智能前缀；表单里的 EditText 自动套暗色圆角输入框；`CyberAlert` 兼容旧 `create().getButton(-1)` 写法。
+- **代码优化**：`DeliveryTracker` 状态表独立封顶（Rust 去重生效时 STATE 曾无限增长）；`CyberDialog` 按钮引用用 WeakHashMap 不泄漏 Activity。
+- **算法算力**：Rust 核心新增 `metrics.rs`（64 槽环形滑动窗口 + EWMA 投递延迟，O(1) 记录）；JNI 导出 20→22，`TransportHub.deliver` 记录每次投递结果/耗时，「通信中心」状态矩阵展示统计；纯 Rust 自检 22→24 项。
+- **后端带网站**：`backend/` 升级为「局域网消息中心」——`web/index.html|style.css|app.js` 霓虹暗色管理站点（概览卡片、canvas 实时速率图、在线设备、消息流、发送控制台、日志、TTL 配置，2 秒轮询，移动端自适应）；`server.py` 增加静态站点服务与 `/api/stats|/api/log|/api/send|/api/config|/api/clear`，原 HTTP/TCP 协议全兼容；`server.rs` 用 `include_str!` 把网站编进单文件二进制并对齐扩展接口；`test_backend.py` 19 项自检（含网站 3 项）本地与 CI 全通过。密文依旧原样透传不解密。

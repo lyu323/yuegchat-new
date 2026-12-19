@@ -164,7 +164,7 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showChangeEmail(final String str) {
-        AlertDialog.Builder builder = new com.yuegchat.app.ui.CyberBuilder(this);
+        com.yuegchat.app.ui.CyberBuilder builder = new com.yuegchat.app.ui.CyberBuilder(this);
         builder.setTitle("更换绑定邮箱");
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
@@ -387,7 +387,7 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showChangePassword() {
-        AlertDialog.Builder builder = new com.yuegchat.app.ui.CyberBuilder(this);
+        com.yuegchat.app.ui.CyberBuilder builder = new com.yuegchat.app.ui.CyberBuilder(this);
         builder.setTitle("修改密码");
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
