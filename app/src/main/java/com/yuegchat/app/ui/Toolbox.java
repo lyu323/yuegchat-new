@@ -202,14 +202,14 @@ public final class Toolbox {
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
                   + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
-                  + "版本 1.0.11-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
+                  + "版本 1.0.12-ui · 架构重构版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);
             // 工具箱在 onResume 动态重建，App 的 onActivityCreated 字号钩子覆盖不到
             try { UiKit.applyTextScale(a, root); } catch (Throwable ignored) {}
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "Toolbox.build", t);
+            com.yuegchat.app.core.AppLog.e("Toolbox.build", t);
             TextView tv = UiKit.text(a, "工具箱加载失败：" + android.util.Log.getStackTraceString(t),
                     12, UiKit.DANGER);
             tv.setTextIsSelectable(true);
@@ -251,7 +251,7 @@ public final class Toolbox {
 
     private static void addRow(Context c, LinearLayout root, String title, String sub, String value,
                                View.OnClickListener click) {
-        LinearLayout r = UiKit.row(c, title, sub, value, click);
+        LinearLayout r = UiKit.iconRow(c, title, sub, value, click);
         UiKit.press(r);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(c, 8);

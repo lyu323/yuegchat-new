@@ -16,12 +16,13 @@ import com.yuegchat.app.activities.ScanQRActivity;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /**
  * 全局二维码中心：加好友码、扫码登录码、付款码、自定义文本码、扫码入口统一收口。
  * 全部内容本地生成、不联网；付款码只是离线收款信息码，不产生真实支付。
  */
-public class QRCenterActivity extends Activity {
+public class QRCenterActivity extends BaseActivity {
 
     private LinearLayout qrBox;
     private TextView caption, contentView;
@@ -82,34 +83,34 @@ public class QRCenterActivity extends Activity {
         typeRow(box, "▣ 加好友码", "对方用「扫描添加」扫我", "YUEGCHAT_ADD:" + account);
         typeRow(box, "⚿ 扫码登录码", "展示本机账号登录票据（本地版不联网验证）",
                 "YUEGCHAT:" + account + ":" + System.currentTimeMillis());
-        box.addView(UiKit.row(this, "◈ 付款码", "打开收付款页，填写金额与备注生成离线码", "打开",
+        box.addView(UiKit.iconRow(this, "◈ 付款码", "打开收付款页，填写金额与备注生成离线码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(QRCenterActivity.this, PayCodeActivity.class);
                 } }));
-        box.addView(UiKit.row(this, "✎ 自定义文本码", "把任意文字生成标准 QR 码", "生成",
+        box.addView(UiKit.iconRow(this, "✎ 自定义文本码", "把任意文字生成标准 QR 码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCustom(); } }));
 
         typeRow(box, "🔗 邀请码", "对方用「扫一扫」识别后直接加好友",
                 "yuegchat://add?account=" + account);
 
         box.addView(UiKit.section(this, "扫码与登录"));
-        box.addView(UiKit.row(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
+        box.addView(UiKit.iconRow(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
                     startActivity(i);
                 } }));
-        box.addView(UiKit.row(this, "从相册识别二维码", "选择二维码图片用内置解码器识别", "打开",
+        box.addView(UiKit.iconRow(this, "从相册识别二维码", "选择二维码图片用内置解码器识别", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("pick_gallery", true);
                     startActivity(i);
                 } }));
-        box.addView(UiKit.row(this, "加密会话密钥", "生成/导入端到端加密通话密钥", "打开",
+        box.addView(UiKit.iconRow(this, "加密会话密钥", "生成/导入端到端加密通话密钥", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(QRCenterActivity.this, SecureCallActivity.class);
                 } }));
-        box.addView(UiKit.row(this, "扫码登录页", "在其他设备展示登录码", "打开",
+        box.addView(UiKit.iconRow(this, "扫码登录页", "在其他设备展示登录码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(QRCenterActivity.this, QRLoginActivity.class);
                 } }));
@@ -139,7 +140,7 @@ public class QRCenterActivity extends Activity {
     }
 
     private void typeRow(LinearLayout box, String title, String sub, final String content) {
-        box.addView(UiKit.row(this, title, sub, "显示",
+        box.addView(UiKit.iconRow(this, title, sub, "显示",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     show(title.replaceAll("^[^ ]+ ", ""), content);
                 } }));
@@ -212,8 +213,5 @@ public class QRCenterActivity extends Activity {
                     }
                 }).setNegativeButton("取消", null).show();
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

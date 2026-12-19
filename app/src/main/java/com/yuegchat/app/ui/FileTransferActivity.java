@@ -17,14 +17,17 @@ import com.yuegchat.app.net.LocalNetworkServer;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /** 传文件：本机选文件 → 复制到私有目录 → 记录 → 经联网服务把文件信息投递给远端。 */
-public class FileTransferActivity extends Activity {
+public class FileTransferActivity extends BaseActivity {
 
     private static final int REQ_PICK = 6101;
     private LinearLayout box, listBox;
     private EditText hostInput;
     private DatabaseHelper db;
+    private DataHub hub;
     private String lastFile = "";
     private long lastSize = 0L;
 
@@ -32,6 +35,7 @@ public class FileTransferActivity extends Activity {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         db = DatabaseHelper.getInstance(this);
+        hub = DataHub.get(this);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         box = new LinearLayout(this);
@@ -44,9 +48,9 @@ public class FileTransferActivity extends Activity {
         box.addView(UiKit.header(this, "传文件",
                 "本机选文件 · 私有目录留存 · 文件信息经联网服务投递",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(FileTransferActivity.this); } }));
-        box.addView(UiKit.row(this, "选择文件", "从系统文件/相册选择，复制进 App 私有目录", "选择",
+        box.addView(UiKit.iconRow(this, "选择文件", "从系统文件/相册选择，复制进 App 私有目录", "选择",
                 new View.OnClickListener() { @Override public void onClick(View v) { pick(); } }));
-        box.addView(UiKit.row(this, "去联网服务", "启动本机服务或连接远端", "打开",
+        box.addView(UiKit.iconRow(this, "去联网服务", "启动本机服务或连接远端", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(FileTransferActivity.this, NetworkActivity.class);
                 } }));
@@ -60,7 +64,7 @@ public class FileTransferActivity extends Activity {
         hostInput.setBackground(UiKit.round(UiKit.CARD_2, 12, this));
         hostInput.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 12), UiKit.dp(this, 14), UiKit.dp(this, 12));
         box.addView(hostInput, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(UiKit.row(this, "发送最新文件信息", "POST /api/message 发送 [文件] 名称与大小", "发送",
+        box.addView(UiKit.iconRow(this, "发送最新文件信息", "POST /api/message 发送 [文件] 名称与大小", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { send(); } }));
 
         box.addView(UiKit.section(this, "本机文件记录"));
@@ -96,7 +100,7 @@ public class FileTransferActivity extends Activity {
             while ((n = in.read(buf)) > 0 && total < 30L * 1024 * 1024) { out.write(buf, 0, n); total += n; }
             out.flush();
             lastFile = name; lastSize = total;
-            db.insertFileRecord(name, f.getAbsolutePath(), total);
+            hub.addFile(name, f.getAbsolutePath(), total);
             UiKit.toast(this, "已保存：" + name + " (" + (total / 1024) + " KB)");
             refresh();
         } catch (Throwable t) {
@@ -135,7 +139,7 @@ public class FileTransferActivity extends Activity {
         listBox.removeAllViews();
         Cursor c = null;
         try {
-            c = db.getFileRecords();
+            c = hub.files();
             if (!c.moveToFirst()) {
                 listBox.addView(UiKit.text(this, "暂无文件记录", 12, UiKit.TEXT_MUTED));
                 return;
@@ -153,8 +157,5 @@ public class FileTransferActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

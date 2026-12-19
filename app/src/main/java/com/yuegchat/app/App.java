@@ -27,7 +27,7 @@ public class App extends Application {
         AppHolder.app = this;
         // 最早生成安装级唯一账号：所有页面拿到的都不是共享的 teg00000000
         try { com.yuegchat.app.utils.SessionManager.ensureUniqueAccount(this); }
-        catch (Throwable t) { android.util.Log.e("YUegChat", "ensureUniqueAccount", t); }
+        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureUniqueAccount", t); }
         try { installCrashHandler(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
         try { installUiHooks(); } catch (Throwable ignored) {}

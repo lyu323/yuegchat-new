@@ -15,9 +15,10 @@ import com.yuegchat.app.wireless.ShizukuBridge;
 import com.yuegchat.app.wireless.ShizukuClientProvider;
 
 import java.io.File;
+import com.yuegchat.app.core.BaseActivity;
 
 /** Shizuku 增强页：binder 接收、授权弹窗、真实 shell 通道、rish 部署与诊断。 */
-public class ShizukuActivity extends Activity implements ShizukuBridge.Callback {
+public class ShizukuActivity extends BaseActivity implements ShizukuBridge.Callback {
 
     private LinearLayout box, statusBox, logBox;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -27,7 +28,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); buildUi(); }
         catch (Throwable t) {
-            android.util.Log.e("YUegChat", "ShizukuActivity onCreate", t);
+            com.yuegchat.app.core.AppLog.e("ShizukuActivity onCreate", t);
             TextView tv = UiKit.text(this, "Shizuku 页加载失败\n" + android.util.Log.getStackTraceString(t), 12, UiKit.DANGER);
             tv.setBackgroundColor(UiKit.BG); tv.setTextIsSelectable(true);
             setContentView(tv);
@@ -57,10 +58,10 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         renderStatus();
 
         box.addView(UiKit.section(this, "授权与执行"));
-        box.addView(UiKit.row(this, "刷新状态", "重新读取 binder / 授权 / AIDL 口径，不执行任何命令", "刷新",
+        box.addView(UiKit.iconRow(this, "刷新状态", "重新读取 binder / 授权 / AIDL 口径，不执行任何命令", "刷新",
                 new View.OnClickListener() { @Override public void onClick(View v) { renderStatus(); } }));
         addGap();
-        box.addView(UiKit.row(this, "一键申请授权", "调用官方 requestPermission 弹窗", "申请",
+        box.addView(UiKit.iconRow(this, "一键申请授权", "调用官方 requestPermission 弹窗", "申请",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (bridge != null) bridge.requestPermission(new Runnable() {
                         @Override public void run() { renderStatus(); }
@@ -68,38 +69,38 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                     renderStatus();
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "部署 / 检查 rish", "部署内置 rish 并修复执行权限", "检查",
+        box.addView(UiKit.iconRow(this, "部署 / 检查 rish", "部署内置 rish 并修复执行权限", "检查",
                 new View.OnClickListener() { @Override public void onClick(View v) { checkRish(); } }));
         addGap();
-        box.addView(UiKit.row(this, "完整诊断", "读取 rish、设备信息与通道状态", "诊断",
+        box.addView(UiKit.iconRow(this, "完整诊断", "读取 rish、设备信息与通道状态", "诊断",
                 new View.OnClickListener() { @Override public void onClick(View v) { diagnose(); } }));
         addGap();
-        box.addView(UiKit.row(this, "只读通道自检", "用户主动触发一次 id（只读），验证 shell 是否真能用", "自检",
+        box.addView(UiKit.iconRow(this, "只读通道自检", "用户主动触发一次 id（只读），验证 shell 是否真能用", "自检",
                 new View.OnClickListener() { @Override public void onClick(View v) { selfCheck(); } }));
         addGap();
-        box.addView(UiKit.row(this, "复制完整诊断", "状态 + 通道 + rish 信息一键复制", "复制",
+        box.addView(UiKit.iconRow(this, "复制完整诊断", "状态 + 通道 + rish 信息一键复制", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) { copyDiagnose(); } }));
 
         box.addView(UiKit.section(this, "启动与联动"));
-        box.addView(UiKit.row(this, "一键启动 Shizuku 服务", "经当前 shell 通道执行 start.sh，无需打开其他 App", "启动",
+        box.addView(UiKit.iconRow(this, "一键启动 Shizuku 服务", "经当前 shell 通道执行 start.sh，无需打开其他 App", "启动",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { startServer(); }
                 }));
         gap();
-        box.addView(UiKit.row(this, "去内置无线调试", "不依赖 Shizuku 直接拿 ADB shell", "打开",
+        box.addView(UiKit.iconRow(this, "去内置无线调试", "不依赖 Shizuku 直接拿 ADB shell", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(ShizukuActivity.this, WirelessActivity.class);
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
+        box.addView(UiKit.iconRow(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(ShizukuActivity.this, NetworkActivity.class);
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "打开 Shizuku App", "跳到已安装的 Shizuku 管理端", "打开",
+        box.addView(UiKit.iconRow(this, "打开 Shizuku App", "跳到已安装的 Shizuku 管理端", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) { openShizukuApp(); } }));
         addGap();
-        box.addView(UiKit.row(this, "Shizuku 终端", "新建终端会话，执行只读命令", "打开",
+        box.addView(UiKit.iconRow(this, "Shizuku 终端", "新建终端会话，执行只读命令", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(ShizukuActivity.this,
                             com.yuegchat.app.activities.ShizukuTerminalActivity.class);
@@ -107,7 +108,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
                     startActivity(i);
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "复制 Shizuku 启动命令", "无线调试 shell 启动 server 用", "复制",
+        box.addView(UiKit.iconRow(this, "复制 Shizuku 启动命令", "无线调试 shell 启动 server 用", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(ShizukuActivity.this, "Shizuku 启动命令", ShellHub.shizukuStartCommand());
                 } }));
@@ -278,9 +279,6 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
             }
         });
     }
-
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         super.onDestroy();

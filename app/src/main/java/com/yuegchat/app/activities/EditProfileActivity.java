@@ -24,9 +24,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 编辑资料：名字 / 签名 / 头像真正落地到本地数据库与私有文件。 */
-public class EditProfileActivity extends AppCompatActivity {
+public class EditProfileActivity extends BaseActivity {
     private static final int PICK_IMAGE = 100;
     private String avatarPath = "";
     private ImageView avatarPreview;

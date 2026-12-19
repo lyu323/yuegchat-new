@@ -19,18 +19,22 @@ import org.json.JSONArray;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /** 本地相册 / 收藏：展示传文件页保存的图片与文字收藏，纯本机、不联网。 */
-public class CollectionActivity extends Activity {
+public class CollectionActivity extends BaseActivity {
 
     private static final String PREF = "yuegchat_favs";
     private LinearLayout box, picsBox, filesBox, favsBox;
     private DatabaseHelper db;
+    private DataHub hub;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         db = DatabaseHelper.getInstance(this);
+        hub = DataHub.get(this);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         box = new LinearLayout(this);
@@ -43,11 +47,11 @@ public class CollectionActivity extends Activity {
         box.addView(UiKit.header(this, "相册与收藏",
                 "本机保存的图片、文件与文字收藏",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(CollectionActivity.this); } }));
-        box.addView(UiKit.row(this, "去传文件", "选择图片/文件保存到本机", "打开",
+        box.addView(UiKit.iconRow(this, "去传文件", "选择图片/文件保存到本机", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(CollectionActivity.this, FileTransferActivity.class);
                 } }));
-        box.addView(UiKit.row(this, "添加文字收藏", "把一段文字存进本地收藏", "添加",
+        box.addView(UiKit.iconRow(this, "添加文字收藏", "把一段文字存进本地收藏", "添加",
                 new View.OnClickListener() { @Override public void onClick(View v) { addFav(); } }));
 
         box.addView(UiKit.section(this, "图片"));
@@ -100,7 +104,7 @@ public class CollectionActivity extends Activity {
         Cursor c = null;
         int pics = 0, others = 0;
         try {
-            c = db.getFileRecords();
+            c = hub.files();
             while (c.moveToNext()) {
                 String name = c.getString(c.getColumnIndex("name"));
                 String path = c.getString(c.getColumnIndex("path"));
@@ -161,8 +165,5 @@ public class CollectionActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

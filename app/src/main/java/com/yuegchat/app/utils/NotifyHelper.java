@@ -51,7 +51,7 @@ public final class NotifyHelper {
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE);
             nm.notify(id, b.build());
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "NotifyHelper.message", t);
+            com.yuegchat.app.core.AppLog.e("NotifyHelper.message", t);
         }
     }
 }

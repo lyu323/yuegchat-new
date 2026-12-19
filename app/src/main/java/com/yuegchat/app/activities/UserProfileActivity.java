@@ -14,9 +14,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class UserProfileActivity extends AppCompatActivity {
+public class UserProfileActivity extends BaseActivity {
     private static final String BG = "#090E1B";
     private static final String CYAN = "#00E5FF";
     private static final String PURPLE = "#7C4DFF";
@@ -229,23 +230,23 @@ public class UserProfileActivity extends AppCompatActivity {
     /* renamed from: lambda$buildButtonGrid$2$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m142xdd8578f7(String str, View view) {
         if (str.contains("二维码")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
+            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
             return;
         }
         if (str.contains("设置")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.SettingsActivity.class));
+            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.SettingsActivity.class);
             return;
         }
         if (str.contains("文件")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.FileTransferActivity.class));
+            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.FileTransferActivity.class);
             return;
         }
         if (str.contains("相册") || str.contains("收藏")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.CollectionActivity.class));
+            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.CollectionActivity.class);
             return;
         }
         if (str.contains("会员") || str.contains("装扮") || str.contains("钱包")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.MemberCenterActivity.class));
+            com.yuegchat.app.core.Router.go(UserProfileActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class);
             return;
         }
         new android.app.AlertDialog.Builder(this).setTitle(str)

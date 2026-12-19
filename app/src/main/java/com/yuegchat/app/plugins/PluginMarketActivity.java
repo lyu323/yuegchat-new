@@ -19,9 +19,10 @@ import java.io.InputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class PluginMarketActivity extends AppCompatActivity {
+public class PluginMarketActivity extends BaseActivity {
     private final String[][] MARKET_PLUGINS = {
             // 终端 / 系统类
             {"com.yuegchat.hello", "Hello World", "1.0.0", "YUegChat官方", "问候 / 时间 / 计算器示例", "内置"},

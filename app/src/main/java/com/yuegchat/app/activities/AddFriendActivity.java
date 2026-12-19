@@ -23,9 +23,10 @@ import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class AddFriendActivity extends AppCompatActivity {
+public class AddFriendActivity extends BaseActivity {
     private EditText accountInput;
     private LinearLayout mainLayout;
 
@@ -113,7 +114,7 @@ public class AddFriendActivity extends AppCompatActivity {
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
     public /* synthetic */ void m30lambda$onCreate$1$comyuegchatappactivitiesAddFriendActivity(View view) {
-        startActivity(new Intent(this, com.yuegchat.app.ui.QRCenterActivity.class));
+        com.yuegchat.app.core.Router.go(AddFriendActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
     }
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
@@ -188,10 +189,6 @@ public class AddFriendActivity extends AppCompatActivity {
             }
         });
         builder.show();
-    }
-
-    private void toast(String str) {
-        Toast.makeText(this, str, 0).show();
     }
 
     private void addTitle(String str) {

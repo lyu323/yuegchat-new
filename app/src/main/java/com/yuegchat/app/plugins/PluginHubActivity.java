@@ -10,9 +10,10 @@ import android.widget.TextView;
 import com.yuegchat.app.ui.UiKit;
 
 import java.util.List;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 插件快捷动作：把已启用插件按使用场景铺开，点一下立刻执行真实动作。 */
-public class PluginHubActivity extends Activity {
+public class PluginHubActivity extends BaseActivity {
 
     private LinearLayout box, resultBox;
 
@@ -32,11 +33,11 @@ public class PluginHubActivity extends Activity {
                 "聊天 / 我的 / 动态 / 二维码 / 终端，点一下立即生效",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PluginHubActivity.this); } }));
 
-        box.addView(UiKit.row(this, "插件市场", "共 32 个内置插件，安装更多", "打开",
+        box.addView(UiKit.iconRow(this, "插件市场", "共 32 个内置插件，安装更多", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(PluginHubActivity.this, PluginMarketActivity.class);
                 } }));
-        box.addView(UiKit.row(this, "插件管理", "启用 / 禁用 / 卸载 / 使用说明", "打开",
+        box.addView(UiKit.iconRow(this, "插件管理", "启用 / 禁用 / 卸载 / 使用说明", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(PluginHubActivity.this, PluginActivity.class);
                 } }));
@@ -49,7 +50,7 @@ public class PluginHubActivity extends Activity {
             if (group.isEmpty()) continue;
             box.addView(UiKit.section(this, "场景 · " + sc + "（" + group.size() + "）"));
             for (final PluginInfo p : group) {
-                box.addView(UiKit.row(this, "▸ " + p.name,
+                box.addView(UiKit.iconRow(this, "▸ " + p.name,
                         PluginChannels.tagLine(p.id) + "  " + (p.description == null ? "" : p.description),
                         "执行", new View.OnClickListener() {
                             @Override public void onClick(View v) { execute(p); }
@@ -93,8 +94,5 @@ public class PluginHubActivity extends Activity {
         out.setPadding(0, UiKit.dp(this, 8), 0, 0);
         resultBox.addView(out);
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

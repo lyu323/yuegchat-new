@@ -382,16 +382,10 @@ public final class LocalNetworkServer {
     private void incoming(String from, String nm, String text) {
         ensureRemoteUser(from, nm);
         try {
-            // 统一加密落库：旧版直接写明文，聊天页一律 decrypt → 全部显示「🔒 加密消息」。
-            // 加密通话密文（SECURE1:）本身已是密文，原样落库，由聊天页用会话密钥解密。
-            String store = text.startsWith("SECURE1:") ? text
-                    : com.yuegchat.app.utils.MessageCodec.encode(text);
-            DatabaseHelper db = DatabaseHelper.getInstance(ctx);
-            db.ensureUser(from, nm);   // 无需加好友也能在消息/聊天页正常显示
-            if (!text.startsWith("SECURE1:") && !db.friendExists(account, from))
-                db.addFriendRequest(account, from, nm, "");
-            db.insertMessage(from, account, store, System.currentTimeMillis(), 1);
-        } catch (Throwable ignored) {}
+            // 统一收件入口：编码/占位用户/好友策略/刷新事件由 DataHub 收口，
+            // SECURE1: 密文原样落库，由聊天页用会话密钥解密
+            com.yuegchat.app.data.DataHub.get(ctx).incoming(from, nm, text);
+        } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("Server.incoming", t); }
         boolean secure = text.startsWith("SECURE1:");
         String shown = secure ? "[加密通话消息]" : text;
         log("◂ 收到 " + nm + " (" + from + ")：" + shown);

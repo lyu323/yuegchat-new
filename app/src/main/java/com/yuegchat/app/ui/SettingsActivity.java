@@ -17,9 +17,10 @@ import com.yuegchat.app.R;
 import com.yuegchat.app.utils.SessionManager;
 
 import java.io.File;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 设置中心：外观、功能入口、诊断信息。全中文，纯本地，不联网。 */
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends BaseActivity {
 
     private LinearLayout box;
 
@@ -30,7 +31,7 @@ public class SettingsActivity extends Activity {
             UiKit.applyImmersive(this);
             buildUi();
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "SettingsActivity onCreate", t);
+            com.yuegchat.app.core.AppLog.e("SettingsActivity onCreate", t);
             TextView tv = new TextView(this);
             tv.setText("设置页加载失败\n" + android.util.Log.getStackTraceString(t));
             tv.setTextColor(UiKit.DANGER);
@@ -63,7 +64,7 @@ public class SettingsActivity extends Activity {
 
         // ---- 外观 ----
         box.addView(UiKit.section(this, "外观"));
-        box.addView(UiKit.row(this, "界面字号", "影响所有页面的文字大小", scaleName(),
+        box.addView(UiKit.iconRow(this, "界面字号", "影响所有页面的文字大小", scaleName(),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("text_scale", 1);
@@ -73,7 +74,7 @@ public class SettingsActivity extends Activity {
                         recreate();
                     }
                 }));
-        box.addView(UiKit.row(this, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(this),
+        box.addView(UiKit.iconRow(this, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(this),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("accent", 0);
@@ -85,7 +86,7 @@ public class SettingsActivity extends Activity {
                     }
                 }));
         addGap();
-        box.addView(UiKit.row(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
+        box.addView(UiKit.iconRow(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("radius", 1);
@@ -94,7 +95,7 @@ public class SettingsActivity extends Activity {
                         recreate();
                     }
                 }));
-        box.addView(UiKit.row(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
+        box.addView(UiKit.iconRow(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         boolean b = !UiKit.animation(SettingsActivity.this);
@@ -102,7 +103,7 @@ public class SettingsActivity extends Activity {
                         setRowValue(v, boolName(b));
                     }
                 }));
-        box.addView(UiKit.row(this, "沉浸式状态栏", "统一状态栏与导航栏配色", boolName(UiKit.immersive(this)),
+        box.addView(UiKit.iconRow(this, "沉浸式状态栏", "统一状态栏与导航栏配色", boolName(UiKit.immersive(this)),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         boolean b = !UiKit.immersive(SettingsActivity.this);
@@ -133,23 +134,23 @@ public class SettingsActivity extends Activity {
 
         // ---- 权限与诊断 ----
         box.addView(UiKit.section(this, "权限与诊断"));
-        box.addView(UiKit.row(this, "通知权限", "Android 13+ 需要运行时授权", notifyName(),
+        box.addView(UiKit.iconRow(this, "通知权限", "Android 13+ 需要运行时授权", notifyName(),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         requestNotify();
                     }
                 }));
-        box.addView(UiKit.row(this, "本地身份", "免注册访客账号", SessionManager.getInstance(SettingsActivity.this).getAccountId(), null));
-        box.addView(UiKit.row(this, "本地数据库", "聊天 / 好友 / 动态均存本机", dbSize(), null));
-        box.addView(UiKit.row(this, "崩溃日志", "上次异常的堆栈记录", crashState(),
+        box.addView(UiKit.iconRow(this, "本地身份", "免注册访客账号", SessionManager.getInstance(SettingsActivity.this).getAccountId(), null));
+        box.addView(UiKit.iconRow(this, "本地数据库", "聊天 / 好友 / 动态均存本机", dbSize(), null));
+        box.addView(UiKit.iconRow(this, "崩溃日志", "上次异常的堆栈记录", crashState(),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showCrashLog(); }
                 }));
-        box.addView(UiKit.row(this, "通道诊断", "root / Shizuku / 无线调试 ADB", "查看",
+        box.addView(UiKit.iconRow(this, "通道诊断", "root / Shizuku / 无线调试 ADB", "查看",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { showDiagnose(); }
                 }));
-        box.addView(UiKit.row(this, "运行状态", "网络后端已关闭，数据不出本机", "离线", null));
+        box.addView(UiKit.iconRow(this, "运行状态", "网络后端已关闭，数据不出本机", "离线", null));
 
         // ---- 关于 ----
         box.addView(UiKit.section(this, "关于"));

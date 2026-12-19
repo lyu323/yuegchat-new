@@ -14,9 +14,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class PostMomentActivity extends AppCompatActivity {
+public class PostMomentActivity extends BaseActivity {
     private int visibility = 0;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity

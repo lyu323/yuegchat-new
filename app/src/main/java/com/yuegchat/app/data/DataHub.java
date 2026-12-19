@@ -1,0 +1,205 @@
+package com.yuegchat.app.data;
+
+import android.content.Context;
+import android.database.Cursor;
+
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.core.RefreshBus;
+import com.yuegchat.app.database.DatabaseHelper;
+import com.yuegchat.app.utils.MessageCodec;
+import com.yuegchat.app.utils.ProfileStore;
+import com.yuegchat.app.utils.SecureSession;
+import com.yuegchat.app.utils.SessionManager;
+
+import java.util.List;
+
+/**
+ * 统一数据仓储：所有功能代码只经此类读写本地库与会话密钥。
+ * 收口了旧版散落在 20+ 个页面/服务里的 DatabaseHelper 直调、Cursor 泄漏、编解码口径、
+ * 好友/占位用户创建策略、异常吞掉不刷新等问题；写入后统一发 RefreshBus 事件。
+ */
+public final class DataHub {
+
+    private static DataHub instance;
+    private final Context ctx;
+    private final DatabaseHelper db;
+
+    private DataHub(Context c) {
+        ctx = c.getApplicationContext();
+        db = DatabaseHelper.getInstance(ctx);
+    }
+
+    public static synchronized DataHub get(Context c) {
+        if (instance == null) instance = new DataHub(c);
+        return instance;
+    }
+
+    public String me() { return SessionManager.getInstance(ctx).getAccountId(); }
+
+    public DatabaseHelper raw() { return db; }
+
+    // ---------------- 账号与好友 ----------------
+
+    public void ensureUser(String account, String name) {
+        try { db.ensureUser(account, name); } catch (Throwable t) { AppLog.e("DataHub.ensureUser", t); }
+    }
+
+    public String displayName(String account) {
+        try { return ProfileStore.displayName(ctx, account); } catch (Throwable t) { return account; }
+    }
+
+    public Cursor friends() {
+        try { return db.getFriends(me()); } catch (Throwable t) { AppLog.e("DataHub.friends", t); return null; }
+    }
+
+    /** 加好友：自动补占位资料行，返回是否新增（已存在返回 false） */
+    public boolean addFriend(String peer, String peerName) {
+        try {
+            String me = me();
+            if (peer == null || peer.isEmpty() || peer.equals(me)) return false;
+            ensureUser(peer, peerName);
+            if (db.friendExists(me, peer)) return false;
+            boolean ok = db.addFriendRequest(me, peer, peerName, displayName(me));
+            if (ok) RefreshBus.emit(RefreshBus.FRIEND);
+            return ok;
+        } catch (Throwable t) { AppLog.e("DataHub.addFriend", t); return false; }
+    }
+
+    // ---------------- 单聊消息 ----------------
+
+    /** 发消息：统一编码落库，绝不写明文 */
+    public long send(String peer, String plain) {
+        try {
+            if (peer == null || plain == null) return -1;
+            ensureUser(peer, "会话对象");
+            long r = db.insertMessage(me(), peer, MessageCodec.encode(plain),
+                    System.currentTimeMillis(), 1);
+            if (r >= 0) RefreshBus.emit(RefreshBus.MESSAGE);
+            return r;
+        } catch (Throwable t) { AppLog.e("DataHub.send", t); return -1; }
+    }
+
+    /** 端到端加密通话密文：原样落库，用会话密钥解密，不需要好友关系 */
+    public long sendSecure(String peer, String cipher) {
+        try {
+            ensureUser(peer, "会话对象");
+            long r = db.insertMessage(me(), peer, cipher, System.currentTimeMillis(), 1);
+            if (r >= 0) { RefreshBus.emit(RefreshBus.MESSAGE); RefreshBus.emit(RefreshBus.SECURE); }
+            return r;
+        } catch (Throwable t) { AppLog.e("DataHub.sendSecure", t); return -1; }
+    }
+
+    /**
+     * 统一收件入口：局域网 / 蓝牙 / 联网服务 / 扫码都调这里。
+     * SECURE1: 密文原样落库且不建好友；普通消息编码落库并自动建好友。
+     */
+    public void incoming(String from, String name, String text) {
+        if (from == null || from.isEmpty() || text == null) return;
+        try {
+            boolean secure = text.startsWith("SECURE1:");
+            ensureUser(from, name);
+            if (!secure && !db.friendExists(me(), from))
+                db.addFriendRequest(me(), from, name, displayName(me()));
+            String store = secure ? text : MessageCodec.encode(text);
+            db.insertMessage(from, me(), store, System.currentTimeMillis(), 1);
+            RefreshBus.emit(RefreshBus.MESSAGE);
+            if (secure) RefreshBus.emit(RefreshBus.SECURE);
+            else RefreshBus.emit(RefreshBus.FRIEND);
+        } catch (Throwable t) { AppLog.e("DataHub.incoming", t); }
+    }
+
+    public Cursor conversations() {
+        try { return db.getLastMessages(me()); } catch (Throwable t) { AppLog.e("DataHub.conversations", t); return null; }
+    }
+
+    public Cursor messages(String peer) {
+        try { return db.getMessages(me(), peer); } catch (Throwable t) { AppLog.e("DataHub.messages", t); return null; }
+    }
+
+    public String decode(String stored, String peer) {
+        try { return MessageCodec.decode(stored, peer); } catch (Throwable t) { return ""; }
+    }
+
+    public void clearChat(String peer) {
+        try {
+            db.getWritableDatabase().delete("messages",
+                    "(sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)",
+                    new String[]{me(), peer, peer, me()});
+            RefreshBus.emit(RefreshBus.MESSAGE);
+        } catch (Throwable t) { AppLog.e("DataHub.clearChat", t); }
+    }
+
+    /** 安全关闭 Cursor，替代各页面重复 try/finally */
+    public static void close(Cursor c) { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+
+    // ---------------- 本地群聊 ----------------
+
+    public Cursor groups() { try { return db.getGroups(me()); } catch (Throwable t) { return null; } }
+
+    public int groupCount() { try { return db.getGroupCount(me()); } catch (Throwable t) { return 0; } }
+
+    public String createGroup(String name, List<String> members) {
+        try {
+            String gid = db.createGroup(name, me(), members);
+            if (!gid.isEmpty()) RefreshBus.emit(RefreshBus.GROUP);
+            return gid;
+        } catch (Throwable t) { AppLog.e("DataHub.createGroup", t); return ""; }
+    }
+
+    public boolean joinGroup(String gid) {
+        try {
+            boolean ok = db.joinGroup(gid, me());
+            if (ok) RefreshBus.emit(RefreshBus.GROUP);
+            return ok;
+        } catch (Throwable t) { AppLog.e("DataHub.joinGroup", t); return false; }
+    }
+
+    public Cursor groupMessages(String gid) { try { return db.getGroupMessages(gid); } catch (Throwable t) { return null; } }
+
+    public long sendGroup(String gid, String plain) {
+        try {
+            long r = db.insertGroupMessage(gid, me(), MessageCodec.encode(plain));
+            if (r >= 0) RefreshBus.emit(RefreshBus.GROUP);
+            return r;
+        } catch (Throwable t) { AppLog.e("DataHub.sendGroup", t); return -1; }
+    }
+
+    // ---------------- 话题 / 文件 ----------------
+
+    public Cursor topics() { try { return db.getTopics(); } catch (Throwable t) { return null; } }
+
+    public long addTopic(String title, String content) {
+        try {
+            long r = db.insertTopic(title, content, me());
+            if (r > 0) RefreshBus.emit(RefreshBus.TOPIC);
+            return r;
+        } catch (Throwable t) { AppLog.e("DataHub.addTopic", t); return -1; }
+    }
+
+    public Cursor files() { try { return db.getFileRecords(); } catch (Throwable t) { return null; } }
+
+    public long addFile(String name, String path, long size) {
+        try {
+            long r = db.insertFileRecord(name, path, size);
+            if (r > 0) RefreshBus.emit(RefreshBus.FILE);
+            return r;
+        } catch (Throwable t) { AppLog.e("DataHub.addFile", t); return -1; }
+    }
+
+    // ---------------- 加密会话 ----------------
+
+    public String key(String peer) { return SecureSession.key(ctx, peer); }
+    public String generateKey(String peer) {
+        String k = SecureSession.generate(ctx, peer);
+        RefreshBus.emit(RefreshBus.SECURE);
+        return k;
+    }
+    public String importKey(String peer, String raw) {
+        String got = SecureSession.importKeyEx(ctx, peer, raw);
+        if (got != null) { ensureUser(got, "会话对象"); RefreshBus.emit(RefreshBus.SECURE); }
+        return got;
+    }
+    public void endKey(String peer) { SecureSession.end(ctx, peer); RefreshBus.emit(RefreshBus.SECURE); }
+    public String fingerprint(String k) { return SecureSession.fingerprint(k); }
+    public int secureCount() { return SecureSession.count(ctx); }
+}

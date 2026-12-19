@@ -14,9 +14,10 @@ import com.yuegchat.app.activities.ScanQRActivity;
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 分享邀请：生成可被「扫一扫」直接识别的 yuegchat://add 邀请码。 */
-public class InviteActivity extends Activity {
+public class InviteActivity extends BaseActivity {
 
     private String account, link;
 
@@ -68,13 +69,13 @@ public class InviteActivity extends Activity {
         card.addView(content);
         box.addView(card);
 
-        box.addView(UiKit.row(this, "复制邀请链接", "粘贴给对方，或填入「手动输入扫描结果」", "复制",
+        box.addView(UiKit.iconRow(this, "复制邀请链接", "粘贴给对方，或填入「手动输入扫描结果」", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(InviteActivity.this, "邀请链接", link);
                 } }));
-        box.addView(UiKit.row(this, "系统分享", "通过其他 App 发送邀请文本", "分享",
+        box.addView(UiKit.iconRow(this, "系统分享", "通过其他 App 发送邀请文本", "分享",
                 new View.OnClickListener() { @Override public void onClick(View v) { share(); } }));
-        box.addView(UiKit.row(this, "扫一扫（扫别人）", "打开内置相机扫码", "打开",
+        box.addView(UiKit.iconRow(this, "扫一扫（扫别人）", "打开内置相机扫码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     Intent i = new Intent(InviteActivity.this, ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
@@ -101,8 +102,5 @@ public class InviteActivity extends Activity {
             startActivity(Intent.createChooser(i, "分享邀请"));
         } catch (Throwable t) { UiKit.toast(this, "分享失败"); }
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

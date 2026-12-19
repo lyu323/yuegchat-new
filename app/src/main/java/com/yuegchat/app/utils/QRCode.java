@@ -69,7 +69,7 @@ public final class QRCode {
             }
             return buildMatrix(version, dataCapacity, all);
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "QRCode.encode", t);
+            com.yuegchat.app.core.AppLog.e("QRCode.encode", t);
             return null;
         }
     }

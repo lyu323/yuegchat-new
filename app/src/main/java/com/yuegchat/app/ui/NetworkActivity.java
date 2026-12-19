@@ -19,9 +19,10 @@ import com.yuegchat.app.utils.SessionManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 联网服务：把本机做成服务器，其他设备用 IP 连进来收发消息（HTTP API + TCP 长连接）。 */
-public class NetworkActivity extends Activity
+public class NetworkActivity extends BaseActivity
         implements LocalNetworkServer.Listener, LocalNetworkClient.Listener {
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -57,16 +58,16 @@ public class NetworkActivity extends Activity
         state = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         card.addView(state);
         box.addView(card);
-        box.addView(UiKit.row(this, "启动 / 停止服务", "开启后本机监听 47832(HTTP) 与 47833(TCP)", "切换",
+        box.addView(UiKit.iconRow(this, "启动 / 停止服务", "开启后本机监听 47832(HTTP) 与 47833(TCP)", "切换",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (server.isRunning()) server.stop(); else server.start(NetworkActivity.this);
                     refresh();
                 } }));
-        box.addView(UiKit.row(this, "复制服务地址", "其他设备浏览器或客户端直接访问", "复制",
+        box.addView(UiKit.iconRow(this, "复制服务地址", "其他设备浏览器或客户端直接访问", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(NetworkActivity.this, "服务地址", server.baseUrl());
                 } }));
-        box.addView(UiKit.row(this, "用浏览器打开本机服务页", "查看 HTTP 接口说明", "打开",
+        box.addView(UiKit.iconRow(this, "用浏览器打开本机服务页", "查看 HTTP 接口说明", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,
                             Uri.parse("http://127.0.0.1:" + LocalNetworkServer.HTTP_PORT + "/"))); }
@@ -82,16 +83,16 @@ public class NetworkActivity extends Activity
         hostInput.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 12), UiKit.dp(this, 14), UiKit.dp(this, 12));
         hostInput.setSingleLine(true);
         box.addView(hostInput, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(UiKit.row(this, "连接远端服务", "TCP 长连接注册为在线对端", "连接",
+        box.addView(UiKit.iconRow(this, "连接远端服务", "TCP 长连接注册为在线对端", "连接",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     client.connect(hostInput.getText().toString());
                     refresh();
                 } }));
-        box.addView(UiKit.row(this, "断开连接", "关闭与远端的长连接", "断开",
+        box.addView(UiKit.iconRow(this, "断开连接", "关闭与远端的长连接", "断开",
                 new View.OnClickListener() { @Override public void onClick(View v) { client.disconnect(); refresh(); } }));
 
         box.addView(UiKit.section(this, "消息通知"));
-        box.addView(UiKit.row(this, "收到消息时通知", "Android 13+ 需通知权限，点击切换开/关",
+        box.addView(UiKit.iconRow(this, "收到消息时通知", "Android 13+ 需通知权限，点击切换开/关",
                 com.yuegchat.app.utils.NotifyHelper.enabled(this) ? "已开启" : "已关闭",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     boolean on = !com.yuegchat.app.utils.NotifyHelper.enabled(NetworkActivity.this);
@@ -108,9 +109,9 @@ public class NetworkActivity extends Activity
         msgInput.setBackground(UiKit.round(UiKit.CARD_2, 12, this));
         msgInput.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 12), UiKit.dp(this, 14), UiKit.dp(this, 12));
         box.addView(msgInput, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(UiKit.row(this, "TCP 长连接发送", "经已建立的连接发到远端，服务端会落库/转发", "发送",
+        box.addView(UiKit.iconRow(this, "TCP 长连接发送", "经已建立的连接发到远端，服务端会落库/转发", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { sendTcp(); } }));
-        box.addView(UiKit.row(this, "HTTP 接口发送", "POST /api/message 到远端 IP（无需长连接）", "发送",
+        box.addView(UiKit.iconRow(this, "HTTP 接口发送", "POST /api/message 到远端 IP（无需长连接）", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { sendHttp(); } }));
 
         box.addView(UiKit.section(this, "在线连接"));
@@ -155,10 +156,6 @@ public class NetworkActivity extends Activity
         server.sendHttp(host, s);
         msgInput.setText("");
         UiKit.toast(this, "已提交发送");
-    }
-
-    private boolean alive() {
-        return !isFinishing() && !(android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed());
     }
 
     private void refresh() {
@@ -226,9 +223,6 @@ public class NetworkActivity extends Activity
             }
         });
     }
-
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         super.onDestroy();

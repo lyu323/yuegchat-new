@@ -233,3 +233,39 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
 - 加好友不再拦"该账号不存在"：本地版无用户目录服务，自动建占位资料行，跨设备扫码邀请可用。
 - ProfileStore 对非本机未知账号显示账号短码，不再都叫"本地访客"；通信中心/我的页/加密会话
   加"复制我的账号"入口与说明。版本号 1.0.11-ui / versionCode 13。
+
+## 1.0.12-ui 底层架构重构（core / data / UI 设计系统）
+本轮不是修补单点功能，而是把散落在 39 个页面里的重复实现收进统一底座：
+
+### core 层（新建 7 个类）
+- **BaseActivity**：38 个页面统一基类。原来每页各自 `applyImmersive/applyTheme`、各自写返回键、
+  各自 new Handler；现在 `super.onCreate()` 自动获得沉浸式、主题色板、RefreshBus 注册、
+  统一 `UiKit.back`、`alive()` 生命周期守卫、`safe()` 异常兜底、`go()` 便捷跳转。
+  同时删除 15 个页面里重复的 onBackPressed / toast / safe / alive 私有实现。
+- **Icons**：统一矢量图标层。31 个语义图标在 64×64 网格上用同一线宽/圆角/抗锯齿自绘，
+  按主题色着色并带 LRU 缓存；`Icons.of(title)` 按标题推断图标。
+  彻底替换散落各页的 emoji / Unicode 符号（不同 ROM 渲染不一致、大小颜色乱）。
+- **UiKit 设计系统升级**：`iconRow()` 带矢量图标徽标 + 94 处调用批量接入；
+  card/row/header 统一 1px 描边与 16/18dp 圆角、标题加粗、右侧箭头、按压反馈；
+  section 统一色条；empty 用矢量图标；新增 `Screen` 页面骨架（ScrollView+统一顶栏）。
+- **Router**：31 条路由集中登记，跳转统一带动效偏好/异常兜底/Bundle 参数与 home 清栈顶；
+  20 处裸 startActivity 收口。
+- **Actions**：快捷菜单 10 个动作从 HomeActivity 的 switch 搬进动作表，
+  快捷菜单/通信中心/工具箱/插件共用；菜单图标由 Icons 提供。
+- **AppExecutors**：统一命名线程池 + 主线程 Handler，任务带异常兜底。
+- **AppLog**：统一日志入口，13 处散落 Log.e 收口。
+- **RefreshBus**：跨页刷新总线（弱引用+注销），数据写入后 emit 局部刷新，
+  HomeActivity / ChatActivity 覆写 onRefresh 做增量刷新，不再只靠 onResume 全量重建 + 3 秒轮询。
+
+### data 层（新建 DataHub）
+所有功能代码只经 DataHub 读写：账号/好友、单聊收发与编解码、统一收件入口 `incoming()`、
+群聊、话题、文件、加密会话密钥。收口了 20+ 处 DatabaseHelper 直调、Cursor 泄漏、
+编解码口径不一致、占位用户/好友策略散落的问题；写入后统一 emit 刷新事件。
+局域网 / 蓝牙 / 联网服务三大通道的收件全部改为一行 `DataHub.incoming()`；
+ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改走仓储层。
+
+### UI / 图标可视化
+底部导航 6 个 tab 改用主题色矢量图标（选中态按主题色重绘 + 缩放/高亮背景）；
+快捷菜单 10 项、工具箱、抽屉、我的页、通信中心、二维码中心等 94 处功能行统一图标行；
+顶栏加渐变描边与右侧语义图标、卡片/按钮/分割线/空状态口径统一。
+版本号 1.0.12-ui / versionCode 14。

@@ -17,15 +17,18 @@ import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /** 本地群会话：成员、消息全部落本机库，界面与单聊一致。 */
-public class GroupChatActivity extends Activity {
+public class GroupChatActivity extends BaseActivity {
 
     private LinearLayout msgBox;
     private ScrollView sv;
     private EditText input;
     private String gid, gname, account;
     private DatabaseHelper db;
+    private DataHub hub;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -36,6 +39,7 @@ public class GroupChatActivity extends Activity {
         if (gname == null || gname.isEmpty()) gname = gid;
         account = SessionManager.getInstance(this).getAccountId();
         db = DatabaseHelper.getInstance(this);
+        hub = DataHub.get(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -98,7 +102,7 @@ public class GroupChatActivity extends Activity {
         msgBox.removeAllViews();
         Cursor c = null;
         try {
-            c = db.getGroupMessages(gid);
+            c = hub.groupMessages(gid);
             if (!c.moveToFirst()) {
                 msgBox.addView(UiKit.text(this, "群里还没有消息，发第一条吧", 12, UiKit.TEXT_MUTED));
                 return;
@@ -107,7 +111,7 @@ public class GroupChatActivity extends Activity {
                 String sender = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String stored = c.getString(c.getColumnIndex(DatabaseHelper.COL_CONTENT));
                 long ts = c.getLong(c.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
-                String text = MessageCodec.decode(stored, "");
+                String text = hub.decode(stored, "");
                 String who = sender.equals(account) ? "我" : ProfileStore.displayName(this, sender);
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
                 boolean mine = sender.equals(account);
@@ -141,7 +145,7 @@ public class GroupChatActivity extends Activity {
     private void send() {
         String s = input.getText().toString().trim();
         if (s.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
-        long r = db.insertGroupMessage(gid, account, MessageCodec.encode(s));
+        long r = hub.sendGroup(gid, s);
         if (r < 0) { UiKit.toast(this, "发送失败"); return; }
         input.setText("");
         load();
@@ -167,8 +171,5 @@ public class GroupChatActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); load(); }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

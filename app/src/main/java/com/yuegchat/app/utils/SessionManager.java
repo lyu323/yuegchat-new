@@ -80,7 +80,7 @@ public class SessionManager {
         try {
             com.yuegchat.app.database.DatabaseHelper.getInstance(context).migrateAccount(old, neu);
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "ensureUniqueAccount migrate", t);
+            com.yuegchat.app.core.AppLog.e("ensureUniqueAccount migrate", t);
         }
         s.editor.putString(KEY_ACCOUNT_ID, neu);
         s.editor.putString(KEY_LAST_ACCOUNT_ID, neu);

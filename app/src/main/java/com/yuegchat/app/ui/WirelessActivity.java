@@ -21,9 +21,10 @@ import com.yuegchat.app.wireless.ShizukuClientProvider;
 import com.yuegchat.app.wireless.ShellHub;
 import com.yuegchat.app.wireless.WirelessAdb;
 import com.yuegchat.app.wireless.WirelessAdbService;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 内置无线调试：App 内直接完成发现 / 配对 / 连接 / shell 验证，全中文、纯本地。 */
-public class WirelessActivity extends Activity implements WirelessAdb.Log {
+public class WirelessActivity extends BaseActivity implements WirelessAdb.Log {
 
     private LinearLayout box, statusBox, logBox;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -36,7 +37,7 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); buildUi(); }
         catch (Throwable t) {
-            android.util.Log.e("YUegChat", "WirelessActivity onCreate", t);
+            com.yuegchat.app.core.AppLog.e("WirelessActivity onCreate", t);
             TextView tv = UiKit.text(this, "无线调试页加载失败\n" + android.util.Log.getStackTraceString(t), 12, UiKit.DANGER);
             tv.setBackgroundColor(UiKit.BG);
             tv.setTextIsSelectable(true);
@@ -69,26 +70,26 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
         renderStatus();
 
         box.addView(UiKit.section(this, "操作"));
-        box.addView(UiKit.row(this, "① 通知栏输码激活", "启动前台服务，下拉通知直接输入配对码", "启动",
+        box.addView(UiKit.iconRow(this, "① 通知栏输码激活", "启动前台服务，下拉通知直接输入配对码", "启动",
                 new View.OnClickListener() { @Override public void onClick(View v) { activate(); } }));
         addGap();
-        box.addView(UiKit.row(this, "② App 内直接输码", "配对弹窗保持打开时，可在这里输入 6 位码", "输入",
+        box.addView(UiKit.iconRow(this, "② App 内直接输码", "配对弹窗保持打开时，可在这里输入 6 位码", "输入",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCode(); } }));
         addGap();
-        box.addView(UiKit.row(this, "③ 安全只读通道", "只放行只读查询命令，已移除重启/改写系统状态的操作", "说明",
+        box.addView(UiKit.iconRow(this, "③ 安全只读通道", "只放行只读查询命令，已移除重启/改写系统状态的操作", "说明",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     new AlertDialog.Builder(WirelessActivity.this).setTitle("只读通道安全说明")
                             .setMessage(AdbBridge.safePolicy() + "\n\n测试结果：" + ShellHub.reject("reboot"))
                             .setPositiveButton("知道了", null).show();
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "④ 重新搜索端口", "刷新 mDNS 发现与本机 LISTEN 端口", "刷新",
+        box.addView(UiKit.iconRow(this, "④ 重新搜索端口", "刷新 mDNS 发现与本机 LISTEN 端口", "刷新",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     w.forceDiscovery(); UiKit.toast(WirelessActivity.this, "已重新搜索");
                 } }));
 
         box.addView(UiKit.section(this, "系统入口与命令"));
-        box.addView(UiKit.row(this, "一键启动 Shizuku 服务", "配对后用 ADB shell 直接启动 server", "启动",
+        box.addView(UiKit.iconRow(this, "一键启动 Shizuku 服务", "配对后用 ADB shell 直接启动 server", "启动",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         UiKit.toast(WirelessActivity.this, "正在启动…");
@@ -104,27 +105,27 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
                     }
                 }));
         addGap();
-        box.addView(UiKit.row(this, "开发者选项", "打开系统开发者设置", "打开",
+        box.addView(UiKit.iconRow(this, "开发者选项", "打开系统开发者设置", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     new AdbBridge(WirelessActivity.this, null).openDeveloperSettings();
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "无线调试设置页", "打开系统无线调试页面", "打开",
+        box.addView(UiKit.iconRow(this, "无线调试设置页", "打开系统无线调试页面", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     new AdbBridge(WirelessActivity.this, null).openWirelessDebug();
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "复制 Shizuku 启动命令", "供已配对的 ADB shell 启动 Shizuku 服务", "复制",
+        box.addView(UiKit.iconRow(this, "复制 Shizuku 启动命令", "供已配对的 ADB shell 启动 Shizuku 服务", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(WirelessActivity.this, "Shizuku 启动命令", ShellHub.shizukuStartCommand());
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
+        box.addView(UiKit.iconRow(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(WirelessActivity.this, NetworkActivity.class);
                 } }));
         addGap();
-        box.addView(UiKit.row(this, "复制 adb pair / connect", "本机 IP + 当前端口生成命令", "复制",
+        box.addView(UiKit.iconRow(this, "复制 adb pair / connect", "本机 IP + 当前端口生成命令", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     String ip = AdbBridge.localIp();
                     String s = AdbBridge.pairCommand(ip, String.valueOf(w.pairingPort), "配对码")
@@ -240,9 +241,6 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
 
     @Override protected void onResume() { super.onResume(); h.post(refresh); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
     @Override protected void onDestroy() {
         super.onDestroy();
         try { h.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}

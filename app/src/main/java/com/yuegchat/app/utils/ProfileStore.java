@@ -113,7 +113,7 @@ public final class ProfileStore {
             bmp.recycle();
             return f.getAbsolutePath();
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "importAvatar", t);
+            com.yuegchat.app.core.AppLog.e("importAvatar", t);
             return "";
         } finally {
             if (in != null) try { in.close(); } catch (Throwable ignored) {}

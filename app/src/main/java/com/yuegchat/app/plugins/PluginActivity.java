@@ -21,9 +21,10 @@ import java.io.InputStream;
 import java.util.Iterator;
 import java.util.List;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class PluginActivity extends AppCompatActivity {
+public class PluginActivity extends BaseActivity {
     private static final int REQ_IMPORT = 1001;
     private LinearLayout listLayout;
     private PluginManager pm;

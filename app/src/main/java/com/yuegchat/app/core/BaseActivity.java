@@ -1,0 +1,59 @@
+package com.yuegchat.app.core;
+
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.yuegchat.app.ui.UiKit;
+
+/**
+ * 全 App 页面基类：统一沉浸式、主题色板、返回行为、刷新总线注册、异常兜底与便捷跳转。
+ * 旧版 39 个页面各自在 onCreate 里重复 applyImmersive / applyTheme、各自写 onBackPressed、
+ * 各自 new Handler，口径不一。子类照常 super.onCreate(b) 即自动获得这些能力。
+ */
+public class BaseActivity extends AppCompatActivity implements RefreshBus.Client {
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        try { UiKit.applyImmersive(this); } catch (Throwable t) { AppLog.e("BaseActivity.immersive", t); }
+        try { UiKit.applyTheme(this); } catch (Throwable t) { AppLog.e("BaseActivity.theme", t); }
+        RefreshBus.register(this);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        try { UiKit.applyTheme(this); } catch (Throwable t) { AppLog.e("BaseActivity.resumeTheme", t); }
+    }
+
+    @Override protected void onDestroy() {
+        RefreshBus.unregister(this);
+        super.onDestroy();
+    }
+
+    /** 统一系统返回：二级页回主页而不是退桌面。子类有特殊逻辑可覆盖 */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+    /** 数据层变更后由 RefreshBus 回调，子类覆写做局部刷新（不再整页重建） */
+    @Override public void onRefresh(int type) {}
+
+    /** 生命周期守卫：页面已结束/销毁时不再做 UI 操作 */
+    protected boolean alive() {
+        if (isFinishing()) return false;
+        return !(android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed());
+    }
+
+    /** 统一异常兜底：单个刷新/加载失败不影响整页 */
+    protected void safe(String tag, Runnable r) {
+        try { if (r != null) r.run(); }
+        catch (Throwable t) {
+            AppLog.e("BaseActivity." + tag, t);
+            try { UiKit.toast(this, tag + " 加载异常，已跳过"); } catch (Throwable ignored) {}
+        }
+    }
+
+    protected void go(Class<?> cls) { Router.go(this, cls); }
+
+    protected void go(String route) { Router.go(this, route); }
+
+    protected void toast(String s) { UiKit.toast(this, s); }
+}

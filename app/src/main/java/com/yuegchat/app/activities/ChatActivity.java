@@ -30,12 +30,15 @@ import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class ChatActivity extends AppCompatActivity {
+public class ChatActivity extends BaseActivity {
     private String currentAccount;
     private String friendAvatar;
     private String friendId;
+    private DataHub hub;
     private String friendName;
     private EditText input;
     private LinearLayout msgLayout;
@@ -51,6 +54,7 @@ public class ChatActivity extends AppCompatActivity {
         super.onCreate(bundle);
         UiKit.applyImmersive(this);
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
+        this.hub = DataHub.get(this);
         this.friendId = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_ID);
         this.friendName = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_NAME);
         if (this.friendId == null) {
@@ -329,7 +333,7 @@ public class ChatActivity extends AppCompatActivity {
         Cursor messages = null;
         try {
             msgLayout.removeAllViews();
-            messages = DatabaseHelper.getInstance(this).getMessages(this.currentAccount, this.friendId);
+            messages = hub.messages(this.friendId);
             String lastDate = "";
             while (messages.moveToNext()) {
                 String sender = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
@@ -339,13 +343,13 @@ public class ChatActivity extends AppCompatActivity {
                 if (!date.equals(lastDate)) { addDateDivider(date); lastDate = date; }
                 boolean mine = sender != null && sender.equals(this.currentAccount);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
-                String text = com.yuegchat.app.utils.MessageCodec.decode(stored, friendId);
+                String text = hub.decode(stored, friendId);
                 if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
                 else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
                 else addBubble(mine, text, ts);
             }
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "ChatActivity.loadMessages", t);
+            com.yuegchat.app.core.AppLog.e("ChatActivity.loadMessages", t);
             try { if (msgLayout != null) msgLayout.addView(
                     UiKit.text(this, "消息加载异常，可下拉重试", 12, UiKit.TEXT_MUTED)); }
             catch (Throwable ignored) {}
@@ -463,14 +467,22 @@ public class ChatActivity extends AppCompatActivity {
         this.msgLayout.addView(linearLayout);
     }
 
+    /** 数据层写入后立即刷新本会话，不再只靠 3 秒轮询 */
+    @Override public void onRefresh(int type) {
+        if (type == com.yuegchat.app.core.RefreshBus.MESSAGE
+                || type == com.yuegchat.app.core.RefreshBus.SECURE
+                || type == com.yuegchat.app.core.RefreshBus.ALL) {
+            try { if (alive()) loadMessages(); } catch (Throwable ignored) {}
+        }
+    }
+
     private void sendMessage() {
         String trim = this.input.getText().toString().trim();
         if (trim.isEmpty()) {
             return;
         }
         try {
-            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId,
-                    com.yuegchat.app.utils.MessageCodec.encode(trim), System.currentTimeMillis(), 1);
+            hub.send(this.friendId, trim);
             this.input.setText("");
             loadMessages();
         } catch (Exception unused) {
@@ -505,8 +517,7 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
         try {
-            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId,
-                    com.yuegchat.app.utils.MessageCodec.encode(i == 100 ? "[图片]" : "[文件]"), System.currentTimeMillis(), 1);
+            hub.send(this.friendId, i == 100 ? "[图片]" : "[文件]");
             loadMessages();
         } catch (Exception unused) {
             Toast.makeText(this, "发送失败", 0).show();

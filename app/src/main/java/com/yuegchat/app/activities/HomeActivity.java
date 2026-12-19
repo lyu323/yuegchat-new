@@ -34,9 +34,15 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.Locale;
+import com.yuegchat.app.core.Actions;
+import com.yuegchat.app.data.DataHub;
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.core.Icons;
+import com.yuegchat.app.core.RefreshBus;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class HomeActivity extends AppCompatActivity {
+public class HomeActivity extends BaseActivity {
     private static final String BG_CARD = "#131729";
     private static final String BG_DARK = "#080A14";
     private static final String CYAN = "#00D8C6";
@@ -57,6 +63,7 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout momentLayout;
     private LinearLayout profileLayout;
     private View[] tabViews;
+    private String[] tabIcons;
     private LinearLayout terminalLayout;
     private LinearLayout terminalInner;
     private LinearLayout profileInner;
@@ -64,6 +71,7 @@ public class HomeActivity extends AppCompatActivity {
     private TextView tvName;
     private TextView tvStatus;
     private long lastBack;
+    private DataHub hub;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -72,6 +80,7 @@ public class HomeActivity extends AppCompatActivity {
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
+            this.hub = DataHub.get(this);
             if (accountId != null && !accountId.isEmpty()) {
                 DrawerLayout drawerLayout = new DrawerLayout(this);
                 this.drawerLayout = drawerLayout;
@@ -117,7 +126,7 @@ public class HomeActivity extends AppCompatActivity {
             finish();
         } catch (Throwable t) {
             // 全新工程：异常保留可见界面并打印堆栈，绝不静默退出
-            android.util.Log.e("YUegChat", "HomeActivity onCreate", t);
+            com.yuegchat.app.core.AppLog.e("HomeActivity onCreate", t);
             try {
                 android.widget.TextView tv = new android.widget.TextView(this);
                 tv.setText("YUegChat 启动异常\n" + android.util.Log.getStackTraceString(t));
@@ -182,19 +191,11 @@ public class HomeActivity extends AppCompatActivity {
                 safe("refreshProfile", new Runnable() { @Override public void run() { refreshProfile(); } });
             }
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "HomeActivity onResume", t);
+            com.yuegchat.app.core.AppLog.e("HomeActivity onResume", t);
         }
     }
 
     /** 单个刷新任务失败时留可见提示，不把异常抛到主线程导致闪退 */
-    private void safe(String tag, Runnable r) {
-        try { r.run(); }
-        catch (Throwable t) {
-            android.util.Log.e("YUegChat", "HomeActivity." + tag, t);
-            try { UiKit.toast(this, tag + " 加载异常，已跳过"); } catch (Throwable ignored) {}
-        }
-    }
-
     private LinearLayout buildCyberTopBar() {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
@@ -454,17 +455,17 @@ public class HomeActivity extends AppCompatActivity {
         });
         addDrawerItem(linearLayout, "联网服务", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class);
             }
         });
         addDrawerItem(linearLayout, "二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
             }
         });
         addDrawerItem(linearLayout, "近场通信", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class);
             }
         });
         addDrawerItem(linearLayout, "相册", null);
@@ -475,7 +476,7 @@ public class HomeActivity extends AppCompatActivity {
         addDrawerItem(linearLayout, "设置中心", new View.OnClickListener() {
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
-                HomeActivity.this.startActivity(new Intent(HomeActivity.this, SettingsActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, SettingsActivity.class);
             }
         });
         addDrawerItemSub(linearLayout, "插件", "插件");
@@ -641,18 +642,18 @@ public class HomeActivity extends AppCompatActivity {
     /* renamed from: lambda$addDrawerItem$10$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m59lambda$addDrawerItem$10$comyuegchatappactivitiesHomeActivity(String str, View view) {
         String label = str.replaceAll("[\\u2600-\\u27BF]|[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]", "").trim();
-        if (label.contains("插件")) { startActivity(new Intent(this, PluginActivity.class)); return; }
+        if (label.contains("插件")) { com.yuegchat.app.core.Router.go(HomeActivity.this, PluginActivity.class); return; }
         if (label.contains("相册") || label.contains("收藏")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.CollectionActivity.class)); return;
+            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.CollectionActivity.class); return;
         }
         if (label.contains("文件")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.FileTransferActivity.class)); return;
+            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.FileTransferActivity.class); return;
         }
         if (label.contains("联网")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.NetworkActivity.class)); return;
+            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class); return;
         }
         if (label.contains("钱包") || label.contains("会员") || label.contains("装扮")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.MemberCenterActivity.class)); return;
+            com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class); return;
         }
         new android.app.AlertDialog.Builder(this).setTitle(label)
                 .setMessage("本地版未收录「" + label + "」模块（远程后端已关闭）。\n功能入口集中在「终端工具箱」。")
@@ -667,77 +668,55 @@ public class HomeActivity extends AppCompatActivity {
         return gradientDrawable;
     }
 
-    /** 右上角 ＋ 快捷菜单：暗色主题自定义弹窗，替代系统白底 PopupMenu */
-    private void showCyberPopup(View view) {
-        final String[][] items = {
-                {"👥", "创建群聊", "建本地群、按群号加入"},
-                {"#", "创建社区话题", "发布到社区话题列表"},
-                {"➕", "加好友 / 群", "按账号加好友或按群号入群"},
-                {"📷", "扫一扫", "内置相机 / 相册识别二维码"},
-                {"📁", "传文件", "选文件存本机并投递文件信息"},
-                {"◈", "收付款", "生成离线收款信息码"},
-                {"🔐", "发起加密通话", "会话密钥与端到端加密消息"},
-                {"🖥", "新建终端会话", "打开只读 shell 终端"},
-                {"🔗", "分享邀请链接", "生成可被扫一扫识别的邀请码"},
-                {"⚙", "设置中心", "外观、字号、诊断与关于"}
-        };
+    /** 右上角 ＋ 快捷菜单：暗色主题自定义弹窗，动作与图标统一由 core 层提供 */
+    private void showCyberPopup(View anchor) {
+        final String[] labels = Actions.labels();
+        final String[] icons = Actions.icons();
+        final String[] subs = {"建本地群、按群号加入", "发布到社区话题列表", "按账号加好友或按群号入群",
+                "内置相机 / 相册识别二维码", "选文件存本机并投递文件信息", "生成离线收款信息码",
+                "会话密钥与端到端加密消息", "打开只读 shell 终端", "生成可被扫一扫识别的邀请码",
+                "外观、字号、诊断与关于"};
         try {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundColor(UiKit.CARD_2);
+            card.setBackground(UiKit.round(UiKit.CARD_2, 18, this));
             int pad = dp(12);
             card.setPadding(pad, pad, pad, pad);
-            for (int i = 0; i < items.length; i++) {
+            final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
+            for (int i = 0; i < labels.length; i++) {
                 final int idx = i;
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(10), dp(12), dp(10), dp(12));
-                TextView icon = new TextView(this);
-                icon.setText(items[i][0]);
-                icon.setTextColor(UiKit.accent(this));
-                icon.setTextSize(18.0f);
-                icon.setPadding(0, 0, dp(12), 0);
-                row.addView(icon);
+                row.addView(Icons.view(this, icons[i], 22));
                 LinearLayout txt = new LinearLayout(this);
                 txt.setOrientation(LinearLayout.VERTICAL);
+                txt.setPadding(dp(14), 0, 0, 0);
                 TextView t = new TextView(this);
-                t.setText(items[i][1]);
-                t.setTextColor(UiKit.TEXT);
-                t.setTextSize(15.0f);
+                t.setText(labels[i]); t.setTextColor(UiKit.TEXT); t.setTextSize(15.0f);
+                t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 txt.addView(t);
                 TextView sub = new TextView(this);
-                sub.setText(items[i][2]);
-                sub.setTextColor(UiKit.TEXT_MUTED);
-                sub.setTextSize(11.0f);
+                sub.setText(subs[i]); sub.setTextColor(UiKit.TEXT_MUTED); sub.setTextSize(11.0f);
                 txt.addView(sub);
                 row.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
                 TextView arrow = new TextView(this);
-                arrow.setText("›");
-                arrow.setTextColor(UiKit.accent(this));
-                arrow.setTextSize(20.0f);
+                arrow.setText("›"); arrow.setTextColor(UiKit.accent(this)); arrow.setTextSize(20.0f);
                 row.addView(arrow);
                 UiKit.press(row);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (holder[0] != null) try { holder[0].dismiss(); } catch (Throwable ignored) {}
+                        Actions.run(HomeActivity.this, idx);
+                    }
+                });
                 card.addView(row);
-                if (i != items.length - 1) {
+                if (i != labels.length - 1) {
                     View sep = new View(this);
                     sep.setBackgroundColor(UiKit.DIVIDER);
                     card.addView(sep, new LinearLayout.LayoutParams(-1, 1));
                 }
-                row.setTag(Integer.valueOf(idx));
-            }
-            // 统一的对话框对象，用 tag 取出让每行点击后关闭
-            final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
-            for (int i = 0; i < card.getChildCount(); i++) {
-                final View child = card.getChildAt(i);
-                if (!(child instanceof LinearLayout)) continue;
-                child.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        if (holder[0] != null) try { holder[0].dismiss(); } catch (Throwable ignored) {}
-                        int idx = ((Integer) child.getTag()).intValue();
-                        handleQuickAction(idx);
-                    }
-                });
             }
             ScrollView sv = new ScrollView(this);
             sv.addView(card);
@@ -745,58 +724,36 @@ public class HomeActivity extends AppCompatActivity {
                     .setTitle("快捷功能").setView(sv)
                     .setNegativeButton("取消", null).show();
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "showCyberPopup", t);
+            AppLog.e("showCyberPopup", t);
             UiKit.toast(this, "菜单打开失败");
         }
     }
 
-    /** 菜单动作统一入口：全部接真实功能，不再有静默无效果的分支 */
-    private void handleQuickAction(int id) {
-        try {
-            switch (id) {
-                case 0: {
-                    Intent i = new Intent(this, com.yuegchat.app.ui.GroupCenterActivity.class);
-                    i.putExtra("action_create", true); startActivity(i); break;
-                }
-                case 1: {
-                    Intent i = new Intent(this, com.yuegchat.app.ui.CommunityTopicActivity.class);
-                    i.putExtra("action_create", true); startActivity(i); break;
-                }
-                case 2: {
-                    new AlertDialog.Builder(this).setTitle("加好友 / 群")
-                            .setItems(new String[]{"➕ 添加好友（按账号）", "👥 加入本地群（按群号）", "📋 群聊中心"},
-                                    new DialogInterface.OnClickListener() {
-                                        @Override public void onClick(DialogInterface d, int w) {
-                                            if (w == 0) startActivity(new Intent(HomeActivity.this, AddFriendActivity.class));
-                                            else {
-                                                Intent i = new Intent(HomeActivity.this,
-                                                        com.yuegchat.app.ui.GroupCenterActivity.class);
-                                                if (w == 1) i.putExtra("action_join", true);
-                                                startActivity(i);
-                                            }
-                                        }
-                                    }).setNegativeButton("取消", null).show();
-                    break;
-                }
-                case 3: {
-                    Intent i = new Intent(this, ScanQRActivity.class);
-                    i.putExtra("auto_scan", true); startActivity(i); break;
-                }
-                case 4: startActivity(new Intent(this, com.yuegchat.app.ui.FileTransferActivity.class)); break;
-                case 5: startActivity(new Intent(this, com.yuegchat.app.ui.PayCodeActivity.class)); break;
-                case 6: startActivity(new Intent(this, com.yuegchat.app.ui.SecureCallActivity.class)); break;
-                case 7: {
-                    Intent i = new Intent(this, ShizukuTerminalActivity.class);
-                    i.putExtra("new_session", true); startActivity(i); break;
-                }
-                case 8: startActivity(new Intent(this, com.yuegchat.app.ui.InviteActivity.class)); break;
-                case 9: startActivity(new Intent(this, SettingsActivity.class)); break;
-                default: UiKit.toast(this, "未知菜单项");
-            }
-        } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "quickAction", t);
-            UiKit.toast(this, "打开失败：" + t.getClass().getSimpleName());
+    /** 数据层变更后局部刷新，替代整页 onResume 全量重建 */
+    @Override public void onRefresh(int type) {
+        if (!alive()) return;
+        if (type == RefreshBus.MESSAGE || type == RefreshBus.ALL) safe("refreshChatList", new Runnable() {
+            @Override public void run() { refreshChatList(); }
+        });
+        if (type == RefreshBus.FRIEND || type == RefreshBus.ALL) safe("refreshFriendsList", new Runnable() {
+            @Override public void run() { refreshFriendsList(); }
+        });
+        if (type == RefreshBus.PROFILE || type == RefreshBus.ALL) safe("refreshProfile", new Runnable() {
+            @Override public void run() { refreshProfile(); }
+        });
+        if (type == RefreshBus.GROUP || type == RefreshBus.TOPIC || type == RefreshBus.ALL)
+            safe("refreshCommunity", new Runnable() { @Override public void run() { refreshCommunity(); } });
+        if (type == RefreshBus.THEME) {
+            try { updateTabSelection(currentTab()); } catch (Throwable ignored) {}
         }
+    }
+
+    private int currentTab() {
+        try {
+            for (int i = 0; i < tabViews.length; i++)
+                if (contentViews[i] != null && contentViews[i].getVisibility() == 0) return i;
+        } catch (Throwable ignored) {}
+        return 0;
     }
 
     /** 顶栏搜索：本地好友/账号检索，命中直接进入聊天 */
@@ -826,7 +783,7 @@ public class HomeActivity extends AppCompatActivity {
                                     .setMessage("本地好友里没有匹配「" + q + "」的账号。")
                                     .setPositiveButton("去添加好友", new android.content.DialogInterface.OnClickListener() {
                                         @Override public void onClick(android.content.DialogInterface x, int y) {
-                                            startActivity(new Intent(HomeActivity.this, AddFriendActivity.class));
+                                            com.yuegchat.app.core.Router.go(HomeActivity.this, AddFriendActivity.class);
                                         }
                                     }).setNegativeButton("关闭", null).show();
                             return;
@@ -860,7 +817,8 @@ public class HomeActivity extends AppCompatActivity {
         linearLayout.setBackgroundColor(UiKit.CARD);
         linearLayout.setPadding(0, dp(8), 0, dp(24));
         linearLayout.setGravity(17);
-        this.tabViews = new View[]{makeCyberTab("💬", "消息", 0, linearLayout), makeCyberTab("👥", "联系人", 1, linearLayout), makeCyberTab("🌐", "社区", 2, linearLayout), makeCyberTab("✨", "动态", 3, linearLayout), makeCyberTab("🖥", "终端", 4, linearLayout), makeCyberTab("👤", "我的", 5, linearLayout)};
+        this.tabIcons = new String[]{Icons.CHAT, Icons.CONTACTS, Icons.COMMUNITY, Icons.MOMENTS, Icons.TERMINAL, Icons.PROFILE};
+        this.tabViews = new View[]{makeCyberTab(Icons.CHAT, "消息", 0, linearLayout), makeCyberTab(Icons.CONTACTS, "联系人", 1, linearLayout), makeCyberTab(Icons.COMMUNITY, "社区", 2, linearLayout), makeCyberTab(Icons.MOMENTS, "动态", 3, linearLayout), makeCyberTab(Icons.TERMINAL, "终端", 4, linearLayout), makeCyberTab(Icons.PROFILE, "我的", 5, linearLayout)};
         outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
         return outer;
     }
@@ -876,12 +834,9 @@ public class HomeActivity extends AppCompatActivity {
                 HomeActivity.this.m72lambda$makeCyberTab$12$comyuegchatappactivitiesHomeActivity(i, view);
             }
         });
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextSize(22.0f);
-        textView.setGravity(17);
-        textView.setTag("icon");
-        linearLayout2.addView(textView);
+        ImageView iconView = Icons.view(this, str, 22, UiKit.C_868FB8);
+        iconView.setTag("icon");
+        linearLayout2.addView(iconView);
         TextView textView2 = new TextView(this);
         textView2.setText(str2);
         textView2.setTextSize(11.0f);
@@ -933,22 +888,24 @@ public class HomeActivity extends AppCompatActivity {
         int i2 = 0;
         while (i2 < 6) {
             LinearLayout linearLayout = (LinearLayout) this.tabViews[i2];
-            TextView textView = (TextView) linearLayout.findViewWithTag("icon");
+            View iconView = linearLayout.findViewWithTag("icon");
             TextView textView2 = (TextView) linearLayout.findViewWithTag("label");
-            if (textView == null) {
-                textView = (TextView) linearLayout.getChildAt(0);
-            }
-            if (textView2 == null) {
-                textView2 = (TextView) linearLayout.getChildAt(1);
-            }
+            if (iconView == null) iconView = linearLayout.getChildAt(0);
+            if (textView2 == null) textView2 = (TextView) linearLayout.getChildAt(1);
             boolean z = i2 == i;
             int accent = UiKit.accent(this);
-            textView.setTextColor(z ? accent : UiKit.C_868FB8);
-            textView2.setTextColor(z ? accent : UiKit.C_868FB8);
-            textView.setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f, accent & 0x00FFFFFF | 0x66000000);
-            linearLayout.setBackground(z ? UiKit.round(UiKit.accent(this) & 0x00FFFFFF | 0x1A000000, 12, this) : null);
-            textView.setScaleX(z ? 1.08f : 1.0f);
-            textView.setScaleY(z ? 1.08f : 1.0f);
+            int tint = z ? accent : UiKit.C_868FB8;
+            if (iconView instanceof ImageView && tabIcons != null) {
+                ((ImageView) iconView).setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                        getResources(), Icons.bitmap(tabIcons[i2], tint, dp(this, 22))));
+            } else if (iconView instanceof TextView) {
+                ((TextView) iconView).setTextColor(tint);
+                ((TextView) iconView).setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f,
+                        accent & 0x00FFFFFF | 0x66000000);
+            }
+            if (textView2 != null) textView2.setTextColor(tint);
+            linearLayout.setBackground(z ? UiKit.round(accent & 0x00FFFFFF | 0x1A000000, 12, this) : null);
+            if (iconView != null) { iconView.setScaleX(z ? 1.08f : 1.0f); iconView.setScaleY(z ? 1.08f : 1.0f); }
             i2++;
         }
     }
@@ -1015,12 +972,12 @@ public class HomeActivity extends AppCompatActivity {
         addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
         addProfileRow(this.profileLayout, "▣ 二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
             }
         });
         addProfileRow(this.profileLayout, "📡 近场通信", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class);
             }
         });
         addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
@@ -1056,12 +1013,12 @@ public class HomeActivity extends AppCompatActivity {
         });
         addProfileRow(this.profileLayout, "🌐 联网服务", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class);
             }
         });
         addProfileRow(this.profileLayout, "👑 会员中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class));
+                com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class);
             }
         });
         addProfileRow(this.profileLayout, "💾 备份恢复", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda3
@@ -1379,7 +1336,7 @@ public class HomeActivity extends AppCompatActivity {
             gt.addView(gn);
             TextView gs = new TextView(this);
             int gc = 0;
-            try { gc = DatabaseHelper.getInstance(this).getGroupCount(this.currentAccount); }
+            try { gc = hub.groupCount(); }
             catch (Throwable ignored) {}
             gs.setText(gc > 0 ? "已有 " + gc + " 个群 · 点击查看/创建/加入" : "创建群或按群号加入");
             gs.setTextColor(UiKit.C_7887A3);
@@ -1399,7 +1356,7 @@ public class HomeActivity extends AppCompatActivity {
             });
             UiKit.press(groupEntry);
             this.chatListLayout.addView(groupEntry);
-            lastMessages = DatabaseHelper.getInstance(this).getLastMessages(this.currentAccount);
+            lastMessages = hub.conversations();
             if (lastMessages.getCount() == 0) {
                 this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));
             }

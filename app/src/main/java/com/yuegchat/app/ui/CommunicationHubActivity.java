@@ -15,9 +15,10 @@ import com.yuegchat.app.nearby.LanHub;
 import com.yuegchat.app.net.LocalNetworkServer;
 import com.yuegchat.app.utils.SecureSession;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 通信中心：局域网 / 蓝牙 / 联网服务 / 加密会话 / 本地群的实时状态与统一入口。 */
-public class CommunicationHubActivity extends Activity {
+public class CommunicationHubActivity extends BaseActivity {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout statusBox;
@@ -52,7 +53,7 @@ public class CommunicationHubActivity extends Activity {
         logHint.setPadding(0, UiKit.dp(this, 8), 0, 0);
         box.addView(logHint);
 
-        box.addView(UiKit.row(this, "复制我的账号", account + " · 安装级唯一，发给对方即可发起会话", "复制",
+        box.addView(UiKit.iconRow(this, "复制我的账号", account + " · 安装级唯一，发给对方即可发起会话", "复制",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.copy(CommunicationHubActivity.this, "我的账号", account);
                 } }));
@@ -89,17 +90,13 @@ public class CommunicationHubActivity extends Activity {
     }
 
     private void entry(LinearLayout box, String title, String sub, final Class<?> cls) {
-        box.addView(UiKit.row(this, title, sub, "打开",
+        box.addView(UiKit.iconRow(this, title, sub, "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(CommunicationHubActivity.this, cls);
                 } }));
         View gap = new View(this);
         gap.setLayoutParams(new LinearLayout.LayoutParams(-1, UiKit.dp(this, 8)));
         box.addView(gap);
-    }
-
-    private boolean alive() {
-        return !isFinishing() && !(android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed());
     }
 
     private void refresh() {
@@ -133,8 +130,6 @@ public class CommunicationHubActivity extends Activity {
         t.setPadding(0, UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
         statusBox.addView(t);
     }
-
-    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         running = false;

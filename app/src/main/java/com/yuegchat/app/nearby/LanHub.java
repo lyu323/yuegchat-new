@@ -224,19 +224,13 @@ public final class LanHub {
         // 优先用对端唯一账号作身份；拿不到才退回 IP 占位
         String who = (remoteId != null && !remoteId.isEmpty() && !remoteId.equals(account))
                 ? remoteId : ip;
+        // 统一收件口径：占位用户 / 好友策略 / 编解码 / 刷新事件全在 DataHub
+        com.yuegchat.app.data.DataHub.get(ctx).incoming(who, nm, text);
         try {
-            com.yuegchat.app.database.DatabaseHelper db =
-                    com.yuegchat.app.database.DatabaseHelper.getInstance(ctx);
-            db.ensureUser(who, nm);
-            // 只有普通消息自动建好友关系；加密通话密文保持"无需加好友"
-            boolean secure = text.startsWith("SECURE1:");
-            if (!secure && !db.friendExists(account, who)) db.addFriendRequest(account, who, nm, name);
-            String store = secure ? text : com.yuegchat.app.utils.MessageCodec.encode(text);
-            db.insertMessage(who, account, store, System.currentTimeMillis(), 1);
             com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
-                    secure ? "[加密通话消息]" : text);
+                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
         } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "LanHub.persist", t);
+            com.yuegchat.app.core.AppLog.e("LanHub.notify", t);
         }
     }
 

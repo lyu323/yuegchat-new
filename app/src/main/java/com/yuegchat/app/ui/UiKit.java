@@ -13,9 +13,14 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.core.Icons;
+import com.yuegchat.app.core.Router;
 
 /**
  * 全应用统一设计系统：色板、圆角、间距、字号缩放、沉浸式状态栏。
@@ -179,6 +184,8 @@ public final class UiKit {
         }
         CYAN = C_00D8C6; CYAN_BRIGHT = C_00E5FF; PURPLE = C_7C4DFF;
         BLUE = (a == 1) ? 0xFFFF9100 : (a == 3 ? 0xFFFF5252 : 0xFF297BFF);
+        try { Icons.clearCache(); } catch (Throwable ignored) {}
+        com.yuegchat.app.core.RefreshBus.emit(com.yuegchat.app.core.RefreshBus.THEME);
     }
 
     private UiKit() {}
@@ -321,7 +328,9 @@ public final class UiKit {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(CARD_2, 14, c));
+        GradientDrawable d = round(CARD_2, 16, c);
+        d.setStroke(1, C_1E3355);
+        l.setBackground(d);
         int p = dp(c, 14);
         l.setPadding(p, p, p, p);
         return l;
@@ -347,7 +356,7 @@ public final class UiKit {
 
     /** 分组小标题 */
     public static TextView section(Context c, String s) {
-        TextView t = text(c, s, 12, CYAN);
+        TextView t = text(c, "▍ " + s, 12, accent(c));
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(0, dp(c, 18), 0, dp(c, 8));
         return t;
@@ -367,24 +376,53 @@ public final class UiKit {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        int p = dp(c, 12);
-        l.setPadding(p, p, p, p);
-        l.setBackground(round(CARD_2, 12, c));
+        int p = dp(c, 14);
+        l.setPadding(p, dp(c, 13), p, dp(c, 13));
+        GradientDrawable d = round(CARD_2, 14, c);
+        d.setStroke(1, C_1E3355);
+        l.setBackground(d);
         LinearLayout left = new LinearLayout(c);
         left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(text(c, title, 15, TEXT));
+        TextView tt = text(c, title, 15, TEXT);
+        tt.setTypeface(Typeface.DEFAULT_BOLD);
+        left.addView(tt);
         if (sub != null && sub.length() > 0) {
             TextView st = text(c, sub, 11, TEXT_MUTED);
-            st.setPadding(0, dp(c, 3), 0, 0);
+            st.setPadding(0, dp(c, 4), 0, 0);
             left.addView(st);
         }
         l.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (value != null) {
-            TextView vt = text(c, value, 13, CYAN);
+            TextView vt = text(c, value, 13, accent(c));
             vt.setTag("row_value");
+            vt.setPadding(dp(c, 8), 0, dp(c, 4), 0);
             l.addView(vt);
         }
-        if (click != null) { l.setOnClickListener(click); press(l); }
+        if (click != null) {
+            TextView arrow = text(c, "›", 20, accent(c));
+            l.addView(arrow);
+            l.setOnClickListener(click); press(l);
+        }
+        return l;
+    }
+
+    /** 与 row 同签名的图标行重载：图标按标题语义自动推断，便于全 App 统一接入 */
+    public static LinearLayout iconRow(Context c, String title, String sub, String value,
+                                       View.OnClickListener click) {
+        return iconRow(c, Icons.of(title), title, sub, value, click);
+    }
+
+    /** 统一图标行：左侧矢量图标徽标 + 标题 + 副标题 + 右侧值，全 App 图标口径一致 */
+    public static LinearLayout iconRow(Context c, String icon, String title, String sub,
+                                       String value, View.OnClickListener click) {
+        LinearLayout l = row(c, title, sub, value, click);
+        String name = (icon != null && Icons.has(icon)) ? icon : Icons.of(title);
+        ImageView iv = Icons.view(c, name, 20);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                dp(c, 20), dp(c, 20));
+        lp.rightMargin = dp(c, 12);
+        iv.setLayoutParams(lp);
+        l.addView(iv, 0);
         return l;
     }
 
@@ -394,8 +432,8 @@ public final class UiKit {
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER);
         t.setBackground(gradient(CYAN, BLUE, 12, c));
-        t.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
-        if (click != null) t.setOnClickListener(click);
+        t.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        if (click != null) { t.setOnClickListener(click); press(t); }
         return t;
     }
 
@@ -423,7 +461,14 @@ public final class UiKit {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER);
         l.setPadding(dp(c, 24), dp(c, 48), dp(c, 24), dp(c, 48));
-        TextView i = text(c, icon, 34, TEXT); i.setGravity(Gravity.CENTER); l.addView(i);
+        if (icon != null && Icons.has(icon)) {
+            ImageView v = Icons.view(c, icon, 34, TEXT_FAINT);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 34), dp(c, 34));
+            v.setLayoutParams(ilp);
+            l.addView(v);
+        } else {
+            TextView i = text(c, icon, 34, TEXT); i.setGravity(Gravity.CENTER); l.addView(i);
+        }
         TextView t = text(c, title, 15, TEXT); t.setGravity(Gravity.CENTER);
         t.setPadding(0, dp(c, 12), 0, 0); l.addView(t);
         TextView d = text(c, sub, 12, TEXT_MUTED); d.setGravity(Gravity.CENTER);
@@ -435,25 +480,57 @@ public final class UiKit {
     public static LinearLayout header(Context c, String title, String sub, View.OnClickListener back) {
         LinearLayout h = new LinearLayout(c);
         h.setOrientation(LinearLayout.VERTICAL);
-        h.setBackground(round(CARD_2, 16, c));
+        GradientDrawable d = round(CARD_2, 18, c);
+        d.setStroke(1, C_1A00E5FF);
+        h.setBackground(d);
         h.setPadding(dp(c, 18), dp(c, 20), dp(c, 18), dp(c, 20));
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        TextView b = text(c, "‹  返回", 14, accent(c));
-        if (back != null) { b.setOnClickListener(back); press(b); }
-        r.addView(b);
+        LinearLayout backBox = new LinearLayout(c);
+        backBox.setOrientation(LinearLayout.HORIZONTAL);
+        backBox.setGravity(Gravity.CENTER_VERTICAL);
+        backBox.addView(Icons.view(c, Icons.BACK, 16, accent(c)));
+        TextView b = text(c, "返回", 14, accent(c));
+        b.setPadding(dp(c, 4), 0, 0, 0);
+        backBox.addView(b);
+        if (back != null) { backBox.setOnClickListener(back); press(backBox); }
+        r.addView(backBox);
         TextView t = text(c, title, 21, TEXT);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(dp(c, 12), 0, 0, 0);
+        t.setPadding(dp(c, 14), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        String ic = Icons.of(title);
+        if (!Icons.TOOLBOX.equals(ic)) r.addView(Icons.view(c, ic, 22, accent(c)));
         h.addView(r);
         if (sub != null && sub.length() > 0) {
-            TextView d = text(c, sub, 12, TEXT_MUTED);
-            d.setPadding(0, dp(c, 6), 0, 0);
-            h.addView(d);
+            TextView sd = text(c, sub, 12, TEXT_MUTED);
+            sd.setPadding(0, dp(c, 8), 0, 0);
+            h.addView(sd);
         }
         return h;
+    }
+
+    /** 统一页面骨架：ScrollView + 竖向内容容器 + 统一顶栏，调用方 setContentView(s.scroll) */
+    public static class Screen {
+        public android.widget.ScrollView scroll;
+        public LinearLayout box;
+    }
+
+    public static Screen screen(final Activity a, String title, String sub) {
+        Screen s = new Screen();
+        s.scroll = new android.widget.ScrollView(a);
+        s.scroll.setBackgroundColor(BG);
+        s.box = new LinearLayout(a);
+        s.box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(a, 16);
+        s.box.setPadding(p, dp(a, 20), p, dp(a, 40));
+        s.scroll.addView(s.box, new android.widget.ScrollView.LayoutParams(-1, -2));
+        s.box.addView(header(a, title, sub, new View.OnClickListener() {
+            @Override public void onClick(View v) { Router.back(a); }
+        }));
+        a.setContentView(s.scroll);
+        return s;
     }
 
     /** 复制文本到剪贴板（系统服务，不联网） */
@@ -482,17 +559,13 @@ public final class UiKit {
                 a.startActivity(i);
             }
             a.finish();
-        } catch (Throwable t) { try { a.finish(); } catch (Throwable ignored) {} }
+        } catch (Throwable t) { AppLog.e("UiKit.back", t); try { a.finish(); } catch (Throwable ignored) {} }
         try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
         catch (Throwable ignored) {}
     }
 
     /** 统一页面跳转：带动效偏好 */
-    public static void go(Activity a, Class<?> cls) {
-        try { a.startActivity(new android.content.Intent(a, cls)); } catch (Throwable t) { toast(a, "打开失败"); }
-        try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
-        catch (Throwable ignored) {}
-    }
+    public static void go(Activity a, Class<?> cls) { Router.go(a, cls); }
 
     /** Android 13+ 通知权限 */
     public static boolean notificationGranted(Context c) {

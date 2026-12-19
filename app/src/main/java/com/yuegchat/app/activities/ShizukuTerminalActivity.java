@@ -29,9 +29,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import org.json.JSONObject;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class ShizukuTerminalActivity extends AppCompatActivity {
+public class ShizukuTerminalActivity extends BaseActivity {
     private static final String SERVER_URL = "http://127.0.0.1";
     /** 远程后端已关闭：不再发起任何同步请求与轮询（数据不出本机） */
     private static final boolean REMOTE_DISABLED = SERVER_URL.startsWith("http://127.0.0.1");

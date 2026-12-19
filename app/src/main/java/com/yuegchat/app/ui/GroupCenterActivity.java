@@ -15,19 +15,23 @@ import com.yuegchat.app.utils.SessionManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /** 本地群聊中心：创建群、按群号加入、进入群聊，全部数据存本机。 */
-public class GroupCenterActivity extends Activity {
+public class GroupCenterActivity extends BaseActivity {
 
     private LinearLayout box, listBox;
     private String account;
     private DatabaseHelper db;
+    private DataHub hub;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         account = SessionManager.getInstance(this).getAccountId();
         db = DatabaseHelper.getInstance(this);
+        hub = DataHub.get(this);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         box = new LinearLayout(this);
@@ -41,13 +45,13 @@ public class GroupCenterActivity extends Activity {
                 "创建群 / 按群号加入 · 群消息存本机，不依赖任何后端",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(GroupCenterActivity.this); } }));
 
-        box.addView(UiKit.row(this, "创建新群", "输入群名并勾选好友作为成员", "创建",
+        box.addView(UiKit.iconRow(this, "创建新群", "输入群名并勾选好友作为成员", "创建",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCreate(); } }));
         gap();
-        box.addView(UiKit.row(this, "按群号加入", "输入对方分享的群号加入本地群", "加入",
+        box.addView(UiKit.iconRow(this, "按群号加入", "输入对方分享的群号加入本地群", "加入",
                 new View.OnClickListener() { @Override public void onClick(View v) { askJoin(); } }));
         gap();
-        box.addView(UiKit.row(this, "扫群邀请码", "扫描 yuegchat://group 邀请码直接加入", "扫码",
+        box.addView(UiKit.iconRow(this, "扫群邀请码", "扫描 yuegchat://group 邀请码直接加入", "扫码",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(GroupCenterActivity.this,
                             com.yuegchat.app.activities.ScanQRActivity.class);
@@ -55,7 +59,7 @@ public class GroupCenterActivity extends Activity {
                     startActivity(i);
                 } }));
         gap();
-        box.addView(UiKit.row(this, "添加好友", "好友是建群时的可选成员", "打开",
+        box.addView(UiKit.iconRow(this, "添加好友", "好友是建群时的可选成员", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(GroupCenterActivity.this, com.yuegchat.app.activities.AddFriendActivity.class);
                 } }));
@@ -90,7 +94,7 @@ public class GroupCenterActivity extends Activity {
         listBox.removeAllViews();
         Cursor c = null;
         try {
-            c = db.getGroups(account);
+            c = hub.groups();
             if (!c.moveToFirst()) {
                 listBox.addView(UiKit.text(this, "还没有群，点上方「创建新群」开始", 12, UiKit.TEXT_MUTED));
                 return;
@@ -98,7 +102,7 @@ public class GroupCenterActivity extends Activity {
             do {
                 final String gid = c.getString(c.getColumnIndex("group_id"));
                 final String name = c.getString(c.getColumnIndex("group_name"));
-                String last = com.yuegchat.app.utils.MessageCodec.decode(db.getGroupLast(gid), "");
+                String last = com.yuegchat.app.utils.MessageCodec.decode(hub.raw().getGroupLast(gid), "");
                 if (last.length() > 24) last = last.substring(0, 24) + "...";
                 TextView t = UiKit.text(this, "▸ " + name + "  (" + gid + ")"
                         + (last.isEmpty() ? "" : "\n    " + last), 13, UiKit.accent(this));
@@ -199,7 +203,7 @@ public class GroupCenterActivity extends Activity {
         final List<CharSequence> names = new ArrayList<CharSequence>();
         Cursor c = null;
         try {
-            c = db.getFriends(account);
+            c = hub.friends();
             while (c.moveToNext()) {
                 String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
                 String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_USERNAME));
@@ -234,7 +238,7 @@ public class GroupCenterActivity extends Activity {
                         if (n.isEmpty()) { UiKit.toast(GroupCenterActivity.this, "请输入群名"); return; }
                         List<String> members = new ArrayList<String>();
                         for (int i = 0; i < checked.length; i++) if (checked[i]) members.add(ids.get(i));
-                        String gid = db.createGroup(n, account, members);
+                        String gid = hub.createGroup(n, members);
                         if (gid.isEmpty()) { UiKit.toast(GroupCenterActivity.this, "创建失败"); return; }
                         UiKit.copy(GroupCenterActivity.this, "群号", gid);
                         UiKit.toast(GroupCenterActivity.this, "群已创建：" + gid);
@@ -253,7 +257,7 @@ public class GroupCenterActivity extends Activity {
                 .setPositiveButton("加入", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String gid = e.getText().toString().trim();
-                        boolean ok = db.joinGroup(gid, account);
+                        boolean ok = hub.joinGroup(gid);
                         UiKit.toast(GroupCenterActivity.this, ok ? "已加入 " + gid : "未找到该群号");
                         if (ok) refresh();
                     }
@@ -261,8 +265,5 @@ public class GroupCenterActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

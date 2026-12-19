@@ -9,9 +9,10 @@ import android.widget.TextView;
 
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 会员中心 / 装扮中心：本地版的外观权益页，不再错误跳到二维码中心。 */
-public class MemberCenterActivity extends Activity {
+public class MemberCenterActivity extends BaseActivity {
 
     private LinearLayout box;
     private TextView valueTheme, valueRadius, valueStatus;
@@ -43,7 +44,7 @@ public class MemberCenterActivity extends Activity {
         box.addView(UiKit.section(this, "主题与装扮"));
         valueTheme = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         LinearLayout tc = UiKit.card(this); tc.addView(valueTheme); box.addView(tc);
-        box.addView(UiKit.row(this, "切换主题强调色", "6 套配色，全 App 统一换色", UiKit.accentName(this),
+        box.addView(UiKit.iconRow(this, "切换主题强调色", "6 套配色，全 App 统一换色", UiKit.accentName(this),
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     int cur = UiKit.prefs(MemberCenterActivity.this).getInt("accent", 0);
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("accent", (cur + 1) % UiKit.ACCENT_COUNT).commit();
@@ -53,20 +54,20 @@ public class MemberCenterActivity extends Activity {
                 } }));
         valueRadius = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         LinearLayout rc = UiKit.card(this); rc.addView(valueRadius); box.addView(rc);
-        box.addView(UiKit.row(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
+        box.addView(UiKit.iconRow(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     int cur = UiKit.prefs(MemberCenterActivity.this).getInt("radius", 1);
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).commit();
                     UiKit.toast(MemberCenterActivity.this, "已切换为「" + UiKit.radiusName(MemberCenterActivity.this) + "」");
                     recreate();
                 } }));
-        box.addView(UiKit.row(this, "界面字号", "小 / 标准 / 大 / 特大", UiKit.textScaleName(this),
+        box.addView(UiKit.iconRow(this, "界面字号", "小 / 标准 / 大 / 特大", UiKit.textScaleName(this),
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     int cur = UiKit.prefs(MemberCenterActivity.this).getInt("text_scale", 1);
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("text_scale", (cur + 1) % 4).commit();
                     recreate();
                 } }));
-        box.addView(UiKit.row(this, "我的二维码", "前往二维码中心查看加好友码 / 付款码", "打开",
+        box.addView(UiKit.iconRow(this, "我的二维码", "前往二维码中心查看加好友码 / 付款码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(MemberCenterActivity.this, QRCenterActivity.class);
                 } }));
@@ -74,9 +75,9 @@ public class MemberCenterActivity extends Activity {
         box.addView(UiKit.section(this, "权益状态"));
         valueStatus = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         LinearLayout sc = UiKit.card(this); sc.addView(valueStatus); box.addView(sc);
-        box.addView(UiKit.row(this, "专属装扮", "本地主题配色已全部开放，无需联网", "已开放", null));
-        box.addView(UiKit.row(this, "云端数据", "本地版远程后端已关闭，数据只存本机", "离线", null));
-        box.addView(UiKit.row(this, "备份与还原", "导出 / 导入本地数据", "打开",
+        box.addView(UiKit.iconRow(this, "专属装扮", "本地主题配色已全部开放，无需联网", "已开放", null));
+        box.addView(UiKit.iconRow(this, "云端数据", "本地版远程后端已关闭，数据只存本机", "离线", null));
+        box.addView(UiKit.iconRow(this, "备份与还原", "导出 / 导入本地数据", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     try { startActivity(new android.content.Intent(MemberCenterActivity.this,
                             com.yuegchat.app.activities.BackupRestoreActivity.class)); }
@@ -103,8 +104,5 @@ public class MemberCenterActivity extends Activity {
         if (valueStatus != null)
             valueStatus.setText("会员标识：VIP会员（本地展示）\n网络状态：离线，数据不出本机");
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

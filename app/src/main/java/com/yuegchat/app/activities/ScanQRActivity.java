@@ -31,9 +31,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.ui.UiKit;
+import com.yuegchat.app.core.BaseActivity;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
-public class ScanQRActivity extends AppCompatActivity {
+public class ScanQRActivity extends BaseActivity {
     private static final int SCAN_REQUEST = 49374;
     private static final int GALLERY_REQUEST = 49375;
     private LinearLayout mainLayout;

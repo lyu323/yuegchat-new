@@ -20,9 +20,10 @@ import com.yuegchat.app.utils.SessionManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 近场通信：本地局域网（UDP 发现 + 文本消息）与蓝牙（已配对 RFCOMM）双通道。 */
-public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.Listener {
+public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtHub.Listener {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout box, lanPeers, btPeers, logBox;
@@ -66,12 +67,12 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
                 "· 服务在返回本页后继续在后台接收，消息自动存入聊天列表并发通知",
                 11, UiKit.TEXT_MUTED));
         box.addView(card);
-        box.addView(UiKit.row(this, "启动局域网发现", "UDP 47831 广播发现 + 单播文本消息", "启动",
+        box.addView(UiKit.iconRow(this, "启动局域网发现", "UDP 47831 广播发现 + 单播文本消息", "启动",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (lan.start(account, displayName)) UiKit.toast(NearbyActivity.this, "局域网已启动");
                     refresh();
                 } }));
-        box.addView(UiKit.row(this, "重新广播 / 停止", "刷新在线设备或关闭监听", "切换",
+        box.addView(UiKit.iconRow(this, "重新广播 / 停止", "刷新在线设备或关闭监听", "切换",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (lan.isRunning()) { lan.stop(); } else { lan.start(account, displayName); }
                     refresh();
@@ -89,7 +90,7 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
                 "· 连接断开后点设备可重连；返回页面不停止已建立的连接",
                 11, UiKit.TEXT_MUTED));
         box.addView(bcard);
-        box.addView(UiKit.row(this, "开启蓝牙服务 / 权限", "RFCOMM 监听，需要附近设备也开着本 App", "开启",
+        box.addView(UiKit.iconRow(this, "开启蓝牙服务 / 权限", "RFCOMM 监听，需要附近设备也开着本 App", "开启",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     if (!bt.hasConnectPermission()) {
                         log("请求 BLUETOOTH_CONNECT 权限…授权后会自动启动服务");
@@ -101,7 +102,7 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
                     }
                     refresh();
                 } }));
-        box.addView(UiKit.row(this, "停止蓝牙服务", "断开全部 RFCOMM 连接", "停止",
+        box.addView(UiKit.iconRow(this, "停止蓝牙服务", "断开全部 RFCOMM 连接", "停止",
                 new View.OnClickListener() { @Override public void onClick(View v) { bt.stop(); refresh(); } }));
 
         // ---- 发送 ----
@@ -113,9 +114,9 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
         input.setBackground(UiKit.round(UiKit.CARD_2, 14, this));
         input.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 14), UiKit.dp(this, 16), UiKit.dp(this, 14));
         box.addView(input, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(UiKit.row(this, "局域网广播发送", "发给当前发现的全部局域网设备", "发送",
+        box.addView(UiKit.iconRow(this, "局域网广播发送", "发给当前发现的全部局域网设备", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { sendLan(); } }));
-        box.addView(UiKit.row(this, "蓝牙连接发送", "发给已建立的全部蓝牙连接", "发送",
+        box.addView(UiKit.iconRow(this, "蓝牙连接发送", "发给已建立的全部蓝牙连接", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { sendBt(); } }));
 
         // ---- 日志 ----
@@ -262,16 +263,6 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
     private boolean isDestroyedCompat() {
         return android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed();
     }
-
-    private boolean alive() { return !isFinishing() && !isDestroyedCompat(); }
-
-    /** 所有后台回调统一走这里，页面已销毁就不再排队 UI 操作 */
-    private void ui(Runnable r) {
-        if (alive()) h.post(r);
-    }
-
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         super.onDestroy();

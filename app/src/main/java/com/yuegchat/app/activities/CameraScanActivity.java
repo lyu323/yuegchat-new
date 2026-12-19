@@ -30,9 +30,10 @@ import com.google.zxing.common.HybridBinarizer;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 内置相机扫码：Camera1 预览 + ZXing core 解码 QR，不依赖任何外部扫码应用。 */
-public class CameraScanActivity extends Activity implements SurfaceHolder.Callback, Camera.PreviewCallback {
+public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Callback, Camera.PreviewCallback {
 
     private static final int REQ_CAMERA = 4101;
     public static final String EXTRA_RESULT = "SCAN_RESULT";

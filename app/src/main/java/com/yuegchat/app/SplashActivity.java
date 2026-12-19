@@ -131,7 +131,7 @@ public class SplashActivity extends AppCompatActivity {
         if (SessionManager.getInstance(this).isLoggedIn()) intent = new Intent(this, HomeActivity.class);
         else intent = new Intent(this, LoginActivity.class);
         try { startActivity(intent); } catch (Throwable t) {
-            android.util.Log.e("YUegChat", "SplashActivity goHome", t);
+            com.yuegchat.app.core.AppLog.e("SplashActivity goHome", t);
             return;
         }
         finish();

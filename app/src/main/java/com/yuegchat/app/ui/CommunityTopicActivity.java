@@ -16,19 +16,23 @@ import com.yuegchat.app.utils.SessionManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.data.DataHub;
 
 /** 本地社区话题：创建话题、查看话题，存本机 topics 表，不再错跳到「发布动态」。 */
-public class CommunityTopicActivity extends Activity {
+public class CommunityTopicActivity extends BaseActivity {
 
     private LinearLayout box, listBox;
     private String account;
     private DatabaseHelper db;
+    private DataHub hub;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         account = SessionManager.getInstance(this).getAccountId();
         db = DatabaseHelper.getInstance(this);
+        hub = DataHub.get(this);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         box = new LinearLayout(this);
@@ -41,9 +45,9 @@ public class CommunityTopicActivity extends Activity {
         box.addView(UiKit.header(this, "社区话题",
                 "创建 / 浏览本地话题，内容只存本机",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(CommunityTopicActivity.this); } }));
-        box.addView(UiKit.row(this, "创建新话题", "填写标题与正文，立即出现在社区列表", "创建",
+        box.addView(UiKit.iconRow(this, "创建新话题", "填写标题与正文，立即出现在社区列表", "创建",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCreate(); } }));
-        box.addView(UiKit.row(this, "发布个人动态", "想发朋友圈请走这里（与话题区分）", "打开",
+        box.addView(UiKit.iconRow(this, "发布个人动态", "想发朋友圈请走这里（与话题区分）", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(CommunityTopicActivity.this,
                             com.yuegchat.app.activities.PostMomentActivity.class);
@@ -60,7 +64,7 @@ public class CommunityTopicActivity extends Activity {
         listBox.removeAllViews();
         Cursor c = null;
         try {
-            c = db.getTopics();
+            c = hub.topics();
             if (!c.moveToFirst()) {
                 listBox.addView(UiKit.text(this, "还没有话题，点上方「创建新话题」", 12, UiKit.TEXT_MUTED));
                 return;
@@ -112,14 +116,11 @@ public class CommunityTopicActivity extends Activity {
                         String t = title.getText().toString().trim();
                         String c = body.getText().toString().trim();
                         if (t.isEmpty()) { UiKit.toast(CommunityTopicActivity.this, "请输入标题"); return; }
-                        long r = db.insertTopic(t, c.isEmpty() ? "（无正文）" : c, account);
+                        long r = hub.addTopic(t, c.isEmpty() ? "（无正文）" : c);
                         UiKit.toast(CommunityTopicActivity.this, r > 0 ? "话题已发布" : "发布失败");
                         refresh();
                     }
                 }).setNegativeButton("取消", null).show();
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }

@@ -14,9 +14,10 @@ import android.widget.TextView;
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.QRCodeGenerator;
 import com.yuegchat.app.utils.SessionManager;
+import com.yuegchat.app.core.BaseActivity;
 
 /** 收付款：独立生成离线收款信息码，不再错误跳到二维码中心。 */
-public class PayCodeActivity extends Activity {
+public class PayCodeActivity extends BaseActivity {
 
     private LinearLayout qrBox;
     private TextView caption, contentView;
@@ -39,9 +40,9 @@ public class PayCodeActivity extends Activity {
                 "离线收款信息码 · 只编码文本，不联网、不结算",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PayCodeActivity.this); } }));
 
-        box.addView(UiKit.row(this, "生成收款码", "填写金额与备注，生成标准 QR 码", "生成",
+        box.addView(UiKit.iconRow(this, "生成收款码", "填写金额与备注，生成标准 QR 码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { ask(); } }));
-        box.addView(UiKit.row(this, "二维码中心", "加好友码 / 登录码 / 自定义码", "打开",
+        box.addView(UiKit.iconRow(this, "二维码中心", "加好友码 / 登录码 / 自定义码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(PayCodeActivity.this, QRCenterActivity.class);
                 } }));
@@ -123,8 +124,5 @@ public class PayCodeActivity extends Activity {
         caption.setText(ProfileStore.displayName(this, account) + " 收款 ¥" + amount + " · " + note);
         contentView.setText(current);
     }
-    /** 系统返回键同样回到主页，避免直接退出 App */
-    @Override public void onBackPressed() { UiKit.back(this); }
-
 
 }
