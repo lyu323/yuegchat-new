@@ -87,13 +87,16 @@ public final class RustCore {
         String s = label.trim();
         if (s.equals("通信中心") || s.equals("通信")) return 1;
         if (s.equals("联网服务") || s.equals("联网")) return 2;
-        if (s.equals("二维码中心") || s.equals("我的二维码")) return 3;
+        if (s.equals("二维码中心") || s.equals("我的二维码") || s.equals("二维码")) return 3;
         if (s.equals("近场通信") || s.equals("近场")) return 4;
-        if (s.equals("相册") || s.equals("收藏") || s.equals("相册与收藏")) return 5;
-        if (s.equals("文件") || s.equals("传文件")) return 6;
+        if (s.equals("相册") || s.equals("收藏") || s.equals("相册与收藏")
+                || s.equals("我的相册") || s.equals("我的收藏")) return 5;
+        if (s.equals("文件") || s.equals("传文件") || s.equals("文件中心")) return 6;
         if (s.equals("钱包") || s.equals("收付款") || s.equals("付款码")) return 7;
-        if (s.equals("会员中心") || s.equals("VIP会员") || s.equals("个性装扮") || s.equals("专属装扮")) return 8;
-        if (s.equals("设置中心") || s.equals("设置")) return 9;
+        if (s.equals("会员中心") || s.equals("VIP会员") || s.equals("个性装扮") || s.equals("专属装扮")
+                || s.equals("装扮") || s.equals("会员") || s.equals("云端装扮")
+                || s.equals("开通会员") || s.equals("云端数据")) return 8;
+        if (s.equals("设置中心") || s.equals("设置") || s.equals("系统设置")) return 9;
         if (s.equals("账号安全") || s.equals("安全设置")) return 10;
         if (s.equals("加密通话") || s.equals("加密会话密钥")) return 11;
         if (s.equals("本地群聊") || s.equals("群聊中心") || s.equals("创建群聊")) return 12;

@@ -51,10 +51,13 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout.setPadding(dp(16), dp(40), dp(16), dp(8));
         linearLayout.setGravity(16);
         linearLayout.setBackgroundColor(UiKit.C_0A0A12);
+        linearLayout.addView(com.yuegchat.app.core.Icons.view(this,
+                com.yuegchat.app.core.Icons.BACK, 20, Color.parseColor(CYAN)));
         TextView textView = new TextView(this);
-        textView.setText("← 返回");
+        textView.setText("返回");
         textView.setTextColor(Color.parseColor(CYAN));
         textView.setTextSize(16.0f);
+        textView.setPadding(dp(6), 0, 0, 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda0
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -94,8 +97,14 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout.setOrientation(0);
         linearLayout.setPadding(dp(20), dp(20), dp(20), dp(20));
         linearLayout.setGravity(16);
+        android.widget.FrameLayout halo = new android.widget.FrameLayout(this);
+        GradientDrawable glow = new GradientDrawable();
+        glow.setShape(GradientDrawable.OVAL);
+        glow.setColor(0x2200E5FF);
+        glow.setStroke(dp(2), Color.parseColor(CYAN));
+        halo.setBackground(glow);
         LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setLayoutParams(new LinearLayout.LayoutParams(dp(100), dp(100)));
+        linearLayout2.setLayoutParams(new android.widget.FrameLayout.LayoutParams(dp(100), dp(100)));
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColors(new int[]{Color.parseColor(CYAN), Color.parseColor(PURPLE)});
         gradientDrawable.setShape(1);
@@ -114,7 +123,8 @@ public class UserProfileActivity extends BaseActivity {
         }
         this.avatarView = iv;
         linearLayout2.addView(iv);
-        linearLayout.addView(linearLayout2);
+        halo.addView(linearLayout2);
+        linearLayout.addView(halo, new LinearLayout.LayoutParams(dp(112), dp(112)));
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(1);
         linearLayout3.setPadding(dp(16), 0, 0, 0);
@@ -173,11 +183,17 @@ public class UserProfileActivity extends BaseActivity {
         return linearLayout;
     }
 
-    private void addMiniIcon(LinearLayout linearLayout, String str, String str2) {
+    private void addMiniIcon(LinearLayout linearLayout, String str, final String str2) {
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(1);
         linearLayout2.setGravity(17);
         linearLayout2.setPadding(dp(12), 0, dp(12), 0);
+        linearLayout2.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.core.Nav.go(UserProfileActivity.this, str2);
+            }
+        });
+        UiKit.press(linearLayout2);
         // QQ 资料卡式：矢量图标在上、文字在下，单色随主题
         ImageView iv = com.yuegchat.app.core.Icons.view(this, str, 24, UiKit.accentBright(this));
         linearLayout2.addView(iv);
@@ -257,14 +273,13 @@ public class UserProfileActivity extends BaseActivity {
         return linearLayout;
     }
 
-    private void addBarBtn(LinearLayout linearLayout, String str) {
+    private void addBarBtn(LinearLayout linearLayout, final String str) {
         TextView textView = new TextView(this);
         textView.setText(str);
         com.yuegchat.app.ui.UiKit.press(textView);
         textView.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(UserProfileActivity.this, new Intent(UserProfileActivity.this,
-                        com.yuegchat.app.ui.MemberCenterActivity.class));
+                com.yuegchat.app.core.Nav.go(UserProfileActivity.this, str);
             }
         });
         textView.setTextColor(-1);

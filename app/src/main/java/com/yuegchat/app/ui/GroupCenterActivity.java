@@ -131,16 +131,15 @@ public class GroupCenterActivity extends BaseActivity {
 
     /** 群操作：复制群号 / 生成邀请二维码 / 进入会话 */
     private void groupMenu(final String gid, final String name) {
-        new android.app.AlertDialog.Builder(this).setTitle(name)
-                .setItems(new String[]{"▸ 进入群聊", "⧉ 复制群号", "▣ 群邀请二维码", "🧹 删除本机群记录"},
-                        new android.content.DialogInterface.OnClickListener() {
-                            @Override public void onClick(android.content.DialogInterface d, int w) {
-                                if (w == 0) { openGroup(gid, name); return; }
-                                if (w == 1) { UiKit.copy(GroupCenterActivity.this, "群号", gid); return; }
-                                if (w == 2) { showGroupQr(gid, name); return; }
-                                confirmDelete(gid, name);
-                            }
-                        }).setNegativeButton("取消", null).show();
+        com.yuegchat.app.ui.CyberDialog.list(this,
+                com.yuegchat.app.core.Icons.GROUP, name,
+                new String[]{"进入群聊", "复制群号", "群邀请二维码", "删除本机群记录"},
+                new Runnable[]{
+                    new Runnable() { @Override public void run() { openGroup(gid, name); } },
+                    new Runnable() { @Override public void run() { UiKit.copy(GroupCenterActivity.this, "群号", gid); } },
+                    new Runnable() { @Override public void run() { showGroupQr(gid, name); } },
+                    new Runnable() { @Override public void run() { confirmDelete(gid, name); } }
+                });
     }
 
     private void showGroupQr(String gid, String name) {
@@ -162,20 +161,20 @@ public class GroupCenterActivity extends BaseActivity {
             t.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             t.setPadding(0, UiKit.dp(this, 12), 0, 0);
             l.addView(t);
-            new android.app.AlertDialog.Builder(this).setTitle("群邀请二维码").setView(l)
-                    .setPositiveButton("复制邀请链接", new android.content.DialogInterface.OnClickListener() {
-                        @Override public void onClick(android.content.DialogInterface d, int w) {
-                            UiKit.copy(GroupCenterActivity.this, "群邀请链接", link);
-                        }
-                    }).setNegativeButton("关闭", null).show();
+            com.yuegchat.app.ui.CyberDialog.custom(this,
+                    com.yuegchat.app.core.Icons.QR, "群邀请二维码", l,
+                    "复制邀请链接", new Runnable() {
+                        @Override public void run() { UiKit.copy(GroupCenterActivity.this, "群邀请链接", link); }
+                    }, "关闭", null);
         } catch (Throwable t) { UiKit.toast(this, "二维码生成失败"); }
     }
 
     private void confirmDelete(final String gid, String name) {
-        new android.app.AlertDialog.Builder(this).setTitle("删除本机群记录")
-                .setMessage("只删除本机的「" + name + "」及群消息，不影响其他设备。")
-                .setPositiveButton("删除", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
+        com.yuegchat.app.ui.CyberDialog.show(this,
+                com.yuegchat.app.core.Icons.TRASH, "删除本机群记录",
+                "只删除本机的「" + name + "」及群消息，不影响其他设备。",
+                "删除", new Runnable() {
+                    @Override public void run() {
                         try {
                             android.database.sqlite.SQLiteDatabase db = DatabaseHelper.getInstance(
                                     GroupCenterActivity.this).getWritableDatabase();
@@ -186,7 +185,7 @@ public class GroupCenterActivity extends BaseActivity {
                             refresh();
                         } catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "删除失败"); }
                     }
-                }).setNegativeButton("取消", null).show();
+                }, "取消", null);
     }
 
     private void askCreate() {

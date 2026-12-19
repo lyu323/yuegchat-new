@@ -313,3 +313,11 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **流畅度**：`core/FrameGuard` 节流 + 数据指纹，`onResume` 从无条件重建 5 页改为只刷当前可见页，RefreshBus 事件按类型精准失效；`ProfileStore` 加 12MB LRU 头像缓存（带 lastModified 键），避免每次刷新重复 decodeFile；12 处游标循环补 null 守卫。
 - **加密系统**：`CryptoUtils` 升级 AES-256-GCM 认证加密（随机 12B IV + 16B salt + 128bit tag + AAD 版本域，包格式 `YG2:`），密钥经 Rust HKDF-SHA256 派生；设备主密钥由 SecureRandom 生成并存本机 prefs，废弃硬编码常量；兼容旧 AES-CBC 密文（含旧主密钥）与明文。端到端密文升级 `SECURE2:`（GCM）并兼容 `SECURE1:`，全通道识别同步；`SecureSession` 会话密钥落盘前用主密钥加密，不再裸存；指纹扩为 128bit 8 组。
 - **算法算力**：Rust 核心新增 `crypto`（手写 SHA-256 / HMAC / PBKDF2 / HKDF / 常量时间比较）、`route`（精确跳转表）、`cache`（O(1) 读 / O(log n) 淘汰 LRU）、`index`（bigram 倒排检索与相关性打分）；JNI 导出 10 → 20 个；纯 Rust 自检 10 → 22 项（含 NIST/RFC 向量），自检页新增「加密系统」（GCM 往返 / 篡改拒绝 / 向量）与「精确语义路由」检查。
+
+## 1.0.19-ui · 资料页入口修复 / 近场通道加固 / 后端服务代码
+- **修复资料页「不见了」**：1.0.17 重写霓虹抽屉时漏挂头像行点击，导致 `UserProfileActivity` 唯一入口断开；现在头像行恢复点击（关抽屉 → 资料页），「我」页新增「我的资料」双入口。资料页账号信息 4 个迷你按钮、8 个网格按钮、3 个底栏按钮全部接入 `Nav` 精确路由（Rust `route.rs` + `fallbackRoute` 补齐「我的相册 / 我的收藏 / 个性装扮 / 云端装扮 / 文件中心 / 我的二维码 / 会员中心 / 系统设置 / 装扮 / 二维码 / 会员 / 开通会员 / 云端数据」别名）；资料页头像发光环、顶栏矢量图标与霓虹主题对齐。
+- **局域网**：`LanHub` 接收缓冲 2048→65535（对齐 12000B 发件上限，修复长信封被截断成非法 JSON 收不到）；接收循环在 socket 关闭后退出避免空转烧 CPU；周期广播改 1 秒粒度、daemon 线程，stop 后不再留 15 秒僵尸。
+- **蓝牙**：`BtHub` 保存 `BluetoothServerSocket` 引用，`stop()` 先关监听口 + `accept(2000)` 带超时退出；同一设备重复连接先踢旧 socket；发送改快照后在锁外做 IO，写阻塞不再卡住 UI 的连接数查询。
+- **TCP 客户端**：`LocalNetworkClient` 增加 20s 心跳、keepAlive、断线有限次数（3 次、间隔 3s）自动重连（不递归无限重连）、日志脱敏（长文本只打长度摘要）。
+- **算法/UI**：好友搜索命中按 Rust `index.score` bigram 相关性排序；`GroupCenter` 三处系统弹窗统一为 `CyberDialog`（列表 / 自定义 / 确认）。
+- **后端代码**：新增 `backend/`（Python 零依赖主服务 + Rust 单文件版 + 自检脚本 + 对接文档），完全兼容 App 内置 HTTP 47832 / TCP 47833 协议与 `YGE1` 信封，密文 `YG2:`/`SECURE2:` 原样透传不解密。

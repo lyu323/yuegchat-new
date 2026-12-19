@@ -366,6 +366,11 @@ public class HomeActivity extends BaseActivity {
         brand.setPadding(0, dp(4), 0, 0);
         who.addView(brand);
         head.addView(who, new LinearLayout.LayoutParams(0, -2, 1f));
+        // 头像行 → 个人资料页（1.0.17 重写抽屉时漏挂，导致 UserProfileActivity 进不去）
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { m65lambda$buildDrawer$4$comyuegchatappactivitiesHomeActivity(v); }
+        });
+        UiKit.press(head);
         box.addView(head);
 
         // ---- 个性签名（大字）+ 编辑资料 ----
@@ -780,6 +785,16 @@ public class HomeActivity extends BaseActivity {
                                     }, "关闭", null);
                             return;
                         }
+                        // Rust 核心层 bigram 相关性打分：子串完全命中优先，其次按命中率排序
+                        java.util.Collections.sort(hits, new java.util.Comparator<String[]>() {
+                            @Override public int compare(String[] a, String[] b) {
+                                int sa = com.yuegchat.app.core.RustCore.score(q, a[1])
+                                       + com.yuegchat.app.core.RustCore.score(q, a[0]);
+                                int sb = com.yuegchat.app.core.RustCore.score(q, b[1])
+                                       + com.yuegchat.app.core.RustCore.score(q, b[0]);
+                                return sb - sa;
+                            }
+                        });
                         CharSequence[] items = new CharSequence[hits.size()];
                         for (int i = 0; i < hits.size(); i++) items[i] = hits.get(i)[1] + "  (" + hits.get(i)[0] + ")";
                         new android.app.AlertDialog.Builder(HomeActivity.this).setTitle("搜索结果")
@@ -920,6 +935,11 @@ public class HomeActivity extends BaseActivity {
         linearLayout.addView(textView);
         this.profileLayout.addView(linearLayout);
         addProfileSection(this.profileLayout, "账号与资料");
+        addProfileRow(this.profileLayout, "我的资料", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.core.Nav.go(HomeActivity.this, "我的资料");
+            }
+        });
         addProfileRow(this.profileLayout, "编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
         addProfileRow(this.profileLayout, "二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {

@@ -28,6 +28,9 @@ public final class LocalNetworkClient {
     private Socket socket;
     private OutputStream out;
     private String host = "", account, name;
+    private volatile boolean autoReconnect = true;
+    private volatile int retry = 0;
+    private volatile Thread heart;
 
     public static synchronized LocalNetworkClient get(Context c) {
         if (instance == null) instance = new LocalNetworkClient();
@@ -39,10 +42,16 @@ public final class LocalNetworkClient {
     public boolean isConnected() { return connected; }
     public String host() { return host; }
 
-    public void connect(final String target) {
+    public void connect(String target) {
         disconnect();
+        autoReconnect = true; retry = 0;
         final String h = target.replace("http://", "").replace("/", "").trim();
         if (h.isEmpty()) { log("请输入远端 IP"); return; }
+        connectInternal(h);
+    }
+
+    /** 与 connect 同逻辑，但不重置 retry：供有限次数自动重连调用，避免递归无限重连 */
+    private void connectInternal(final String h) {
         account = SessionManager.getInstance(ctx).getAccountId();
         name = ProfileStore.displayName(ctx, account);
         new Thread(new Runnable() {
@@ -53,12 +62,14 @@ public final class LocalNetworkClient {
                     int c = h.lastIndexOf(':');
                     if (c > 0) { port = Integer.parseInt(h.substring(c + 1)); ip = h.substring(0, c); }
                     Socket s = new Socket();
+                    s.setKeepAlive(true);
                     s.connect(new InetSocketAddress(ip, port), 4500);
                     socket = s; host = h; out = s.getOutputStream();
                     connected = true;
                     log("✔ 已连到 " + h);
                     changed();
                     sendObj(new JSONObject().put("t", "hello").put("id", account).put("name", name));
+                    startHeartbeat();
                     BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
                     String line;
                     while (connected && (line = r.readLine()) != null) {
@@ -84,6 +95,16 @@ public final class LocalNetworkClient {
                 socket = null;
                 changed();
                 log("连接已断开");
+                // 有限次数自动重连：对方晚开机 / 切换 Wi-Fi 后自动恢复，不打扰用户
+                if (autoReconnect && retry < 3) {
+                    retry++;
+                    final int n = retry;
+                    try { Thread.sleep(3000L); } catch (Throwable ignored) {}
+                    if (autoReconnect) {
+                        log("自动重连 " + n + "/3 …");
+                        connectInternal(h);   // 不重置 retry，最多 3 次
+                    }
+                }
             }
         }, "net-client").start();
     }
@@ -95,21 +116,39 @@ public final class LocalNetworkClient {
                     .put("text", text.trim()).put("ts", System.currentTimeMillis());
             out.write((j.toString() + "\n").getBytes("UTF-8"));
             out.flush();
-            log("我 → 服务端：" + text.trim());
+            log("我 → 服务端：" + (text.length() > 24 ? "[" + text.length() + " 字密文/信封]" : text.trim()));
             return true;
         } catch (Throwable t) { log("发送失败：" + t.getClass().getSimpleName()); return false; }
     }
 
+    /** 心跳：半开连接 20 秒内被发现，避免「显示已连接但永远发不出去」 */
+    private void startHeartbeat() {
+        final Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                while (connected && autoReconnect) {
+                    try { Thread.sleep(20000L); } catch (Throwable ignored) { break; }
+                    if (!connected) break;
+                    if (!sendObj(new JSONObject().put("t", "ping"))) break;
+                }
+            }
+        }, "net-heartbeat");
+        t.setDaemon(true);
+        heart = t;
+        t.start();
+    }
+
+    private boolean sendObj(JSONObject j) {
+        try { if (out != null) { out.write((j.toString() + "\n").getBytes("UTF-8")); out.flush(); return true; } }
+        catch (Throwable ignored) {}
+        return false;
+    }
+
     public void disconnect() {
+        autoReconnect = false;
         connected = false;
         try { if (socket != null) socket.close(); } catch (Throwable ignored) {}
         socket = null; out = null;
         changed();
-    }
-
-    private void sendObj(JSONObject j) {
-        try { if (out != null) { out.write((j.toString() + "\n").getBytes("UTF-8")); out.flush(); } }
-        catch (Throwable ignored) {}
     }
 
     private void log(String s) { if (listener != null) listener.onLog(s); }

@@ -93,17 +93,21 @@ public final class LanHub {
                 lock.acquire();
             } catch (Throwable ignored) {}
             running = true;
-            new Thread(new Runnable() { @Override public void run() { receiveLoop(); } }, "lan-recv").start();
+            Thread recv = new Thread(new Runnable() { @Override public void run() { receiveLoop(); } }, "lan-recv");
+            recv.setDaemon(true); recv.start();
             log("局域网监听已启动：0.0.0.0:" + PORT + " · 实例 " + uid);
             announce();
             // 周期广播：对方晚开机也能被发现，不再只依赖启动那一次
-            new Thread(new Runnable() { @Override public void run() {
+            Thread beat = new Thread(new Runnable() { @Override public void run() {
+                // 1 秒粒度：stop() 后最多 1 秒退出，不再留 15 秒僵尸线程
+                int tick = 0;
                 while (running) {
-                    try { Thread.sleep(15000L); } catch (Throwable ignored) { break; }
+                    try { Thread.sleep(1000L); } catch (Throwable ignored) { break; }
                     if (!running) break;
-                    announce();
+                    if (++tick >= 15) { tick = 0; announce(); }
                 }
-            } }, "lan-announce").start();
+            } }, "lan-announce");
+            beat.setDaemon(true); beat.start();
             return true;
         } catch (Throwable t) {
             log("启动失败：" + t);
@@ -174,7 +178,8 @@ public final class LanHub {
     }
 
     private void receiveLoop() {
-        byte[] buf = new byte[2048];
+        // sendRaw 允许 12000B，旧缓冲 2048 会把正常长消息/信封截断成非法 JSON → 收不到
+        byte[] buf = new byte[65535];
         while (running) {
             try {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
@@ -214,7 +219,8 @@ public final class LanHub {
                 }
                 if (dirty) changed();
             } catch (Throwable ignored) {
-                if (!running) break;
+                // socket 已关闭但 running 尚未同步时，退出避免空转烧 CPU
+                if (!running || socket == null || socket.isClosed()) break;
             }
         }
     }

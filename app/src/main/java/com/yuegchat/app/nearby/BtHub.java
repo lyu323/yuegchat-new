@@ -35,6 +35,7 @@ public final class BtHub {
     private Context ctx;
     private Listener listener;
     private volatile boolean serving;
+    private android.bluetooth.BluetoothServerSocket serverSocket;
     private BluetoothAdapter adapter;
     private String account, name;
     private final List<SocketEntry> sockets = new ArrayList<SocketEntry>();
@@ -99,6 +100,7 @@ public final class BtHub {
         try {
             final android.bluetooth.BluetoothServerSocket server =
                     a.listenUsingRfcommWithServiceRecord(NAME, SPP);
+            serverSocket = server;
             serving = true;
             log("蓝牙服务已启动，等待已配对设备连接");
             changed();
@@ -106,7 +108,9 @@ public final class BtHub {
                 @Override public void run() {
                     while (serving) {
                         try {
-                            BluetoothSocket s = server.accept();
+                            // 带超时 accept：stop() 关闭 serverSocket 后线程立刻退出
+                            BluetoothSocket s = server.accept(2000);
+                            if (s == null) continue;
                             log("蓝牙设备已连接：" + peerName(s.getRemoteDevice()));
                             attach(s);
                         } catch (Throwable t) {
@@ -161,7 +165,18 @@ public final class BtHub {
             e.id = "bt:" + System.currentTimeMillis();
         }
         try { e.out = s.getOutputStream(); } catch (Throwable t) { e.out = null; }
-        synchronized (sockets) { sockets.add(e); }
+        synchronized (sockets) {
+            // 同一设备重复连接：先踢掉旧连接，避免幽灵 socket 占着写通道
+            java.util.Iterator<SocketEntry> it = sockets.iterator();
+            while (it.hasNext()) {
+                SocketEntry old = it.next();
+                if (e.id.equals(old.id)) {
+                    try { old.socket.close(); } catch (Throwable ignored) {}
+                    it.remove();
+                }
+            }
+            sockets.add(e);
+        }
         changed();
         new Thread(new Runnable() {
             @Override public void run() {
@@ -194,21 +209,26 @@ public final class BtHub {
                     .put("text", text).put("ts", System.currentTimeMillis()).toString() + "\n";
         } catch (Throwable t) { return 0; }
         int n = 0;
-        synchronized (sockets) {
-            for (SocketEntry e : sockets) {
-                try {
-                    if (e.out == null) continue;
-                    e.out.write(body.getBytes("UTF-8"));
-                    e.out.flush();
-                    n++;
-                } catch (Throwable ignored) {}
-            }
+        // 快照后再做 IO：写阻塞不再锁住 sockets，避免 UI 线程 connectionCount() 卡死
+        java.util.List<SocketEntry> copy;
+        synchronized (sockets) { copy = new ArrayList<SocketEntry>(sockets); }
+        byte[] b;
+        try { b = body.getBytes("UTF-8"); } catch (Throwable t) { return 0; }
+        for (SocketEntry e : copy) {
+            try {
+                if (e.out == null) continue;
+                synchronized (e) { e.out.write(b); e.out.flush(); }
+                n++;
+            } catch (Throwable ignored) {}
         }
         return n;
     }
 
     public void stop() {
         serving = false;
+        // 先关监听口，accept(2000) 立即抛异常退出，不残留 RFCOMM 占用
+        try { if (serverSocket != null) serverSocket.close(); } catch (Throwable ignored) {}
+        serverSocket = null;
         synchronized (sockets) {
             for (SocketEntry e : sockets) try { e.socket.close(); } catch (Throwable ignored) {}
             sockets.clear();

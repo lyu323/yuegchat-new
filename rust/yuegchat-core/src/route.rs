@@ -32,13 +32,14 @@ pub fn route_of(label: &str) -> i32 {
     match s {
         "通信中心" | "通信" => HUB,
         "联网服务" | "联网" => NETWORK,
-        "二维码中心" | "我的二维码" => QR,
+        "二维码中心" | "我的二维码" | "二维码" => QR,
         "近场通信" | "近场" => NEARBY,
-        "相册" | "收藏" | "相册与收藏" => COLLECTION,
-        "文件" | "传文件" => FILE,
+        "相册" | "收藏" | "相册与收藏" | "我的相册" | "我的收藏" => COLLECTION,
+        "文件" | "传文件" | "文件中心" => FILE,
         "钱包" | "收付款" | "付款码" => PAY,
-        "会员中心" | "VIP会员" | "个性装扮" | "专属装扮" => MEMBER,
-        "设置中心" | "设置" => SETTINGS,
+        "会员中心" | "VIP会员" | "个性装扮" | "专属装扮" | "装扮" | "会员"
+            | "云端装扮" | "开通会员" | "云端数据" => MEMBER,
+        "设置中心" | "设置" | "系统设置" => SETTINGS,
         "账号安全" | "安全设置" => ACCOUNT_SETTINGS,
         "加密通话" | "加密会话密钥" => SECURE,
         "本地群聊" | "群聊中心" | "创建群聊" => GROUP,
@@ -63,6 +64,16 @@ pub fn count() -> i32 { 24 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn profile_labels_all_mapped() {
+        let labels = ["我的相册","个性装扮","我的收藏","云端装扮","文件中心","我的二维码",
+                      "会员中心","系统设置","钱包","装扮","二维码","会员","开通会员","云端数据"];
+        for l in labels { assert_ne!(route_of(l), UNKNOWN, "{}", l); }
+        assert_eq!(route_of("我的相册"), COLLECTION);
+        assert_eq!(route_of("系统设置"), SETTINGS);
+        assert_eq!(route_of("钱包"), PAY);
+    }
+
     #[test]
     fn no_false_positive() {
         assert_eq!(route_of("钱包"), PAY);
