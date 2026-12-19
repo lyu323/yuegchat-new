@@ -128,7 +128,8 @@ public final class LocalNetworkClient {
                 while (connected && autoReconnect) {
                     try { Thread.sleep(20000L); } catch (Throwable ignored) { break; }
                     if (!connected) break;
-                    if (!sendObj(new JSONObject().put("t", "ping"))) break;
+                    try { if (!sendObj(new JSONObject().put("t", "ping"))) break; }
+                    catch (Throwable ignored) { break; }
                 }
             }
         }, "net-heartbeat");
