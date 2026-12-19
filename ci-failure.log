@@ -4,12 +4,12 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
      Locking 7 packages to highest compatible versions
       Adding jni-sys v0.3.1 (available: v0.4.1)
  Downloading crates ...
-  Downloaded proc-macro2 v1.0.107
-  Downloaded jni-sys-macros v0.4.1
-  Downloaded unicode-ident v1.0.27
   Downloaded jni-sys v0.3.1
-  Downloaded jni-sys v0.4.1
+  Downloaded jni-sys-macros v0.4.1
   Downloaded quote v1.0.47
+  Downloaded proc-macro2 v1.0.107
+  Downloaded jni-sys v0.4.1
+  Downloaded unicode-ident v1.0.27
   Downloaded syn v2.0.119
    Compiling proc-macro2 v1.0.107
    Compiling quote v1.0.47
@@ -19,67 +19,68 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
    Compiling jni-sys-macros v0.4.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 10.60s
+    Finished `release` profile [optimized] target(s) in 8.76s
      Running unittests src/lib.rs (target/release/build/yuegchat-core/9d6354c6d32416b4/out/yuegchat_core-9d6354c6d32416b4)
 
-running 15 tests
-test cache::tests::eviction_order ... ok
-test cache::tests::overwrite_keeps_capacity ... ok
+running 16 tests
 test crypto::tests::hex_roundtrip ... ok
 test crypto::tests::hkdf_stable ... ok
-test index::tests::index_ranks ... ok
-test crypto::tests::hmac_vector ... ok
-test crypto::tests::sha256_vectors ... ok
 test crypto::tests::pbkdf2_vector ... ok
-test route::tests::aliases_consistent ... ok
+test crypto::tests::hmac_vector ... ok
+test cache::tests::eviction_order ... ok
+test cache::tests::overwrite_keeps_capacity ... ok
+test crypto::tests::sha256_vectors ... ok
 test index::tests::score_orders ... ok
-test tests::dedupe_is_sticky ... ok
 test route::tests::no_false_positive ... ok
+test route::tests::profile_labels_all_mapped ... ok
+test index::tests::index_ranks ... ok
+test route::tests::aliases_consistent ... ok
 test tests::core_self_check_all_pass ... ok
+test tests::dedupe_is_sticky ... ok
 test tests::protocol_variants ... ok
 test tests::readable_codes_roundtrip ... ok
 
-test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Doc-tests yuegchat_core
 
 running 0 tests
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
 NDK=/usr/local/lib/android/sdk/ndk/30.0.16248370
 info: downloading 4 components
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 6.61s
+    Finished `release` profile [optimized] target(s) in 8.51s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.27s
+    Finished `release` profile [optimized] target(s) in 1.31s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 0.97s
+    Finished `release` profile [optimized] target(s) in 0.93s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.01s
+    Finished `release` profile [optimized] target(s) in 0.93s
 ../../app/src/main/jniLibs/arm64-v8a/:
 total 396
--rwxr-xr-x 1 runner runner 402104 Dec 19 08:57 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 402520 Dec 19 09:27 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/armeabi-v7a/:
 total 276
--rwxr-xr-x 1 runner runner 278644 Dec 19 08:57 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 278956 Dec 19 09:27 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86/:
-total 428
--rwxr-xr-x 1 runner runner 438056 Dec 19 08:57 libyuegchat_core.so
+total 432
+-rwxr-xr-x 1 runner runner 438648 Dec 19 09:27 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86_64/:
 total 428
--rwxr-xr-x 1 runner runner 437200 Dec 19 08:57 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 437584 Dec 19 09:27 libyuegchat_core.so
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
@@ -112,7 +113,6 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseResources
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
@@ -120,318 +120,27 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:mergeExtDexRelease
 > Task :app:collectReleaseDependencies
-> Task :app:mergeReleaseJavaResource
 > Task :app:sdkReleaseDependencyData
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseJavaResource
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
+> Task :app:mergeExtDexRelease
+
+> Task :app:compileReleaseJavaWithJavac
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/net/LocalNetworkClient.java:131: error: unreported exception JSONException; must be caught or declared to be thrown
+                    if (!sendObj(new JSONObject().put("t", "ping"))) break;
+                                                     ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+1 error
 
 > Task :app:compileReleaseJavaWithJavac FAILED
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:133: error: illegal start of type
-        com.yuegchat.app.core.Router.start(this, intent); } catch (Throwable t) {
-                                                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:133: error: ';' expected
-        com.yuegchat.app.core.Router.start(this, intent); } catch (Throwable t) {
-                                                                              ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:137: error: invalid method declaration; return type required
-        finish();
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:138: error: invalid method declaration; return type required
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:138: error: <identifier> expected
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-                                                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:138: error: <identifier> expected
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-                                                                                 ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:141: error: class, interface, or enum expected
-    @Override protected void onDestroy() {
-                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:143: error: class, interface, or enum expected
-        try { handler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:143: error: class, interface, or enum expected
-        try { handler.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
-                                                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:144: error: class, interface, or enum expected
-        try { if (cyber != null) cyber.release(); } catch (Throwable ignored) {}
-                                                  ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:147: error: class, interface, or enum expected
-    private int dp(int v) { return UiKit.dp(this, v); }
-                                                      ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/SplashActivity.java:302: error: class, interface, or enum expected
-}
-^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:207: error: illegal start of type
-                catch (Throwable t) { UiKit.toast(SettingsActivity.this, "打开失败"); }
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:207: error: ';' expected
-                catch (Throwable t) { UiKit.toast(SettingsActivity.this, "打开失败"); }
-                                  ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:208: error: ';' expected
-            }
-             ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:212: error: class, interface, or enum expected
-    private String scaleName() {
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:214: error: class, interface, or enum expected
-        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:214: error: class, interface, or enum expected
-        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
-                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:214: error: class, interface, or enum expected
-        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
-                                                             ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:214: error: class, interface, or enum expected
-        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
-                                                                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:214: error: class, interface, or enum expected
-        switch (i) { case 0: return "小"; case 2: return "大"; case 3: return "特大"; default: return "标准"; }
-                                                                                                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:217: error: class, interface, or enum expected
-    private static String boolName(boolean b) { return b ? "已开启" : "已关闭"; }
-                                                                          ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:221: error: class, interface, or enum expected
-        try {
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:224: error: class, interface, or enum expected
-        } catch (Throwable t) { return "未知"; }
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:224: error: class, interface, or enum expected
-        } catch (Throwable t) { return "未知"; }
-                                             ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:228: error: class, interface, or enum expected
-        if (Build.VERSION.SDK_INT < 33) { UiKit.toast(this, "当前系统无需申请"); return; }
-                                                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:228: error: class, interface, or enum expected
-        if (Build.VERSION.SDK_INT < 33) { UiKit.toast(this, "当前系统无需申请"); return; }
-                                                                                 ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:232: error: class, interface, or enum expected
-            } else UiKit.toast(this, "已授权");
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:233: error: class, interface, or enum expected
-        } catch (Throwable t) { UiKit.toast(this, "申请失败"); }
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:233: error: class, interface, or enum expected
-        } catch (Throwable t) { UiKit.toast(this, "申请失败"); }
-                                                           ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:237: error: class, interface, or enum expected
-    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-           ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:239: error: class, interface, or enum expected
-        if (code == 1001) UiKit.toast(this, "通知权限：" + notifyName());
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:240: error: class, interface, or enum expected
-    }
-    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:245: error: class, interface, or enum expected
-            if (f != null && f.exists()) return (f.length() / 1024) + " KB";
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:246: error: class, interface, or enum expected
-        } catch (Throwable ignored) {}
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:248: error: class, interface, or enum expected
-    }
-    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:252: error: class, interface, or enum expected
-        return f.exists() ? "有记录 · 点击查看" : "无记录";
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:253: error: class, interface, or enum expected
-    }
-    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:257: error: class, interface, or enum expected
-        String s;
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:258: error: class, interface, or enum expected
-        if (!f.exists()) s = "暂无崩溃记录，运行状态良好。";
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:259: error: class, interface, or enum expected
-        else {
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:262: error: class, interface, or enum expected
-                StringBuilder sb = new StringBuilder();
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:263: error: class, interface, or enum expected
-                String line;
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:264: error: class, interface, or enum expected
-                int n = 0;
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:265: error: class, interface, or enum expected
-                while ((line = r.readLine()) != null && n++ < 200) sb.append(line).append('\n');
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:266: error: class, interface, or enum expected
-                r.close();
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:267: error: class, interface, or enum expected
-                s = sb.toString();
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:268: error: class, interface, or enum expected
-            } catch (Throwable t) { s = "读取失败：" + t; }
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:268: error: class, interface, or enum expected
-            } catch (Throwable t) { s = "读取失败：" + t; }
-                                                     ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:271: error: class, interface, or enum expected
-        sv.setBackgroundColor(UiKit.BG);
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:272: error: class, interface, or enum expected
-        TextView tv = UiKit.text(this, s, 11, UiKit.TEXT_SUB);
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:273: error: class, interface, or enum expected
-        tv.setTextIsSelectable(true);
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:274: error: class, interface, or enum expected
-        tv.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20));
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:275: error: class, interface, or enum expected
-        sv.addView(tv);
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:276: error: class, interface, or enum expected
-        com.yuegchat.app.ui.CyberDialog.custom(this,
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:279: error: class, interface, or enum expected
-                    @Override public void run() {
-                                     ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:281: error: class, interface, or enum expected
-                        UiKit.toast(SettingsActivity.this, "已清空");
-                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:282: error: class, interface, or enum expected
-                    }
-                    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SettingsActivity.java:284: error: class, interface, or enum expected
-    }
-    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:374: error: illegal start of type
-        com.yuegchat.app.core.Router.start(this, i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
-                                                       ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:374: error: ';' expected
-        com.yuegchat.app.core.Router.start(this, i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
-                                                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:377: error: class, interface, or enum expected
-    private void loadMessages() {
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:379: error: class, interface, or enum expected
-        msgBox.removeAllViews();
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:380: error: class, interface, or enum expected
-        if (peer.isEmpty()) {
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:382: error: class, interface, or enum expected
-            return;
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:383: error: class, interface, or enum expected
-        }
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:385: error: class, interface, or enum expected
-        int shown = 0;
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:386: error: class, interface, or enum expected
-        try {
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:388: error: class, interface, or enum expected
-            java.util.List<String> rows = new java.util.ArrayList<String>();
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:389: error: class, interface, or enum expected
-            while (c != null && c.moveToNext()) {
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:391: error: class, interface, or enum expected
-                if (stored == null || !(stored.startsWith(TAG) || stored.startsWith(TAG_OLD))) continue;
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:392: error: class, interface, or enum expected
-                String sender = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:393: error: class, interface, or enum expected
-                String text = hub.decode(stored, peer);
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:394: error: class, interface, or enum expected
-                rows.add((sender != null && sender.equals(account) ? "我 → " : "对方 → ") + text);
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:395: error: class, interface, or enum expected
-            }
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:396: error: class, interface, or enum expected
-            for (int i = Math.max(0, rows.size() - 12); i < rows.size(); i++) {
-                                                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:396: error: class, interface, or enum expected
-            for (int i = Math.max(0, rows.size() - 12); i < rows.size(); i++) {
-                                                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:398: error: class, interface, or enum expected
-                t.setPadding(0, UiKit.dp(this, 4), 0, UiKit.dp(this, 4));
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:399: error: class, interface, or enum expected
-                msgBox.addView(t);
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:400: error: class, interface, or enum expected
-                shown++;
-                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:401: error: class, interface, or enum expected
-            }
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:403: error: class, interface, or enum expected
-        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
-                                                  ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:405: error: class, interface, or enum expected
-    }
-    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:407: error: class, interface, or enum expected
-    @Override protected void onResume() { super.onResume(); refresh(); }
-                        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:407: error: class, interface, or enum expected
-    @Override protected void onResume() { super.onResume(); refresh(); }
-                                                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SecureCallActivity.java:407: error: class, interface, or enum expected
-    @Override protected void onResume() { super.onResume(); refresh(); }
-                                                                       ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:129: error: illegal start of type
-        catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "打开群聊失败"); }
-        ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:129: error: ';' expected
-        catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "打开群聊失败"); }
-                          ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:133: error: class, interface, or enum expected
-    private void groupMenu(final String gid, final String name) {
-            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:133: error: class, interface, or enum expected
-    private void groupMenu(final String gid, final String name) {
-                                 ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:133: error: class, interface, or enum expected
-    private void groupMenu(final String gid, final String name) {
-                                                   ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:137: error: class, interface, or enum expected
-                            @Override public void onClick(android.content.DialogInterface d, int w) {
-                                             ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:138: error: class, interface, or enum expected
-                                if (w == 0) { openGroup(gid, name); return; }
-                                                                    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:138: error: class, interface, or enum expected
-                                if (w == 0) { openGroup(gid, name); return; }
-                                                                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:139: error: class, interface, or enum expected
-                                if (w == 1) { UiKit.copy(GroupCenterActivity.this, "群号", gid); return; }
-                                                                                               ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:139: error: class, interface, or enum expected
-                                if (w == 1) { UiKit.copy(GroupCenterActivity.this, "群号", gid); return; }
-                                                                                                       ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:140: error: class, interface, or enum expected
-                                if (w == 2) { showGroupQr(gid, name); return; }
-                                                                      ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:140: error: class, interface, or enum expected
-                                if (w == 2) { showGroupQr(gid, name); return; }
-                                                                              ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:142: error: class, interface, or enum expected
-                            }
-                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/GroupCenterActivity.java:144: error: class, interface, or enum expected
-    }
-    ^
-100 errors
-only showing the first 100 errors, of 195 total; use -Xmaxerrs if you would like to see more
 
 FAILURE: Build failed with an exception.
 
@@ -627,5 +336,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 1m 13s
+BUILD FAILED in 1m 2s
 29 actionable tasks: 29 executed
