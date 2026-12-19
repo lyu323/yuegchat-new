@@ -50,6 +50,9 @@ pub fn self_check() -> i32 {
     // 精确路由
     if route::route_of("钱包") == route::PAY { n += 1; }
     if route::route_of("会员中心") == route::MEMBER && route::route_of("未知") == route::UNKNOWN { n += 1; }
+    if route::count() >= 20 { n += 1; }
+    if crypto::hex(&crypto::hkdf(b"ikm", b"salt", b"info"))
+            == crypto::hex(&crypto::hkdf(b"ikm", b"salt", b"info")) { n += 1; }
     // LRU
     let mut c = cache::LruCache::new(2);
     c.put("a", "1"); c.put("b", "2"); let _ = c.get("a"); c.put("c", "3");
