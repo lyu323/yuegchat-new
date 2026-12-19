@@ -212,16 +212,18 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         onLog("$ id  (只读自检)");
         new Thread(new Runnable() {
             @Override public void run() {
-                final String r;
+                String r = "自检未完成";
                 try {
                     ShizukuBridge b = new ShizukuBridge(ShizukuActivity.this, null);
                     ShizukuBridge.ExecChannel ch = b.channel();
                     r = ch == null ? "无可用 Shizuku 通道（binder 未送达或未授权）"
                             : ch.exec("id", 5000).trim();
                 } catch (Throwable t) { r = "自检异常：" + t.getClass().getSimpleName(); }
+                final String result = r;
                 h.post(new Runnable() { @Override public void run() {
-                    onLog(r.isEmpty() ? "（无输出：通道可能未就绪）" : r);
-                    UiKit.toast(ShizukuActivity.this, r.contains("uid=") ? "shell 通道可用" : "shell 通道未就绪");
+                    onLog(result.isEmpty() ? "（无输出：通道可能未就绪）" : result);
+                    UiKit.toast(ShizukuActivity.this,
+                            result.contains("uid=") ? "shell 通道可用" : "shell 通道未就绪");
                     renderStatus();
                 } });
             }
