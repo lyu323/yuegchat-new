@@ -1320,6 +1320,9 @@ public class HomeActivity extends BaseActivity {
             if (lastMessages.getCount() == 0) {
                 this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));
             }
+            // 会话列表：置顶优先、其余按最后消息时间倒序（QQ/微信式）
+            final com.yuegchat.app.utils.ChatStore cs = com.yuegchat.app.utils.ChatStore.get(this);
+            java.util.List<String[]> conv = new java.util.ArrayList<String[]>();
             while (lastMessages != null && lastMessages.moveToNext()) {
                 String sender = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String peer = (sender != null && sender.equals(this.currentAccount))
@@ -1329,8 +1332,20 @@ public class HomeActivity extends BaseActivity {
                 long ts = lastMessages.getLong(lastMessages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
                 String preview = com.yuegchat.app.utils.MessageCodec.decode(stored, peer);
                 if (preview.length() > 25) preview = preview.substring(0, 25) + "...";
-                this.chatListLayout.addView(makeContactItem(
-                        name == null || name.isEmpty() ? peer : name, preview, ts, peer));
+                conv.add(new String[]{name == null || name.isEmpty() ? peer : name,
+                        preview, String.valueOf(ts), peer});
+            }
+            java.util.Collections.sort(conv, new java.util.Comparator<String[]>() {
+                @Override public int compare(String[] a, String[] b) {
+                    int pa = cs.pinned(a[3]) ? 1 : 0, pb = cs.pinned(b[3]) ? 1 : 0;
+                    if (pa != pb) return pb - pa;
+                    try { return Long.compare(Long.parseLong(b[2]), Long.parseLong(a[2])); }
+                    catch (Throwable t) { return 0; }
+                }
+            });
+            for (String[] c : conv) {
+                try { this.chatListLayout.addView(makeContactItem(c[0], c[1], Long.parseLong(c[2]), c[3])); }
+                catch (Throwable ignored) {}
             }
         } finally {
             if (lastMessages != null) try { lastMessages.close(); } catch (Throwable ignored) {}
@@ -1419,8 +1434,26 @@ public class HomeActivity extends BaseActivity {
         linearLayout2.addView(textView2);
         linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         if (j > 0) {
+            com.yuegchat.app.utils.ChatStore cs = com.yuegchat.app.utils.ChatStore.get(this);
+            if (cs.pinned(str3)) {
+                textView.setText("📌 " + str);
+                linearLayout.setBackgroundColor(UiKit.C_1E2838);
+            }
+            int unread = cs.unread(str3);
+            if (unread > 0) {
+                TextView badge = new TextView(this);
+                badge.setText(unread > 99 ? "99+" : String.valueOf(unread));
+                badge.setTextColor(UiKit.C_FFFFFF);
+                badge.setTextSize(10.0f);
+                badge.setGravity(17);
+                badge.setBackground(UiKit.round(UiKit.DANGER, 10, this));
+                badge.setPadding(dp(6), dp(2), dp(6), dp(2));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+                blp.rightMargin = dp(6);
+                linearLayout.addView(badge, blp);
+            }
             TextView textView3 = new TextView(this);
-            textView3.setText(formatTime(j));
+            textView3.setText(formatTime(j) + (cs.muted(str3) ? " 🔕" : ""));
             textView3.setTextColor(UiKit.C_44FFFFFF);
             textView3.setTextSize(11.0f);
             linearLayout.addView(textView3);
