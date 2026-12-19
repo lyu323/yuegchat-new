@@ -40,6 +40,7 @@ import com.yuegchat.app.core.AppLog;
 import com.yuegchat.app.core.BaseActivity;
 import com.yuegchat.app.core.Icons;
 import com.yuegchat.app.core.RefreshBus;
+import com.yuegchat.app.core.XmlUi;
 
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class HomeActivity extends BaseActivity {
@@ -82,45 +83,35 @@ public class HomeActivity extends BaseActivity {
             this.currentAccount = accountId;
             this.hub = DataHub.get(this);
             if (accountId != null && !accountId.isEmpty()) {
-                DrawerLayout drawerLayout = new DrawerLayout(this);
-                this.drawerLayout = drawerLayout;
-                drawerLayout.setBackgroundColor(Color.parseColor(BG_DARK));
-                setContentView(this.drawerLayout);
-                LinearLayout linearLayout = new LinearLayout(this);
-                linearLayout.setOrientation(1);
-                linearLayout.setBackgroundColor(Color.parseColor(BG_DARK));
-                linearLayout.addView(buildCyberTopBar());
-                FrameLayout frameLayout = new FrameLayout(this);
-                linearLayout.addView(frameLayout, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+                // 1.0.13：主界面骨架改由 res/layout/activity_home.xml 定义，
+                // Java 只注入动态页面、抽屉内容与事件绑定。
+                setContentView(R.layout.activity_home);
+                this.drawerLayout = (DrawerLayout) findViewById(R.id.drawer_root);
+                FrameLayout topBar = (FrameLayout) findViewById(R.id.top_bar);
+                FrameLayout contentFrame = (FrameLayout) findViewById(R.id.content_frame);
+                FrameLayout bottomBar = (FrameLayout) findViewById(R.id.bottom_bar);
+                FrameLayout drawerContainer = (FrameLayout) findViewById(R.id.drawer_container);
+                topBar.addView(buildCyberTopBar());
                 // 容器根因修复：build*Page() 内部把字段指向 ScrollView 的内容容器，
                 // 旧版 onCreate 又用返回值覆盖成外层容器，导致 refresh*() 把内容加在
                 // ScrollView 之后（页面不能上下滑动）。这里只用局部数组持有外层页面。
                 LinearLayout[] pages = {buildChatsPage(), buildContactsPage(),
                         buildCommunityPage(), buildMomentPage(), buildTerminalPage(), buildProfilePage()};
                 this.contentViews = pages;
-                int i = 0;
-                while (true) {
-                    LinearLayout[] linearLayoutArr = this.contentViews;
-                    if (i < linearLayoutArr.length) {
-                        linearLayoutArr[i].setVisibility(i == 0 ? 0 : 8);
-                        frameLayout.addView(this.contentViews[i]);
-                        i++;
-                    } else {
-                        linearLayout.addView(buildCyberBottomNav());
-                        this.drawerLayout.addView(linearLayout);
-                        DrawerLayout.LayoutParams layoutParams = new DrawerLayout.LayoutParams(dp(300), -1);
-                        layoutParams.gravity = GravityCompat.START;
-                        this.drawerLayout.addView(buildDrawer(), layoutParams);
-                        this.drawerLayout.setDrawerLockMode(0);
-                        updateTabSelection(0);
-                        try { showCrashRecoverNotice(); } catch (Throwable ignored) {}
-                        try {
-                            int tab = getIntent().getIntExtra("tab", 0);
-                            if (tab > 0 && tab < 6) switchTab(tab);
-                        } catch (Throwable ignored) {}
-                        return;
-                    }
+                for (int i = 0; i < pages.length; i++) {
+                    pages[i].setVisibility(i == 0 ? 0 : 8);
+                    contentFrame.addView(pages[i]);
                 }
+                bottomBar.addView(buildCyberBottomNav());
+                drawerContainer.addView(buildDrawer());
+                this.drawerLayout.setDrawerLockMode(0);
+                updateTabSelection(0);
+                try { showCrashRecoverNotice(); } catch (Throwable ignored) {}
+                try {
+                    int tab = getIntent().getIntExtra("tab", 0);
+                    if (tab > 0 && tab < 6) switchTab(tab);
+                } catch (Throwable ignored) {}
+                return;
             }
             startActivity(new Intent(this, (Class<?>) LoginActivity.class));
             finish();
@@ -196,62 +187,36 @@ public class HomeActivity extends BaseActivity {
     }
 
     /** 单个刷新任务失败时留可见提示，不把异常抛到主线程导致闪退 */
+    /** 顶栏：XML 布局 view_top_bar.xml + 矢量菜单按钮 */
     private LinearLayout buildCyberTopBar() {
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(0);
-        linearLayout.setPadding(dp(8), dp(40), dp(8), dp(8));
-        linearLayout.setGravity(16);
-        linearLayout.setBackgroundColor(UiKit.BG_DEEP);
-        TextView textView = new TextView(this);
-        textView.setText("☰");
-        textView.setTextColor(Color.parseColor(WHITE));
-        textView.setTextSize(24.0f);
-        textView.setPadding(dp(10), dp(4), dp(12), dp(4));
-        textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda11
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m61x7e35d529(view);
-            }
+        LinearLayout bar = (LinearLayout) XmlUi.topBar(this);
+        TextView menu = new TextView(this);
+        menu.setText("☰");
+        menu.setTextColor(Color.parseColor(WHITE));
+        menu.setTextSize(24.0f);
+        menu.setPadding(dp(10), dp(4), dp(12), dp(4));
+        menu.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { m61x7e35d529(v); }
         });
-        UiKit.press(textView);
-        linearLayout.addView(textView);
-        TextView textView2 = new TextView(this);
-        textView2.setText("YUegChat");
-        textView2.setTextColor(Color.parseColor(WHITE));
-        textView2.setTextSize(18.0f);
-        textView2.setTypeface(null, 1);
-        linearLayout.addView(textView2, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        TextView textView3 = new TextView(this);
-        textView3.setText("🔍");
-        textView3.setTextSize(18.0f);
-        textView3.setPadding(dp(10), dp(4), dp(10), dp(4));
-        textView3.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda15
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m62x859b0a48(view);
-            }
+        UiKit.press(menu);
+        bar.addView(menu, 0);
+        TextView search = XmlUi.v(bar, R.id.top_search);
+        search.setTextColor(UiKit.accent(this));
+        search.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { m62x859b0a48(v); }
         });
-        UiKit.press(textView3);
-        linearLayout.addView(textView3);
-        final TextView textView4 = new TextView(this);
-        textView4.setText("＋");
-        textView4.setTextColor(UiKit.accent(this));
-        textView4.setTextSize(22.0f);
-        textView4.setPadding(dp(8), dp(4), dp(8), dp(4));
-        textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda7
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m63x8d003f67(textView4, view);
-            }
+        UiKit.press(search);
+        final TextView add = XmlUi.v(bar, R.id.top_add);
+        add.setTextColor(UiKit.accent(this));
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showCyberPopup(add); }
         });
-        UiKit.press(textView4);
-        linearLayout.addView(textView4);
-        // 顶栏底部青蓝渐变细线，统一视觉层次
-        View accent = new View(this);
-        accent.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
+        UiKit.press(add);
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
-        outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
+        outer.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        View accent = new View(this);
+        accent.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
         outer.addView(accent, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 2)));
         return outer;
     }
@@ -677,33 +642,17 @@ public class HomeActivity extends BaseActivity {
                 "会话密钥与端到端加密消息", "打开只读 shell 终端", "生成可被扫一扫识别的邀请码",
                 "外观、字号、诊断与关于"};
         try {
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(UiKit.round(UiKit.CARD_2, 18, this));
-            int pad = dp(12);
-            card.setPadding(pad, pad, pad, pad);
+            ScrollView sv = (ScrollView) XmlUi.quickDialog(this);
+            LinearLayout box = XmlUi.v(sv, R.id.quick_box);
             final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
             for (int i = 0; i < labels.length; i++) {
                 final int idx = i;
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(10), dp(12), dp(10), dp(12));
-                row.addView(Icons.view(this, icons[i], 22));
-                LinearLayout txt = new LinearLayout(this);
-                txt.setOrientation(LinearLayout.VERTICAL);
-                txt.setPadding(dp(14), 0, 0, 0);
-                TextView t = new TextView(this);
-                t.setText(labels[i]); t.setTextColor(UiKit.TEXT); t.setTextSize(15.0f);
-                t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                txt.addView(t);
-                TextView sub = new TextView(this);
-                sub.setText(subs[i]); sub.setTextColor(UiKit.TEXT_MUTED); sub.setTextSize(11.0f);
-                txt.addView(sub);
-                row.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
-                TextView arrow = new TextView(this);
-                arrow.setText("›"); arrow.setTextColor(UiKit.accent(this)); arrow.setTextSize(20.0f);
-                row.addView(arrow);
+                LinearLayout row = (LinearLayout) XmlUi.quickItem(this);
+                ImageView ic = XmlUi.v(row, R.id.quick_icon);
+                ic.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                        getResources(), Icons.bitmap(icons[i], UiKit.accent(this), dp(22))));
+                ((TextView) XmlUi.v(row, R.id.quick_title)).setText(labels[i]);
+                ((TextView) XmlUi.v(row, R.id.quick_sub)).setText(subs[i]);
                 UiKit.press(row);
                 row.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -711,15 +660,9 @@ public class HomeActivity extends BaseActivity {
                         Actions.run(HomeActivity.this, idx);
                     }
                 });
-                card.addView(row);
-                if (i != labels.length - 1) {
-                    View sep = new View(this);
-                    sep.setBackgroundColor(UiKit.DIVIDER);
-                    card.addView(sep, new LinearLayout.LayoutParams(-1, 1));
-                }
+                box.addView(row);
+                if (i != labels.length - 1) box.addView(UiKit.xmlDivider(this));
             }
-            ScrollView sv = new ScrollView(this);
-            sv.addView(card);
             holder[0] = new android.app.AlertDialog.Builder(this)
                     .setTitle("快捷功能").setView(sv)
                     .setNegativeButton("取消", null).show();
@@ -806,46 +749,26 @@ public class HomeActivity extends BaseActivity {
     private LinearLayout buildCyberBottomNav() {
         // 渐变细线必须放在竖直外层：此前把 MATCH_PARENT 宽的线加进水平 tab 行，
         // 会先占满整行宽度，把 6 个 weight=1 的 tab 全部挤出屏幕（导航栏"消失"的根因）。
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(1);
-        outer.setBackgroundColor(UiKit.CARD);
-        View topLine = new View(this);
-        topLine.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
-        outer.addView(topLine, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 1)));
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(0);
-        linearLayout.setBackgroundColor(UiKit.CARD);
-        linearLayout.setPadding(0, dp(8), 0, dp(24));
-        linearLayout.setGravity(17);
+        LinearLayout outer = (LinearLayout) XmlUi.bottomNav(this);
+        LinearLayout tabRow = XmlUi.v(outer, R.id.tab_row);
         this.tabIcons = new String[]{Icons.CHAT, Icons.CONTACTS, Icons.COMMUNITY, Icons.MOMENTS, Icons.TERMINAL, Icons.PROFILE};
-        this.tabViews = new View[]{makeCyberTab(Icons.CHAT, "消息", 0, linearLayout), makeCyberTab(Icons.CONTACTS, "联系人", 1, linearLayout), makeCyberTab(Icons.COMMUNITY, "社区", 2, linearLayout), makeCyberTab(Icons.MOMENTS, "动态", 3, linearLayout), makeCyberTab(Icons.TERMINAL, "终端", 4, linearLayout), makeCyberTab(Icons.PROFILE, "我的", 5, linearLayout)};
-        outer.addView(linearLayout, new LinearLayout.LayoutParams(-1, -2));
+        this.tabViews = new View[]{makeCyberTab(Icons.CHAT, "消息", 0, tabRow), makeCyberTab(Icons.CONTACTS, "联系人", 1, tabRow), makeCyberTab(Icons.COMMUNITY, "社区", 2, tabRow), makeCyberTab(Icons.MOMENTS, "动态", 3, tabRow), makeCyberTab(Icons.TERMINAL, "终端", 4, tabRow), makeCyberTab(Icons.PROFILE, "我的", 5, tabRow)};
         return outer;
     }
 
-    private LinearLayout makeCyberTab(String str, String str2, final int i, LinearLayout linearLayout) {
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        linearLayout2.setGravity(17);
-        linearLayout2.setPadding(dp(18), dp(2), dp(18), dp(2));
-        linearLayout2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda5
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m72lambda$makeCyberTab$12$comyuegchatappactivitiesHomeActivity(i, view);
-            }
+    /** 单个 tab：XML 布局 view_tab.xml */
+    private LinearLayout makeCyberTab(String icon, String label, final int i, LinearLayout parent) {
+        LinearLayout tab = (LinearLayout) XmlUi.tab(this);
+        ImageView iv = XmlUi.v(tab, R.id.tab_icon);
+        iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                getResources(), Icons.bitmap(icon, UiKit.C_868FB8, UiKit.dp(this, 22))));
+        TextView tv = XmlUi.v(tab, R.id.tab_label);
+        tv.setText(label);
+        tab.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(i); }
         });
-        ImageView iconView = Icons.view(this, str, 22, UiKit.C_868FB8);
-        iconView.setTag("icon");
-        linearLayout2.addView(iconView);
-        TextView textView2 = new TextView(this);
-        textView2.setText(str2);
-        textView2.setTextSize(11.0f);
-        textView2.setGravity(17);
-        textView2.setTextColor(Color.parseColor(GRAY_SUB));
-        textView2.setTag("label");
-        linearLayout2.addView(textView2);
-        linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        return linearLayout2;
+        parent.addView(tab);
+        return tab;
     }
 
     /* renamed from: lambda$makeCyberTab$12$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -888,8 +811,8 @@ public class HomeActivity extends BaseActivity {
         int i2 = 0;
         while (i2 < 6) {
             LinearLayout linearLayout = (LinearLayout) this.tabViews[i2];
-            View iconView = linearLayout.findViewWithTag("icon");
-            TextView textView2 = (TextView) linearLayout.findViewWithTag("label");
+            View iconView = XmlUi.v(linearLayout, R.id.tab_icon);
+            TextView textView2 = XmlUi.v(linearLayout, R.id.tab_label);
             if (iconView == null) iconView = linearLayout.getChildAt(0);
             if (textView2 == null) textView2 = (TextView) linearLayout.getChildAt(1);
             boolean z = i2 == i;

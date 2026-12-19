@@ -269,3 +269,12 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 快捷菜单 10 项、工具箱、抽屉、我的页、通信中心、二维码中心等 94 处功能行统一图标行；
 顶栏加渐变描边与右侧语义图标、卡片/按钮/分割线/空状态口径统一。
 版本号 1.0.12-ui / versionCode 14。
+
+## 1.0.13-ui · XML 架构版（按缺陷清单重构）
+- **UI 形态改为 Java + XML**：新建 12 个 res/layout 布局（主界面 DrawerLayout 骨架、顶栏、底栏、tab、功能行、卡片、顶栏头、空状态、页面骨架、快捷弹窗、弹窗条目、气泡）与 8 个 drawable；`XmlUi` 负责 inflate，`UiKit` 的 card/row/iconRow/header/empty/screen 全部改为 XML 布局 + Java 绑定，94 处图标行、快捷菜单、底部导航、主界面骨架随之 XML 化。
+- **稳定身份**：`Identity` 按 ANDROID_ID + 包名确定性派生账号，卸载重装/清数据不换号，旧账号数据自动迁移（修复安装级账号断层）。
+- **协议层**：`Envelope`(YGE1 版本化信封：msgId/ttl/payloadType/crypto/size) + `DeliveryTracker`(去重、ACK 状态、可解释失败原因)。
+- **密钥协商**：`Handshake` 提供 key_offer / key_ack 协商信封，可扫码、可复制、可经现有通道投递，不再只能手动导入。
+- **动作信任域**：`ActionPolicy` 白名单 32 个动作、风险分级、来源校验（远程来源不得触发高权限动作）、二次确认标记与本地审计日志，接入 `PluginActions` 入口。
+- **运行时自检**：`SelfCheckActivity` 逐项校验 XML 布局、core 类、inflate、图标、路由、稳定身份、信封往返、去重、协商、信任域、刷新总线、组件注册、通知权限、崩溃日志，可一键复制报告。
+- 版本 1.0.13-ui / versionCode 15；仓库附 `docs/QQ微信架构与YUegChat对比分析.md`。

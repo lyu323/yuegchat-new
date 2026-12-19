@@ -39,6 +39,10 @@ public final class PluginActions {
     public static Result run(Activity a, String id, String input) {
         Result r = new Result();
         if (a == null || id == null) { r.message = "插件无效"; return r; }
+        // 动作信任域：白名单 + 来源校验 + 风险分级 + 审计日志（远程来源不得触发高权限动作）
+        if (!com.yuegchat.app.plugins.ActionPolicy.check(a, id, "plugin")) {
+            r.message = "动作被策略拒绝：不在白名单或来源不允许"; return r;
+        }
         String acc = SessionManager.getInstance(a).getAccountId();
         String name = ProfileStore.displayName(a, acc);
         String txt = input == null ? "" : input;

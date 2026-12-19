@@ -161,7 +161,9 @@ public final class Toolbox {
             addRow(a, root, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
                     go(a, ShizukuTerminalActivity.class));
             addRow(a, root, "设置中心", "完整设置与关于信息", "打开", go(a, SettingsActivity.class));
-            addRow(a, root, "架构信息", "统一底座 · 矢量图标 · 数据仓储 · 路由与刷新总线", "查看",
+            addRow(a, root, "架构自检", "运行时逐项校验底座、协议、身份与信任域", "运行",
+                    go(a, com.yuegchat.app.ui.SelfCheckActivity.class));
+            addRow(a, root, "架构信息", "Java + XML 骨架 · 协议层 · 稳定身份 · 密钥协商 · 动作信任域", "查看",
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { showArchitecture(a); }
                     });
@@ -206,7 +208,7 @@ public final class Toolbox {
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
                   + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
-                  + "版本 1.0.12-ui · 架构重构版", 12, UiKit.TEXT_SUB);
+                  + "版本 1.0.13-ui · XML 架构版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);
@@ -264,7 +266,12 @@ public final class Toolbox {
 
     /** 架构信息：让重构底座可见、可核对 */
     private static void showArchitecture(final Activity a) {
-        String msg = "· 页面基类：BaseActivity（38 页统一沉浸式、主题、返回、刷新与异常兜底）\n"
+        String msg = "· UI 形态：Java 逻辑 + XML 布局（骨架/卡片/行/顶栏/底栏/弹窗）\n"
+              + "· 协议层：Envelope(YGE1) + DeliveryTracker 去重/可解释失败 + Handshake 密钥协商\n"
+              + "· 稳定身份：Identity 按设备确定性派生，卸载重装不换号\n"
+              + "· 动作信任域：ActionPolicy 白名单/风险分级/来源校验/审计日志\n"
+              + "· 自检页：SelfCheckActivity 运行时逐项校验\n\n"
+              + "· 页面基类：BaseActivity（38 页统一沉浸式、主题、返回、刷新与异常兜底）\n"
               + "· 图标系统：Icons · " + com.yuegchat.app.core.Icons.count() + " 个自绘矢量图标，按主题色着色\n"
               + "· 路由层：Router · " + com.yuegchat.app.core.Router.all().size() + " 条统一路由\n"
               + "· 动作分发：Actions · 快捷菜单与工具箱共用动作表\n"
@@ -272,7 +279,7 @@ public final class Toolbox {
               + "· 刷新总线：RefreshBus · 数据写入后局部增量刷新\n"
               + "· 线程与日志：AppExecutors / AppLog 统一收口\n"
               + "· 设计系统：UiKit · 卡片/行/顶栏/按钮/空状态统一口径";
-        new android.app.AlertDialog.Builder(a).setTitle("架构底座 · 1.0.12-ui")
+        new android.app.AlertDialog.Builder(a).setTitle("架构底座 · 1.0.13-ui")
                 .setMessage(msg).setPositiveButton("知道了", null).show();
     }
 

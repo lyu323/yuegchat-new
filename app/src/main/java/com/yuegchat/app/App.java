@@ -28,6 +28,9 @@ public class App extends Application {
         // 最早生成安装级唯一账号：所有页面拿到的都不是共享的 teg00000000
         try { com.yuegchat.app.utils.SessionManager.ensureUniqueAccount(this); }
         catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureUniqueAccount", t); }
+        // 1.0.13：升级为设备级稳定账号（卸载重装不换号），旧账号数据自动迁移
+        try { com.yuegchat.app.core.Identity.ensureStable(this); }
+        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureStable", t); }
         try { installCrashHandler(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
         try { installUiHooks(); } catch (Throwable ignored) {}

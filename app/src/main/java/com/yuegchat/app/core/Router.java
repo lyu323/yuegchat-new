@@ -45,6 +45,7 @@ public final class Router {
         ROUTES.put("secure", com.yuegchat.app.ui.SecureCallActivity.class);
         ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
         ROUTES.put("hub", com.yuegchat.app.ui.CommunicationHubActivity.class);
+        ROUTES.put("selfcheck", com.yuegchat.app.ui.SelfCheckActivity.class);
         ROUTES.put("plugins", com.yuegchat.app.plugins.PluginActivity.class);
         ROUTES.put("plugin_market", com.yuegchat.app.plugins.PluginMarketActivity.class);
         ROUTES.put("plugin_hub", com.yuegchat.app.plugins.PluginHubActivity.class);

@@ -1,0 +1,125 @@
+package com.yuegchat.app.ui;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.LinearLayout;
+
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.core.Icons;
+import com.yuegchat.app.core.Identity;
+import com.yuegchat.app.core.RefreshBus;
+import com.yuegchat.app.core.Router;
+import com.yuegchat.app.core.XmlUi;
+import com.yuegchat.app.net.DeliveryTracker;
+import com.yuegchat.app.net.Envelope;
+import com.yuegchat.app.net.Handshake;
+import com.yuegchat.app.plugins.ActionPolicy;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+
+/** 架构自检：把「从未做真机运行测试」这一验证缺口用运行时自检部分补上。 */
+public class SelfCheckActivity extends BaseActivity {
+
+    private final List<String> lines = new ArrayList<String>();
+    private LinearLayout box;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        UiKit.Screen s = UiKit.screen(this, "架构自检", "运行时逐项校验底座、协议、身份、信任域与组件");
+        box = s.box;
+        box.addView(UiKit.section(this, "检查结果"));
+        run();
+        box.addView(UiKit.primaryButton(this, "复制自检报告", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.13-ui\n\n");
+                for (String l : lines) sb.append(l).append('\n');
+                UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
+            }
+        }));
+    }
+
+    private void check(String name, boolean ok, String detail) {
+        String line = (ok ? "✔ " : "✘ ") + name + " — " + detail;
+        lines.add(line);
+        try {
+            box.addView(UiKit.iconRow(this, ok ? Icons.SECURE : Icons.SETTINGS,
+                    name, detail, ok ? "通过" : "异常", null));
+        } catch (Throwable t) { AppLog.e("SelfCheck.check", t); }
+    }
+
+    private void run() {
+        safe("xml", new Runnable() { @Override public void run() {
+            int n = 0;
+            try { Field[] fs = com.yuegchat.app.R.layout.class.getFields(); n = fs.length; } catch (Throwable ignored) {}
+            check("XML 布局层", n >= 10, n + " 个布局资源，Java 仅做绑定");
+        }});
+        safe("core", new Runnable() { @Override public void run() {
+            String[] cls = {"BaseActivity","Icons","Router","Actions","AppLog","AppExecutors","RefreshBus","XmlUi","Identity"};
+            int ok = 0;
+            for (String c : cls) {
+                try { Class.forName("com.yuegchat.app.core." + c); ok++; } catch (Throwable ignored) {}
+            }
+            check("core 底座", ok == cls.length, ok + "/" + cls.length + " 个类可加载");
+        }});
+        safe("xmlui", new Runnable() { @Override public void run() {
+            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
+            check("布局 inflate", ok, "行 / 页面骨架 / tab 均可实例化");
+        }});
+        safe("icons", new Runnable() { @Override public void run() {
+            int n = Icons.count();
+            check("矢量图标", n >= 30, n + " 个语义图标，按主题色着色");
+        }});
+        safe("router", new Runnable() { @Override public void run() {
+            int n = Router.all().size();
+            check("统一路由", n >= 25, n + " 条路由登记");
+        }});
+        safe("identity", new Runnable() { @Override public void run() {
+            String d = Identity.describe(this);
+            check("稳定身份", d.contains("yg"), d);
+        }});
+        safe("envelope", new Runnable() { @Override public void run() {
+            String raw = Envelope.message(this, "自检消息").encode();
+            Envelope e = Envelope.parse(raw);
+            boolean ok = e != null && "自检消息".equals(e.payload) && !e.msgId.isEmpty();
+            check("版本化信封", ok, ok ? "YGE1 往返成功，msgId=" + e.msgId : "解析失败");
+        }});
+        safe("dedupe", new Runnable() { @Override public void run() {
+            String id = Envelope.newMsgId();
+            boolean a = DeliveryTracker.firstSeen(id), b = DeliveryTracker.firstSeen(id);
+            check("消息去重", a && !b, "同一 msgId 第二次被拦截");
+        }});
+        safe("handshake", new Runnable() { @Override public void run() {
+            String o = Handshake.offer(this, "ygSELFCHECK0001");
+            String a = Handshake.ack(this, "ygSELFCHECK0001");
+            check("密钥协商", Handshake.isOffer(o) && Handshake.isAck(a), "offer/ack 信封可生成");
+        }});
+        safe("policy", new Runnable() { @Override public void run() {
+            boolean local = ActionPolicy.check(this, "com.yuegchat.terminal", "local");
+            boolean remote = ActionPolicy.check(this, "com.yuegchat.terminal", "remote");
+            check("插件信任域", local && !remote,
+                    ActionPolicy.whitelistSize() + " 个白名单动作；远程来源高权限动作被拒");
+        }});
+        safe("bus", new Runnable() { @Override public void run() {
+            RefreshBus.emit(RefreshBus.ALL);
+            check("刷新总线", true, "emit(ALL) 已投递");
+        }});
+        safe("components", new Runnable() { @Override public void run() {
+            int n = 0;
+            try { n = getPackageManager().getPackageInfo(getPackageName(),
+                    android.content.pm.PackageManager.GET_ACTIVITIES).activities.length; }
+            catch (Throwable ignored) {}
+            check("组件注册", n >= 30, n + " 个 Activity 已注册");
+        }});
+        safe("notify", new Runnable() { @Override public void run() {
+            check("通知权限", UiKit.notificationGranted(this),
+                    UiKit.notificationGranted(this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
+        }});
+        safe("crashlog", new Runnable() { @Override public void run() {
+            boolean exists = new java.io.File(getFilesDir(), com.yuegchat.app.App.CRASH_FILE).exists();
+            check("崩溃日志", true, exists ? "存在历史堆栈，可在工具箱查看/清空" : "无历史崩溃堆栈");
+        }});
+    }
+}

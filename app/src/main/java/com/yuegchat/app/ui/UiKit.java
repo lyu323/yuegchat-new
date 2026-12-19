@@ -21,6 +21,8 @@ import android.widget.Toast;
 import com.yuegchat.app.core.AppLog;
 import com.yuegchat.app.core.Icons;
 import com.yuegchat.app.core.Router;
+import com.yuegchat.app.core.XmlUi;
+import com.yuegchat.app.R;
 
 /**
  * 全应用统一设计系统：色板、圆角、间距、字号缩放、沉浸式状态栏。
@@ -325,14 +327,11 @@ public final class UiKit {
     }
 
     /** 统一卡片容器 */
+    /** 统一卡片容器：布局由 res/layout/view_card.xml 定义 */
     public static LinearLayout card(Context c) {
-        LinearLayout l = new LinearLayout(c);
-        l.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable d = round(CARD_2, 16, c);
-        d.setStroke(1, C_1E3355);
-        l.setBackground(d);
-        int p = dp(c, 14);
-        l.setPadding(p, p, p, p);
+        LinearLayout l = (LinearLayout) XmlUi.card(c);
+        l.setBackground(round(CARD_2, 16, c));
+        l.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
         return l;
     }
 
@@ -370,39 +369,30 @@ public final class UiKit {
         return v;
     }
 
-    /** 统一设置行：标题 + 副标题 + 右侧值，自带点击反馈背景 */
+    /** XML 版分割线 drawable */
+    public static View xmlDivider(Context c) {
+        View v = new View(c);
+        try { v.setBackground(c.getResources().getDrawable(R.drawable.bg_divider)); }
+        catch (Throwable ignored) { v.setBackgroundColor(DIVIDER); }
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 1)));
+        return v;
+    }
+
+    /** 统一设置行：XML 布局 view_row.xml + Java 绑定，不再逐控件 new */
     public static LinearLayout row(Context c, String title, String sub, String value,
                                    View.OnClickListener click) {
-        LinearLayout l = new LinearLayout(c);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        int p = dp(c, 14);
-        l.setPadding(p, dp(c, 13), p, dp(c, 13));
-        GradientDrawable d = round(CARD_2, 14, c);
-        d.setStroke(1, C_1E3355);
-        l.setBackground(d);
-        LinearLayout left = new LinearLayout(c);
-        left.setOrientation(LinearLayout.VERTICAL);
-        TextView tt = text(c, title, 15, TEXT);
-        tt.setTypeface(Typeface.DEFAULT_BOLD);
-        left.addView(tt);
-        if (sub != null && sub.length() > 0) {
-            TextView st = text(c, sub, 11, TEXT_MUTED);
-            st.setPadding(0, dp(c, 4), 0, 0);
-            left.addView(st);
-        }
-        l.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (value != null) {
-            TextView vt = text(c, value, 13, accent(c));
-            vt.setTag("row_value");
-            vt.setPadding(dp(c, 8), 0, dp(c, 4), 0);
-            l.addView(vt);
-        }
-        if (click != null) {
-            TextView arrow = text(c, "›", 20, accent(c));
-            l.addView(arrow);
-            l.setOnClickListener(click); press(l);
-        }
+        LinearLayout l = (LinearLayout) XmlUi.row(c);
+        TextView tt = XmlUi.v(l, R.id.row_title);
+        tt.setText(title);
+        TextView st = XmlUi.v(l, R.id.row_sub);
+        if (sub != null && sub.length() > 0) st.setText(sub); else st.setVisibility(View.GONE);
+        TextView vt = XmlUi.v(l, R.id.row_value);
+        if (value != null) { vt.setText(value); vt.setTextColor(accent(c)); }
+        else vt.setVisibility(View.GONE);
+        TextView arrow = XmlUi.v(l, R.id.row_arrow);
+        arrow.setTextColor(accent(c));
+        if (click == null) arrow.setVisibility(View.GONE);
+        else { l.setOnClickListener(click); press(l); }
         return l;
     }
 
@@ -418,8 +408,7 @@ public final class UiKit {
         LinearLayout l = row(c, title, sub, value, click);
         String name = (icon != null && Icons.has(icon)) ? icon : Icons.of(title);
         ImageView iv = Icons.view(c, name, 20);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                dp(c, 20), dp(c, 20));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20));
         lp.rightMargin = dp(c, 12);
         iv.setLayoutParams(lp);
         l.addView(iv, 0);
@@ -431,7 +420,8 @@ public final class UiKit {
         TextView t = text(c, s, 15, BG_DEEP);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(gradient(CYAN, BLUE, 12, c));
+        try { t.setBackground(gradient(CYAN, BLUE, 12, c)); }
+        catch (Throwable ignored) { t.setBackgroundResource(R.drawable.bg_button); }
         t.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
         if (click != null) { t.setOnClickListener(click); press(t); }
         return t;
@@ -455,59 +445,36 @@ public final class UiKit {
         } catch (Throwable ignored) {}
     }
 
-    /** 统一空状态占位 */
+    /** 统一空状态占位：XML 布局 view_empty.xml */
     public static LinearLayout empty(Context c, String icon, String title, String sub) {
-        LinearLayout l = new LinearLayout(c);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setPadding(dp(c, 24), dp(c, 48), dp(c, 24), dp(c, 48));
-        if (icon != null && Icons.has(icon)) {
-            ImageView v = Icons.view(c, icon, 34, TEXT_FAINT);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 34), dp(c, 34));
-            v.setLayoutParams(ilp);
-            l.addView(v);
-        } else {
-            TextView i = text(c, icon, 34, TEXT); i.setGravity(Gravity.CENTER); l.addView(i);
-        }
-        TextView t = text(c, title, 15, TEXT); t.setGravity(Gravity.CENTER);
-        t.setPadding(0, dp(c, 12), 0, 0); l.addView(t);
-        TextView d = text(c, sub, 12, TEXT_MUTED); d.setGravity(Gravity.CENTER);
-        d.setPadding(0, dp(c, 6), 0, 0); l.addView(d);
+        LinearLayout l = (LinearLayout) XmlUi.empty(c);
+        ImageView iv = XmlUi.v(l, R.id.empty_icon);
+        if (icon != null && Icons.has(icon))
+            iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                    c.getResources(), Icons.bitmap(icon, TEXT_FAINT, dp(c, 34))));
+        else { iv.setVisibility(View.GONE); }
+        TextView t = XmlUi.v(l, R.id.empty_title); t.setText(title);
+        TextView d = XmlUi.v(l, R.id.empty_sub); d.setText(sub);
         return l;
     }
 
-    /** 统一页面顶栏：返回 + 标题 + 副标题 */
+    /** 统一页面顶栏：XML 布局 view_header.xml + 矢量图标 */
     public static LinearLayout header(Context c, String title, String sub, View.OnClickListener back) {
-        LinearLayout h = new LinearLayout(c);
-        h.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable d = round(CARD_2, 18, c);
-        d.setStroke(1, C_1A00E5FF);
-        h.setBackground(d);
-        h.setPadding(dp(c, 18), dp(c, 20), dp(c, 18), dp(c, 20));
-        LinearLayout r = new LinearLayout(c);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout backBox = new LinearLayout(c);
-        backBox.setOrientation(LinearLayout.HORIZONTAL);
-        backBox.setGravity(Gravity.CENTER_VERTICAL);
-        backBox.addView(Icons.view(c, Icons.BACK, 16, accent(c)));
-        TextView b = text(c, "返回", 14, accent(c));
-        b.setPadding(dp(c, 4), 0, 0, 0);
-        backBox.addView(b);
-        if (back != null) { backBox.setOnClickListener(back); press(backBox); }
-        r.addView(backBox);
-        TextView t = text(c, title, 21, TEXT);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(dp(c, 14), 0, 0, 0);
-        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout h = (LinearLayout) XmlUi.header(c);
+        LinearLayout backBox = XmlUi.v(h, R.id.header_back);
+        ImageView bi = XmlUi.v(h, R.id.header_back_icon);
+        bi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                c.getResources(), Icons.bitmap(Icons.BACK, accent(c), dp(c, 16))));
+        TextView t = XmlUi.v(h, R.id.header_title); t.setText(title);
+        TextView sd = XmlUi.v(h, R.id.header_sub);
+        if (sub != null && sub.length() > 0) sd.setText(sub); else sd.setVisibility(View.GONE);
+        ImageView hi = XmlUi.v(h, R.id.header_icon);
         String ic = Icons.of(title);
-        if (!Icons.TOOLBOX.equals(ic)) r.addView(Icons.view(c, ic, 22, accent(c)));
-        h.addView(r);
-        if (sub != null && sub.length() > 0) {
-            TextView sd = text(c, sub, 12, TEXT_MUTED);
-            sd.setPadding(0, dp(c, 8), 0, 0);
-            h.addView(sd);
-        }
+        if (!Icons.TOOLBOX.equals(ic))
+            hi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                    c.getResources(), Icons.bitmap(ic, accent(c), dp(c, 22))));
+        else hi.setVisibility(View.GONE);
+        if (back != null) { backBox.setOnClickListener(back); press(backBox); }
         return h;
     }
 
@@ -519,13 +486,8 @@ public final class UiKit {
 
     public static Screen screen(final Activity a, String title, String sub) {
         Screen s = new Screen();
-        s.scroll = new android.widget.ScrollView(a);
-        s.scroll.setBackgroundColor(BG);
-        s.box = new LinearLayout(a);
-        s.box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(a, 16);
-        s.box.setPadding(p, dp(a, 20), p, dp(a, 40));
-        s.scroll.addView(s.box, new android.widget.ScrollView.LayoutParams(-1, -2));
+        s.scroll = (android.widget.ScrollView) XmlUi.screen(a);
+        s.box = XmlUi.v(s.scroll, R.id.screen_box);
         s.box.addView(header(a, title, sub, new View.OnClickListener() {
             @Override public void onClick(View v) { Router.back(a); }
         }));

@@ -91,6 +91,25 @@ public class SessionManager {
     }
 
     /** 新账号：yg 前缀 + 12 位大写 hex，14 字符，便于口述/复制/二维码 */
+    /** 供 Identity 稳定身份层使用的最小 API */
+    public static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREF_NAME, 0);
+    }
+
+    public static boolean prefsStableDone(Context c) {
+        return prefs(c).getBoolean("account_stable_v2", false);
+    }
+
+    /** 原子写入账号并保留登录态；同时刷新单例持有的 editor/prefs 视图 */
+    public static synchronized void applyAccount(Context c, String id) {
+        SharedPreferences sp = prefs(c);
+        sp.edit().putString(KEY_ACCOUNT_ID, id).putString(KEY_LAST_ACCOUNT_ID, id)
+          .putBoolean(KEY_IS_LOGGED_IN, true).commit();
+        SessionManager s = getInstance(c);
+        s.prefs = sp;
+        s.editor = sp.edit();
+    }
+
     public static String newUniqueId() {
         return "yg" + java.util.UUID.randomUUID().toString()
                 .replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.US);
