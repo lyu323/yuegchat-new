@@ -27,6 +27,8 @@ jobs:
           /opt/gradle-8.2/bin/gradle --version | head -8
       - name: 编译 Rust 核心层（宿主机自检 + 4 ABI 交叉编译）
         run: |
+          set -o pipefail
+          {
           set -e
           rustc --version && cargo --version
           cd rust/yuegchat-core
@@ -46,6 +48,7 @@ jobs:
             cp "target/$target/release/libyuegchat_core.so" "../../app/src/main/jniLibs/$abi/"
           done
           ls -l ../../app/src/main/jniLibs/*/
+          } 2>&1 | tee rust-build.log
 
       - name: 从源码编译全新 APK
         run: |
@@ -94,7 +97,7 @@ jobs:
           set -e
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
-          git add -f YUegChat-全新版.apk build.log
+          git add -f YUegChat-全新版.apk build.log rust-build.log 2>/dev/null || git add -f YUegChat-全新版.apk build.log
           git commit -m "全新源码工程编译产物 [skip ci]" || echo 无变更
           git push || true
       - uses: actions/upload-artifact@v4
@@ -107,7 +110,7 @@ jobs:
         run: |
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
-          cp build.log ci-failure.log 2>/dev/null || true
+          if [ -s rust-build.log ]; then cp rust-build.log ci-failure.log; else cp build.log ci-failure.log 2>/dev/null || true; fi
           cp YUegChat-全新版.apk ci-apk.bin 2>/dev/null || true
           git add -f ci-failure.log ci-apk.bin
           git commit -m "CI 失败日志 [skip ci]" || echo 无变更
