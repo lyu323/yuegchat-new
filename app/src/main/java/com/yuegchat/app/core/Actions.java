@@ -64,7 +64,7 @@ public final class Actions {
                 }
                 case ADD_FRIEND_OR_GROUP: {
                     new AlertDialog.Builder(a).setTitle("加好友 / 群")
-                            .setItems(new String[]{"➕ 添加好友（按账号）", "👥 加入本地群（按群号）", "📋 群聊中心"},
+                            .setItems(new String[]{"添加好友（按账号）", "加入本地群（按群号）", "群聊中心"},
                                     new DialogInterface.OnClickListener() {
                                         @Override public void onClick(DialogInterface d, int w) {
                                             if (w == 0) Router.go(a, "add_friend");

@@ -161,6 +161,10 @@ public final class Toolbox {
             addRow(a, root, "Shizuku 终端", "权限状态与 Shell 工具", "打开",
                     go(a, ShizukuTerminalActivity.class));
             addRow(a, root, "设置中心", "完整设置与关于信息", "打开", go(a, SettingsActivity.class));
+            addRow(a, root, "架构信息", "统一底座 · 矢量图标 · 数据仓储 · 路由与刷新总线", "查看",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { showArchitecture(a); }
+                    });
 
             // ---- 通道与权限 ----
             root.addView(UiKit.section(a, "通道与权限"));
@@ -256,6 +260,20 @@ public final class Toolbox {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(c, 8);
         root.addView(r, lp);
+    }
+
+    /** 架构信息：让重构底座可见、可核对 */
+    private static void showArchitecture(final Activity a) {
+        String msg = "· 页面基类：BaseActivity（38 页统一沉浸式、主题、返回、刷新与异常兜底）\n"
+              + "· 图标系统：Icons · " + com.yuegchat.app.core.Icons.count() + " 个自绘矢量图标，按主题色着色\n"
+              + "· 路由层：Router · " + com.yuegchat.app.core.Router.all().size() + " 条统一路由\n"
+              + "· 动作分发：Actions · 快捷菜单与工具箱共用动作表\n"
+              + "· 数据仓储：DataHub · 好友/消息/群/话题/文件/密钥统一入口\n"
+              + "· 刷新总线：RefreshBus · 数据写入后局部增量刷新\n"
+              + "· 线程与日志：AppExecutors / AppLog 统一收口\n"
+              + "· 设计系统：UiKit · 卡片/行/顶栏/按钮/空状态统一口径";
+        new android.app.AlertDialog.Builder(a).setTitle("架构底座 · 1.0.12-ui")
+                .setMessage(msg).setPositiveButton("知道了", null).show();
     }
 
     private static String ShellHubRootState(Activity a) {

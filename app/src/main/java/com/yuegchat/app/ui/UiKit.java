@@ -551,13 +551,7 @@ public final class UiKit {
     public static void back(Activity a) {
         if (a == null || a.isFinishing()) return;
         try {
-            if (a.isTaskRoot()) {
-                android.content.Intent i = new android.content.Intent(a,
-                        com.yuegchat.app.activities.HomeActivity.class);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                a.startActivity(i);
-            }
+            if (a.isTaskRoot()) Router.home(a, null);
             a.finish();
         } catch (Throwable t) { AppLog.e("UiKit.back", t); try { a.finish(); } catch (Throwable ignored) {} }
         try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }

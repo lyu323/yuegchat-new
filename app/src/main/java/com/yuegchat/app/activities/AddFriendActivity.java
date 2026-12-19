@@ -63,7 +63,7 @@ public class AddFriendActivity extends BaseActivity {
         addTitle("添加好友");
         addSpace(20);
         addSectionLabel("🔍 搜索账号");
-        EditText makeInput = makeInput("请输入好友账号 (如 teg00000001)");
+        EditText makeInput = makeInput("请输入好友账号 (如 ygA1B2C3D4E5F6)");
         this.accountInput = makeInput;
         this.mainLayout.addView(makeInput);
         Button makeGradientBtn = makeGradientBtn("搜索并添加");
