@@ -22,7 +22,6 @@ import com.yuegchat.app.utils.EmailSender;
 import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.core.BaseActivity;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ForgotPasswordActivity extends BaseActivity {
     private EditText codeInput;
     private EditText emailInput;

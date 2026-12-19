@@ -516,7 +516,9 @@ public final class UiKit {
     public static void back(Activity a) {
         if (a == null || a.isFinishing()) return;
         try {
-            if (a.isTaskRoot()) Router.home(a, null);
+            // 1.0.24：task root 返回时先确保主页已经起得来，再 finish；
+            // 否则 home 启动失败 + 立刻 finish 会直接把用户送回桌面
+            if (a.isTaskRoot() && !Router.home(a, null)) return;
             a.finish();
         } catch (Throwable t) { AppLog.e("UiKit.back", t); try { a.finish(); } catch (Throwable ignored) {} }
         try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }

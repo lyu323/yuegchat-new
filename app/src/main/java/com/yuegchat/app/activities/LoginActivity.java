@@ -26,7 +26,6 @@ import org.json.JSONObject;
 import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.core.BaseActivity;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class LoginActivity extends BaseActivity {
     private EditText accountInput;
     private EditText codeInput;

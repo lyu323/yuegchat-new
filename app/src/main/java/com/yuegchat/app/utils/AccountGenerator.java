@@ -2,7 +2,6 @@ package com.yuegchat.app.utils;
 
 import android.content.Context;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class AccountGenerator {
     /**
      * 旧版按本机 users 表 MAX(account_id)+1 生成 teg00000001，每台设备都一样。

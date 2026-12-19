@@ -346,3 +346,9 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **更厉害的加密**：Rust 核心新增 `x25519.rs`（RFC 7748 纯 Rust 零依赖，51-bit limbs + Montgomery ladder，RFC 官方向量 + Alice/Bob 一致性 + 3 组附加向量 + 迭代向量共 8 组验证）；JNI 26→28 导出，自检 26→28 分。`YuegKeyExchange`：本机 X25519 身份密钥对（私钥 YG2 加密落盘）、`YUEGXPK:` 公钥码二维码/复制、ECDH → HKDF(规范化上下文) → 32 字节会话密钥（与 SECURE3 认证密文共用）、6 位 SAS 防中间人比对、密钥链轮换；新增「密钥协商」页（路由 27）。`AppLock`：PBKDF2-HMAC-SHA256 口令（4~12 位、5 次错误锁 60s）保护钱包/密钥/备份等敏感页，启用后 FLAG_SECURE 防截屏。
 - **更完善钱包**：`WalletSecurity`（6 位支付口令 PBKDF2、单笔/日累计限额、错误冷却、统一授权 `authorize`）；`WalletStore` 增加 `YUEGPAY2` 签名收款码（HMAC-SHA256 由主密钥 HKDF 派生、10 分钟有效、nonce 防重放、常数时间验签）、红冲（反向流水+幂等）、账单类型/时间筛选、200 笔 JSON 导出、统计文本；`WalletActivity` 接入授权、筛选 5 类、导出、红冲、安全设置；`PayCodeActivity` 默认发签名码，旧 YUEGPAY 仍兼容。
 - **其他修复**：通知点击直达对应会话；会话菜单新增「搜索本会话消息」（只过滤渲染不改库）；安全与诊断页展示 X25519 就绪、启动守卫状态、应用锁开关与日志管理。
+
+## 1.0.24-ui · 快捷功能弹窗复原 + 退出路径收口 + 启动界面优化
+- **UI 复原**：新建 `ui/QuickMenuDialog`，按原版截图 1:1 复刻「快捷功能」弹窗（dialog_bg 顶部缩进青紫渐变线、公文包图标 + ✕ 标题行、圆角内卡片列表、圆角描边「取消」），不再复用通用 CyberBuilder 路径，避免通用组件迭代把版式带偏；HomeActivity 删掉 35 行重复弹窗构造代码。
+- **退出问题再收口**：崩溃主线程兜底移除 `FLAG_ACTIVITY_CLEAR_TASK`（清栈后新页没起来就会掉回桌面），统一走 `Router.home`（CLEAR_TOP|SINGLE_TOP）；`Router.home` 改为返回 boolean，`UiKit.back` 只在主页启动成功后才 finish 当前 task root；QRIntent 3 处裸 `startActivity` 全部收敛到 `Router.start`，至此全 App startActivity 只经 Router/Nav；`App` 增加前台 Activity 跟踪，`MainLooperGuard` 仅当前台无页面时才回主页，普通点击异常绝不碰 Activity 栈；`Actions.run` 350ms 防连点；路由键未命中由静默 return 改为明确提示。
+- **全代码排查**：路由目标 38 个 Activity 全部在 Manifest 注册；清理 25 个文件的反编译残留注释（`loaded from` / `JADX WARN/INFO` / `decompiled incorrectly`，约 7KB）；Router 重复 ROUTES.put 去重（26 键）；`MessageCodec.decodeSecure` 冗余三元与无用参数删除；空 catch / 重复行 / 大文件审计完成，钱包表名列名与 `WalletSecurity` 一致。
+- **启动界面优化**：Theme.Splash 首帧改用渐变 `splash_bg` 消除黑屏闪一下；Splash 总时长 1.8s→1.2s（降级 600ms）、点击跳过 +「轻触跳过」提示、看门狗降级后 300ms 自动放行；3D 绘制 30fps 节流、粒子 46→32（降级 14）、网格步长 56/72dp、六边形 Path 复用、光晕 RadialGradient 缓存，显著降低冷启动 GC 与绘制抖动。

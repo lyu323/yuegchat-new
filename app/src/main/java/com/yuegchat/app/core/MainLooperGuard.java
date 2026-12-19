@@ -74,7 +74,10 @@ public final class MainLooperGuard {
         lastSig = sig; lastSigAt = now;
 
         // 生命周期类异常：framework 状态机可能已损坏，尝试回主页但不结束进程
-        if (lifecycleCrash(t) && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
+        // 只有「生命周期类异常 + 前台已经没有页面」才回主页；
+        // 普通点击异常绝不碰 Activity 栈，避免守卫自己造成「像退出 App」的跳变
+        if (com.yuegchat.app.App.foreground() == null
+                && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
             try { Router.home(c, null); } catch (Throwable ignored) {}
         }
         if (!same && now - lastToastAt > 3000L && c != null) {

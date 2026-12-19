@@ -14,7 +14,6 @@ import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class BackupManager {
 
     public interface BackupCallback {
@@ -23,22 +22,6 @@ public class BackupManager {
         void onSuccess(String str);
     }
 
-    /* JADX WARN: Can't wrap try/catch for region: R(25:11|(23:16|17|(1:19)|20|(2:23|21)|24|25|(3:29|26|27)|30|31|(2:34|32)|35|36|(1:38)|39|(1:41)|42|43|44|45|46|47|48)|53|17|(0)|20|(1:21)|24|25|(2:26|27)|30|31|(1:32)|35|36|(0)|39|(0)|42|43|44|45|46|47|48) */
-    /* JADX WARN: Multi-variable type inference failed */
-    /* JADX WARN: Removed duplicated region for block: B:19:0x00b3 A[Catch: Exception -> 0x02c0, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Removed duplicated region for block: B:23:0x011f A[Catch: Exception -> 0x02c0, LOOP:0: B:21:0x0119->B:23:0x011f, LOOP_END, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Removed duplicated region for block: B:29:0x017d A[Catch: Exception -> 0x02c0, LOOP:1: B:26:0x0173->B:29:0x017d, LOOP_END, TRY_ENTER, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Removed duplicated region for block: B:34:0x01e8 A[Catch: Exception -> 0x02c0, LOOP:2: B:32:0x01e2->B:34:0x01e8, LOOP_END, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Removed duplicated region for block: B:38:0x023b A[Catch: Exception -> 0x02c0, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Removed duplicated region for block: B:41:0x024f A[Catch: Exception -> 0x02c0, TryCatch #0 {Exception -> 0x02c0, blocks: (B:5:0x002a, B:8:0x0030, B:11:0x0038, B:13:0x003e, B:17:0x006c, B:19:0x00b3, B:20:0x00fd, B:21:0x0119, B:23:0x011f, B:25:0x0158, B:26:0x0173, B:29:0x017d, B:31:0x01c9, B:32:0x01e2, B:34:0x01e8, B:36:0x0207, B:38:0x023b, B:39:0x023e, B:41:0x024f, B:42:0x0252, B:45:0x02ae, B:53:0x004e), top: B:4:0x002a }] */
-    /* JADX WARN: Type inference failed for: r1v0, types: [java.lang.String] */
-    /* JADX WARN: Type inference failed for: r1v1 */
-    /* JADX WARN: Type inference failed for: r1v2, types: [com.yuegchat.app.utils.BackupManager$BackupCallback] */
-    /* JADX WARN: Type inference failed for: r1v3 */
-    /* JADX WARN: Type inference failed for: r1v8, types: [org.json.JSONObject] */
-    /*
-        Code decompiled incorrectly, please refer to instructions dump.
-    */
     public static void exportData(Context context, BackupCallback backupCallback) {
         String accountId = "";
         String str;

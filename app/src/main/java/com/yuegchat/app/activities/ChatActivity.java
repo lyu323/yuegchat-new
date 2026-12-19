@@ -33,7 +33,6 @@ import java.util.Locale;
 import com.yuegchat.app.core.BaseActivity;
 import com.yuegchat.app.data.DataHub;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ChatActivity extends BaseActivity {
     private String currentAccount;
     private String friendAvatar;
@@ -294,8 +293,7 @@ public class ChatActivity extends BaseActivity {
         this.refreshHandler.removeCallbacksAndMessages(null);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void loadMessages() {
+        public void loadMessages() {
         // 3 秒轮询、收发消息、Activity 返回都会调这里；整体保护避免单条坏数据让整个 App 闪退
         if (isFinishing() || msgLayout == null || scrollView == null) return;
         if (android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed()) return;

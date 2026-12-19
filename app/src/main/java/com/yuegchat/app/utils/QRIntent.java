@@ -127,7 +127,7 @@ public final class QRIntent {
                                 Intent i = new Intent(a, com.yuegchat.app.activities.ChatActivity.class);
                                 i.putExtra(DatabaseHelper.COL_FRIEND_ID, acc);
                                 i.putExtra(DatabaseHelper.COL_FRIEND_NAME, "扫码好友");
-                                a.startActivity(i);
+                                com.yuegchat.app.core.Router.start(a, i);
                             }}, "留在扫码", null);
                     return true;
                 }
@@ -142,7 +142,7 @@ public final class QRIntent {
                                 Intent i = new Intent(a, com.yuegchat.app.ui.GroupChatActivity.class);
                                 i.putExtra("group_id", gid);
                                 i.putExtra("group_name", "群 " + gid);
-                                a.startActivity(i);
+                                com.yuegchat.app.core.Router.start(a, i);
                             }}, "留在扫码", null);
                     return true;
                 }
@@ -157,7 +157,7 @@ public final class QRIntent {
                                     + SecureSession.fingerprint(SecureSession.key(a, peer)),
                             "去加密通话", new Runnable() { @Override public void run() {
                                 Intent i = new Intent(a, com.yuegchat.app.ui.SecureCallActivity.class);
-                                i.putExtra("peer", peer); a.startActivity(i);
+                                i.putExtra("peer", peer); com.yuegchat.app.core.Router.start(a, i);
                             }}, "留在扫码", null);
                     return true;
                 }

@@ -43,15 +43,8 @@ public final class Router {
         ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
         ROUTES.put("hub", com.yuegchat.app.ui.CommunicationHubActivity.class);
         ROUTES.put("selfcheck", com.yuegchat.app.ui.SelfCheckActivity.class);
-        ROUTES.put("collection", com.yuegchat.app.ui.CollectionActivity.class);
-        ROUTES.put("pay", com.yuegchat.app.ui.PayCodeActivity.class);
-        ROUTES.put("member", com.yuegchat.app.ui.MemberCenterActivity.class);
         ROUTES.put("account_settings", com.yuegchat.app.activities.AccountSettingsActivity.class);
         ROUTES.put("backup", com.yuegchat.app.activities.BackupRestoreActivity.class);
-        ROUTES.put("edit_profile", com.yuegchat.app.activities.EditProfileActivity.class);
-        ROUTES.put("post_moment", com.yuegchat.app.activities.PostMomentActivity.class);
-        ROUTES.put("group_chat", com.yuegchat.app.ui.GroupChatActivity.class);
-        ROUTES.put("invite", com.yuegchat.app.ui.InviteActivity.class);
     }
 
     private Router() {}
@@ -62,9 +55,18 @@ public final class Router {
 
     public static void go(Activity a, Class<?> cls) { go(a, cls, null); }
 
-    public static void go(Activity a, String name) { go(a, route(name), null); }
+    public static void go(Activity a, String name) { go(a, name, null); }
 
-    public static void go(Activity a, String name, Bundle extras) { go(a, route(name), extras); }
+    public static void go(Activity a, String name, Bundle extras) {
+        Class<?> cls = route(name);
+        if (cls == null) {
+            // 旧版静默 return，用户点功能「没反应」像闪退；现在明确反馈
+            AppLog.e("Router.unknownRoute", new IllegalArgumentException(String.valueOf(name)));
+            try { UiKit.toast(a, "功能暂未开放：" + name); } catch (Throwable ignored) {}
+            return;
+        }
+        go(a, cls, extras);
+    }
 
     public static void go(Activity a, Class<?> cls, Bundle extras) {
         if (a == null || cls == null || a.isFinishing()) return;
@@ -96,13 +98,15 @@ public final class Router {
     public static void back(Activity a) { UiKit.back(a); }
 
     /** 回到主页并清栈顶：通知点击、崩溃恢复统一入口 */
-    public static void home(Context c, Bundle extras) {
+    public static boolean home(Context c, Bundle extras) {
+        if (c == null) return false;
         try {
             Intent i = new Intent(c, HomeActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             if (extras != null) i.putExtras(extras);
             if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
-        } catch (Throwable t) { AppLog.e("Router.home", t); }
+            return true;
+        } catch (Throwable t) { AppLog.e("Router.home", t); return false; }
     }
 }

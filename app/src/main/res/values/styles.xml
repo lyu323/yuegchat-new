@@ -25,7 +25,8 @@
         <item name="android:textColorAlertDialogListItem">#FFF8FBFF</item>
     </style>
     <style name="Theme.Splash" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/bg_dark</item>
+        <!-- 1.0.24：冷启动首帧直接画渐变背景，避免纯黑闪屏造成的「卡一下」 -->
+        <item name="android:windowBackground">@drawable/splash_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

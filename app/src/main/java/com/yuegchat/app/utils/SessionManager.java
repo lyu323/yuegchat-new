@@ -3,7 +3,6 @@ package com.yuegchat.app.utils;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class SessionManager {
     private static final String KEY_ACCOUNT_ID = "account_id";
     private static final String KEY_EMAIL = "email";

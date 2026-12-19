@@ -6,7 +6,6 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_ACCOUNT_ID = "account_id";
     public static final String COL_AVATAR_PATH = "avatar_path";

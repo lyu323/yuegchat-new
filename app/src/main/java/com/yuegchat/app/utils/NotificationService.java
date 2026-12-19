@@ -15,7 +15,6 @@ import com.yuegchat.app.App;
 import com.yuegchat.app.activities.ChatActivity;
 import com.yuegchat.app.database.DatabaseHelper;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class NotificationService extends Service {
     @Override // android.app.Service
     public IBinder onBind(Intent intent) {

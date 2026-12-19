@@ -40,7 +40,6 @@ import com.yuegchat.app.core.Icons;
 import com.yuegchat.app.core.RefreshBus;
 import com.yuegchat.app.core.XmlUi;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class HomeActivity extends BaseActivity {
     private static final String BG_CARD = "#131729";
     private static final String BG_DARK = "#080A14";
@@ -680,40 +679,9 @@ public class HomeActivity extends BaseActivity {
         return gradientDrawable;
     }
 
-    /** 右上角 ＋ 快捷菜单：暗色主题自定义弹窗，动作与图标统一由 core 层提供 */
+    /** 右上角 ＋ 快捷菜单：1.0.24 复原原版弹窗外观，版式由 QuickMenuDialog 单独维护 */
     private void showCyberPopup(View anchor) {
-        final String[] labels = Actions.labels();
-        final String[] icons = Actions.icons();
-        final String[] subs = com.yuegchat.app.core.Actions.subs();
-        try {
-            ScrollView sv = (ScrollView) XmlUi.quickDialog(this);
-            LinearLayout box = XmlUi.v(sv, R.id.quick_box);
-            final android.app.Dialog[] holder = new android.app.Dialog[1];
-            for (int i = 0; i < labels.length; i++) {
-                final int idx = i;
-                LinearLayout row = (LinearLayout) XmlUi.quickItem(this);
-                ImageView ic = XmlUi.v(row, R.id.quick_icon);
-                ic.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
-                        getResources(), Icons.bitmap(icons[i], UiKit.accent(this), dp(22))));
-                ((TextView) XmlUi.v(row, R.id.quick_title)).setText(labels[i]);
-                ((TextView) XmlUi.v(row, R.id.quick_sub)).setText(i < subs.length ? subs[i] : "");
-                UiKit.press(row);
-                row.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        if (holder[0] != null) try { holder[0].dismiss(); } catch (Throwable ignored) {}
-                        Actions.run(HomeActivity.this, idx);
-                    }
-                });
-                box.addView(row);
-                if (i != labels.length - 1) box.addView(UiKit.xmlDivider(this));
-            }
-            holder[0] = new com.yuegchat.app.ui.CyberBuilder(this)
-                    .setTitle("快捷功能").setView(sv)
-                    .setNegativeButton("取消", null).show();
-        } catch (Throwable t) {
-            AppLog.e("showCyberPopup", t);
-            UiKit.toast(this, "菜单打开失败");
-        }
+        com.yuegchat.app.ui.QuickMenuDialog.show(this);
     }
 
     /** 数据层变更后局部刷新，替代整页 onResume 全量重建 */

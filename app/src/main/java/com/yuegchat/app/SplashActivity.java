@@ -40,6 +40,7 @@ public class SplashActivity extends AppCompatActivity {
     private Cyber3DView cyber;
     private final Handler handler = new Handler();
     private Runnable goRunnable;
+    private Runnable degradeRunnable;
 
     @Override
     protected void onCreate(Bundle bundle) {
@@ -84,7 +85,7 @@ public class SplashActivity extends AppCompatActivity {
                 t.setScaleX(0.2f);
                 t.setRotationY(-85.0f);
                 t.animate().alpha(1.0f).scaleX(1.0f).rotationY(0.0f)
-                        .setDuration(620L).setStartDelay(300L + i * 70L)
+                        .setDuration(560L).setStartDelay(260L + i * 55L)
                         .setInterpolator(new OvershootInterpolator(0.7f)).start();
             }
             letters.addView(t);
@@ -101,8 +102,8 @@ public class SplashActivity extends AppCompatActivity {
         if (anim) {
             sub.setAlpha(0.0f);
             sub.setTranslationY(dp(18));
-            sub.animate().alpha(1.0f).translationY(0).setDuration(500L)
-                    .setStartDelay(1100L).setInterpolator(new DecelerateInterpolator()).start();
+            sub.animate().alpha(1.0f).translationY(0).setDuration(460L)
+                    .setStartDelay(760L).setInterpolator(new DecelerateInterpolator()).start();
         }
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
         sp.topMargin = dp(10);
@@ -115,11 +116,15 @@ public class SplashActivity extends AppCompatActivity {
         bar.setBackground(g);
         if (anim) {
             bar.setAlpha(0.0f);
-            bar.animate().alpha(0.9f).setDuration(400L).setStartDelay(1300L).start();
+            bar.animate().alpha(0.9f).setDuration(340L).setStartDelay(940L).start();
         }
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(200), dp(2));
         bp.topMargin = dp(22);
         center.addView(bar, bp);
+        TextView skip = UiKit.text(this, "轻触跳过", 11, UiKit.C_B0D8E0);
+        LinearLayout.LayoutParams skp = new LinearLayout.LayoutParams(-2, -2);
+        skp.topMargin = dp(14);
+        center.addView(skip, skp);
 
         setContentView(rootLayout);
         // 点击任意处可立即跳过，不必等满动画；低端机/降级时只留 700ms
@@ -129,7 +134,16 @@ public class SplashActivity extends AppCompatActivity {
         goRunnable = new Runnable() {
             @Override public void run() { goHome(); }
         };
-        handler.postDelayed(goRunnable, degraded ? 700L : 1800L);
+        handler.postDelayed(goRunnable, degraded ? 600L : 1200L);
+        // 看门狗发现主线程阻塞后立刻放行，不等满动画时长
+        degradeRunnable = new Runnable() {
+            @Override public void run() {
+                if (gone || isFinishing()) return;
+                if (com.yuegchat.app.core.StartupGuard.degraded()) { goHome(); return; }
+                handler.postDelayed(this, 300L);
+            }
+        };
+        handler.postDelayed(degradeRunnable, 300L);
     }
 
     private boolean gone = false;
@@ -137,7 +151,8 @@ public class SplashActivity extends AppCompatActivity {
     private void goHome() {
         if (gone || isFinishing()) return;   // 幂等：点击跳过与定时任务不会重复 startActivity
         gone = true;
-        try { handler.removeCallbacks(goRunnable); } catch (Throwable ignored) {}
+        try { handler.removeCallbacks(goRunnable); handler.removeCallbacks(degradeRunnable); }
+        catch (Throwable ignored) {}
         Intent intent;
         if (SessionManager.getInstance(this).isLoggedIn()) intent = new Intent(this, HomeActivity.class);
         else intent = new Intent(this, LoginActivity.class);
@@ -169,14 +184,17 @@ public class SplashActivity extends AppCompatActivity {
         private final boolean animate;
         private float phase = 0f;
         private ValueAnimator animator;
+        private long lastFrame = 0L;
+        private final android.graphics.Path wire = new android.graphics.Path();
+        private RadialGradient halo;
         private float[][] stars;
-        private static int STAR_COUNT = 46;
+        private static int STAR_COUNT = 32;
 
         Cyber3DView(Context c, int accent, boolean animate, boolean lite) {
             super(c);
             this.accent = accent;
             this.animate = animate;
-            int count = lite ? 18 : 46;   // 降级时减少粒子与网格开销
+            int count = lite ? 14 : 32;   // 降级时减少粒子与网格开销
             STAR_COUNT = count;
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(2.2f);
@@ -203,7 +221,9 @@ public class SplashActivity extends AppCompatActivity {
                                 stars[i][0] = rnd.nextFloat();
                             }
                         }
-                        invalidate();
+                        // 30fps 节流：低端机不再每 16ms 重绘整套网格/粒子
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (now - lastFrame >= 32L) { lastFrame = now; invalidate(); }
                     }
                 });
                 animator.start();
@@ -228,11 +248,13 @@ public class SplashActivity extends AppCompatActivity {
 
             // 背景光晕（脉冲）
             float pulse = 0.86f + 0.14f * (float) Math.sin(phase * Math.PI * 2);
-            float radius = dp(150) * pulse;
-            RadialGradient rg = new RadialGradient(cx, cy, radius,
+            if (halo == null) halo = new RadialGradient(cx, cy, dp(150),
                     accent & 0x00FFFFFF | 0x33000000, Color.TRANSPARENT, Shader.TileMode.CLAMP);
-            glow.setShader(rg);
-            canvas.drawCircle(cx, cy, radius, glow);
+            glow.setShader(halo);
+            canvas.save();
+            canvas.scale(pulse, pulse, cx, cy);
+            canvas.drawCircle(cx, cy, dp(150), glow);
+            canvas.restore();
             glow.setShader(null);
 
             // 景深粒子：近大远小，带透视投影
@@ -266,7 +288,7 @@ public class SplashActivity extends AppCompatActivity {
             int c = accent & 0x00FFFFFF | 0x2A000000;
             line.setColor(c);
             line.setStrokeWidth(1.0f);
-            float span = w * 1.5f, step = dp(STAR_COUNT <= 20 ? 64 : 42);
+            float span = w * 1.5f, step = dp(STAR_COUNT <= 20 ? 72 : 56);
             for (float x = -span; x <= span; x += step) {
                 canvas.drawLine(cx + x, baseY - span, cx + x, baseY + span, line);
             }
@@ -293,14 +315,14 @@ public class SplashActivity extends AppCompatActivity {
                 int alpha = 230 - layer * 55;
                 line.setColor(Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent)));
                 line.setStrokeWidth(layer == 0 ? 3.0f : 1.6f);
-                android.graphics.Path p = new android.graphics.Path();
+                wire.reset();
                 for (int i = 0; i <= 6; i++) {
                     double a = Math.toRadians(-90 + i * 60);
                     float x = cx + (float) (rr * Math.cos(a));
                     float y = cy + (float) (rr * Math.sin(a));
-                    if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                    if (i == 0) wire.moveTo(x, y); else wire.lineTo(x, y);
                 }
-                canvas.drawPath(p, line);
+                canvas.drawPath(wire, line);
                 canvas.restore();
             }
             // 中心光点

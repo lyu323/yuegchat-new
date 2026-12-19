@@ -10,7 +10,6 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.SSLSocketFactory;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class EmailSender {
     private static final String AUTH_CODE = "0000000000000000";
     private static final String SENDER_EMAIL = "nobody@127.0.0.1";
@@ -35,11 +34,9 @@ public class EmailSender {
         sendEmail(str, str2, str3, emailCallback);
     }
 
-    /* JADX WARN: Type inference failed for: r0v0, types: [com.yuegchat.app.utils.EmailSender$1] */
     private static void sendEmail(final String str, final String str2, final String str3, final EmailCallback emailCallback) {
         new AsyncTask<Void, Void, String>() { // from class: com.yuegchat.app.utils.EmailSender.1
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public String doInBackground(Void... voidArr) {
                 try {
                     Socket createSocket = ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(EmailSender.SMTP_HOST, EmailSender.SMTP_PORT);
@@ -63,8 +60,7 @@ public class EmailSender {
                 }
             }
 
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public void onPostExecute(String str4) {
                 if (str4 == null) {
                     emailCallback.onSuccess();
@@ -75,15 +71,13 @@ public class EmailSender {
         }.execute(new Void[0]);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void sendCmd(OutputStream outputStream, BufferedReader bufferedReader, String str) throws Exception {
+        public static void sendCmd(OutputStream outputStream, BufferedReader bufferedReader, String str) throws Exception {
         outputStream.write(str.getBytes("UTF-8"));
         outputStream.flush();
         readResp(bufferedReader);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void readResp(BufferedReader bufferedReader) throws Exception {
+        public static void readResp(BufferedReader bufferedReader) throws Exception {
         while (true) {
             String readLine = bufferedReader.readLine();
             if (readLine == null) {

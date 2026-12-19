@@ -17,6 +17,8 @@ public final class Actions {
     public static final int CREATE_GROUP = 0, CREATE_TOPIC = 1, ADD_FRIEND_OR_GROUP = 2,
             SCAN = 3, SEND_FILE = 4, PAY = 5, SECURE_CALL = 6, INVITE = 7, SETTINGS = 8;
 
+    private static volatile long lastRunAt = 0L;
+
     private Actions() {}
 
     public static String[] labels() {
@@ -58,6 +60,10 @@ public final class Actions {
 
     public static void run(Activity a, int id) {
         if (a == null || a.isFinishing()) return;
+        // 1.0.24：连点防护，避免一次误触叠出多个页面，返回时像「退出 App」
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastRunAt < 350L) return;
+        lastRunAt = now;
         try {
             switch (id) {
                 case CREATE_GROUP: {

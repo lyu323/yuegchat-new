@@ -9,7 +9,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import org.json.JSONObject;
 
-/* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ApiClient {
     private static final String BASE_URL = "http://127.0.0.1";
     public static final String ERR_CONNECT = "无法连接服务器，服务器未开启，请联系开发者";
@@ -101,11 +100,9 @@ public class ApiClient {
         }
     }
 
-    /* JADX WARN: Type inference failed for: r0v0, types: [com.yuegchat.app.utils.ApiClient$1] */
     private static void get(final String str, final Callback callback) {
         new AsyncTask<Void, Void, String>() { // from class: com.yuegchat.app.utils.ApiClient.1
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public String doInBackground(Void... voidArr) {
                 try {
                     HttpURLConnection httpURLConnection = (HttpURLConnection) new URL(ApiClient.BASE_URL + str).openConnection();
@@ -118,8 +115,7 @@ public class ApiClient {
                 }
             }
 
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public void onPostExecute(String str2) {
                 try {
                     JSONObject jSONObject = new JSONObject(str2);
@@ -131,11 +127,9 @@ public class ApiClient {
         }.execute(new Void[0]);
     }
 
-    /* JADX WARN: Type inference failed for: r0v0, types: [com.yuegchat.app.utils.ApiClient$2] */
     private static void post(final String str, final JSONObject jSONObject, final Callback callback) {
         new AsyncTask<Void, Void, String>() { // from class: com.yuegchat.app.utils.ApiClient.2
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public String doInBackground(Void... voidArr) {
                 try {
                     HttpURLConnection httpURLConnection = (HttpURLConnection) new URL(ApiClient.BASE_URL + str).openConnection();
@@ -152,8 +146,7 @@ public class ApiClient {
                 }
             }
 
-            /* JADX INFO: Access modifiers changed from: protected */
-            @Override // android.os.AsyncTask
+                        @Override // android.os.AsyncTask
             public void onPostExecute(String str2) {
                 try {
                     JSONObject jSONObject2 = new JSONObject(str2);
@@ -165,8 +158,7 @@ public class ApiClient {
         }.execute(new Void[0]);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static String readStream(InputStream inputStream) throws Exception {
+        public static String readStream(InputStream inputStream) throws Exception {
         BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(inputStream, "UTF-8"));
         StringBuilder sb = new StringBuilder();
         while (true) {

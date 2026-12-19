@@ -11,9 +11,12 @@ import com.yuegchat.app.ui.UiKit;
 public class App extends Application {
     public static final String CHANNEL_ID = "yuegchat_messages";
     public static final String CHANNEL_NAME = "消息通知";
-    public static final String CRASH_FILE = "yueg_crash.txt";
 
     public static android.app.Application app() { return AppHolder.app; }
+
+    /** 当前前台页面（弱引用语义：仅持有引用供异常恢复判断，不阻止回收） */
+    private static volatile android.app.Activity foreground;
+    public static android.app.Activity foreground() { return foreground; }
 
     @Override
     public void onCreate() {
@@ -61,13 +64,18 @@ public class App extends Application {
             }
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
+                foreground = a;
                 try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
                         com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
             }
-            @Override public void onActivityPaused(android.app.Activity a) {}
+            @Override public void onActivityPaused(android.app.Activity a) {
+                if (foreground == a) foreground = null;
+            }
             @Override public void onActivityStopped(android.app.Activity a) {}
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
-            @Override public void onActivityDestroyed(android.app.Activity a) {}
+            @Override public void onActivityDestroyed(android.app.Activity a) {
+                if (foreground == a) foreground = null;
+            }
         });
     }
 
@@ -108,13 +116,12 @@ public class App extends Application {
             if (app != null && !crashLoop(app)
                     && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
                 try {
-                    android.content.Intent i = new android.content.Intent(app,
-                            com.yuegchat.app.activities.HomeActivity.class);
-                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    i.putExtra("crash_recover", true);
-                    app.startActivity(i);
-                    return;
+                    // 1.0.24：绝不使用 CLEAR_TASK —— 一旦清栈后新 Activity 未起来，
+                    // 用户就会直接掉回桌面（旧版「点一下就退出」的隐藏路径之一）
+                    android.os.Bundle b = new android.os.Bundle();
+                    b.putBoolean("crash_recover", true);
+                    b.putString("crash_summary", com.yuegchat.app.core.CrashLog.shortCause(ex));
+                    if (com.yuegchat.app.core.Router.home(app, b)) return;
                 } catch (Throwable ignored) {}
             }
             if (previous != null) previous.uncaughtException(thread, ex);
@@ -135,9 +142,7 @@ public class App extends Application {
             } catch (Throwable t) { return true; }
         }
 
-        private String shortCause(Throwable ex) {
-            return com.yuegchat.app.core.CrashLog.shortCause(ex);
-        }
+
     }
 
     /** 供崩溃处理器拿到 Application，避免静态强引用泄漏 */
