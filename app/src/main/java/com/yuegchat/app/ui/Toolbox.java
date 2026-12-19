@@ -202,7 +202,7 @@ public final class Toolbox {
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
                   + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
-                  + "版本 1.0.10-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
+                  + "版本 1.0.11-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);

@@ -220,7 +220,8 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
         this.pendingAccountId = AccountGenerator.generateNextAccountId(this);
-        databaseHelper.insertUser(this.pendingAccountId, trim, "用户_" + this.pendingAccountId.substring(3, 7), CryptoUtils.sha256(trim3));
+        // 本机唯一账号已由 App 启动时建好资料行，这里幂等补齐即可
+        databaseHelper.ensureUser(this.pendingAccountId, "YUegChat 用户");
         this.registerBtn.setEnabled(false);
         this.registerBtn.setText("同步服务器...");
         ApiClient.register(trim, trim2, trim3, new ApiClient.Callback() { // from class: com.yuegchat.app.activities.RegisterActivity$$ExternalSyntheticLambda4

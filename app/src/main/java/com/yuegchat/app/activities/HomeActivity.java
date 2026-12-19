@@ -1024,6 +1024,12 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
         addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
+        addProfileRow(this.profileLayout, "⧉ 复制我的账号", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                UiKit.copy(HomeActivity.this, "我的账号",
+                        SessionManager.getInstance(HomeActivity.this).getAccountId());
+            }
+        });
         addProfileRow(this.profileLayout, "📡 通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,

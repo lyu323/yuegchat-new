@@ -12,6 +12,9 @@ public class SessionManager {
     private static final String KEY_PASSWORD_HASH = "password_hash";
     private static final String KEY_USERNAME = "username";
     private static final String PREF_NAME = "yuegchat_session";
+    /** 安装级唯一账号版本标记 */
+    private static final String KEY_UNIQUE_V1 = "account_unique_v1";
+    public static final String LEGACY_DEFAULT = "teg00000000";
     private static SessionManager instance;
     private SharedPreferences.Editor editor;
     private SharedPreferences prefs;
@@ -44,8 +47,9 @@ public class SessionManager {
     }
 
     public void logout() {
+        // 本地免注册版：退出登录不丢弃安装级唯一账号，避免又变回 teg00000000
         String accountId = getAccountId();
-        this.editor.clear();
+        this.editor.putBoolean(KEY_IS_LOGGED_IN, true);
         this.editor.putString(KEY_LAST_ACCOUNT_ID, accountId);
         this.editor.apply();
     }
@@ -55,7 +59,47 @@ public class SessionManager {
     }
 
     public String getAccountId() {
-        return this.prefs.getString("account_id", "teg00000000");
+        String s = this.prefs.getString(KEY_ACCOUNT_ID, "");
+        return s == null || s.isEmpty() ? LEGACY_DEFAULT : s;
+    }
+
+    /**
+     * 安装级唯一账号：旧版所有设备默认 teg00000000，注册又是各自本地 MAX+1 得 teg00000001，
+     * 导致「本地运行账号基本上都是一样的」，近场/加密会话无法区分对端。
+     * 首次启动生成 yg + 12 位随机 hex 并持久化，同时把旧账号在全部本地表里的引用迁过去。
+     */
+    public static synchronized String ensureUniqueAccount(Context context) {
+        SessionManager s = getInstance(context);
+        String cur = s.prefs.getString(KEY_ACCOUNT_ID, "");
+        if (!isLegacy(cur)) {
+            if (!s.prefs.getBoolean(KEY_UNIQUE_V1, false)) s.editor.putBoolean(KEY_UNIQUE_V1, true).apply();
+            return cur;
+        }
+        String old = (cur == null || cur.isEmpty()) ? LEGACY_DEFAULT : cur;
+        String neu = newUniqueId();
+        try {
+            com.yuegchat.app.database.DatabaseHelper.getInstance(context).migrateAccount(old, neu);
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "ensureUniqueAccount migrate", t);
+        }
+        s.editor.putString(KEY_ACCOUNT_ID, neu);
+        s.editor.putString(KEY_LAST_ACCOUNT_ID, neu);
+        s.editor.putBoolean(KEY_IS_LOGGED_IN, true);
+        s.editor.putBoolean(KEY_UNIQUE_V1, true);
+        s.editor.apply();
+        return neu;
+    }
+
+    /** 新账号：yg 前缀 + 12 位大写 hex，14 字符，便于口述/复制/二维码 */
+    public static String newUniqueId() {
+        return "yg" + java.util.UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.US);
+    }
+
+    /** 旧共享账号判定：teg + 8 位数字（含空值） */
+    public static boolean isLegacy(String id) {
+        if (id == null || id.isEmpty()) return true;
+        return id.matches("teg[0-9]{8}");
     }
 
     public String getEmail() {

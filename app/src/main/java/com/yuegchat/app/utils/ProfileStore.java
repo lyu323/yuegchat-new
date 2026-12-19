@@ -62,6 +62,11 @@ public final class ProfileStore {
     public static String displayName(Context c, String account) {
         Profile p = get(c, account);
         if (!p.name.isEmpty()) return p.name;
+        String me = SessionManager.getInstance(c).getAccountId();
+        if (account != null && !account.equals(me)) {
+            // 未加好友/未知对端不再显示成"本地访客"，直接给可读的账号短码
+            return account.length() > 14 ? account.substring(0, 8) + "…" : account;
+        }
         String u = SessionManager.getInstance(c).getUsername();
         if (u != null && !u.isEmpty() && !"YUegChat".equals(u)) return u;
         return "本地访客";

@@ -14,6 +14,7 @@ public final class SecureSession {
 
     private static final String PREF = "yuegchat_secure";
     private static final String PREFIX = "key_";
+    private static final String KEY_LAST_PEER = "last_peer";
 
     private SecureSession() {}
 
@@ -39,18 +40,32 @@ public final class SecureSession {
     }
 
     public static boolean importKey(Context c, String peer, String k) {
-        if (peer == null || peer.isEmpty() || k == null) return false;
+        return importKeyEx(c, peer, k) != null;
+    }
+
+    /** 返回实际建立密钥的对端账号；失败返回 null。三段格式自带对端，无需先加好友 */
+    public static String importKeyEx(Context c, String peer, String k) {
+        if (k == null) return null;
         k = k.trim();
         if (k.startsWith("YUEGSEC:")) {
             String[] p = k.split(":", 3);
             if (p.length == 3) { peer = p[1]; k = p[2]; }       // 二维码：YUEGSEC:对端:密钥
-            else if (p.length == 2) { k = p[1]; }                 // 复制文本：YUEGSEC:密钥（用当前会话对象）
-            else return false;
-            if (peer == null || peer.isEmpty()) return false;
+            else if (p.length == 2) { k = p[1]; }                 // 复制文本：YUEGSEC:密钥
+            else return null;
         }
-        if (k.length() < 16 || k.length() > 256) return false;
-        prefs(c).edit().putString(PREFIX + peer, k).apply();
-        return true;
+        if (peer == null || peer.isEmpty() || k.length() < 16 || k.length() > 256) return null;
+        prefs(c).edit().putString(PREFIX + peer, k).putString(KEY_LAST_PEER, peer).apply();
+        return peer;
+    }
+
+    public static void setLastPeer(Context c, String peer) {
+        if (peer == null || peer.isEmpty()) return;
+        prefs(c).edit().putString(KEY_LAST_PEER, peer).apply();
+    }
+
+    public static String lastPeer(Context c) {
+        String p = prefs(c).getString(KEY_LAST_PEER, "");
+        return p == null ? "" : p;
     }
 
     public static void end(Context c, String peer) {

@@ -82,6 +82,56 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE IF NOT EXISTS file_records (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, path TEXT, size INTEGER, timestamp INTEGER)");
     }
 
+    /**
+     * 安装级唯一账号升级：把旧共享账号（teg00000000 / teg00000001）在全部本地表里的
+     * 引用一次性改成新的 yg… 账号，历史消息、好友、群、动态、话题都不丢。
+     * 每张表单独 try，缺列/旧库结构差异只跳过该列。
+     */
+    public void migrateAccount(String oldId, String newId) {
+        if (oldId == null || newId == null || oldId.isEmpty() || newId.isEmpty()
+                || oldId.equals(newId)) return;
+        SQLiteDatabase db = getWritableDatabase();
+        String[][] cols = {
+                {"users", COL_ACCOUNT_ID},
+                {"friends", COL_USER_ID}, {"friends", COL_FRIEND_ID},
+                {"messages", COL_SENDER_ID}, {"messages", COL_RECEIVER_ID},
+                {"moments", COL_USER_ID},
+                {"moment_comments", COL_USER_ID}, {"moment_likes", COL_USER_ID},
+                {"chat_groups", "creator"}, {"group_members", COL_ACCOUNT_ID},
+                {"group_messages", COL_SENDER_ID}, {"topics", "creator"}
+        };
+        // 逐条独立执行：旧库若缺某张表/某列，只跳过该列，不会影响其他表的迁移
+        for (String[] x : cols) {
+            try {
+                db.execSQL("UPDATE " + x[0] + " SET " + x[1] + "=? WHERE " + x[1] + "=?",
+                        new Object[]{newId, oldId});
+            } catch (Throwable ignored) {}
+        }
+        // 资料页依赖 users 行：本机账号没有这一行时补一个本地占位用户
+        try {
+            Cursor c = db.rawQuery("SELECT 1 FROM users WHERE account_id=?", new String[]{newId});
+            boolean exists = c.moveToFirst(); c.close();
+            if (!exists) {
+                ContentValues cv = new ContentValues();
+                cv.put(COL_ACCOUNT_ID, newId);
+                cv.put("email", newId + "@local.invalid");
+                cv.put(COL_USERNAME, "YUegChat 用户");
+                cv.put(COL_PASSWORD_HASH, "");
+                db.insertWithOnConflict(TABLE_USERS, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** 为未加好友的会话对象建一个占位资料行（不写 friends 表，保持"无需加好友"） */
+    public void ensureUser(String account, String name) {
+        if (account == null || account.isEmpty()) return;
+        try {
+            if (accountExists(account)) return;
+            insertUser(account, account + "@local.invalid",
+                    name == null || name.isEmpty() ? account : name, "");
+        } catch (Throwable ignored) {}
+    }
+
     // ---------------- 本地群聊 ----------------
     public static final String TABLE_GROUPS = "chat_groups";
 

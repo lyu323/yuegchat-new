@@ -35,8 +35,9 @@ public final class LanHub {
     private DatagramSocket socket;
     private WifiManager.MulticastLock lock;
     private String account, name;
-    /** 每次启动生成实例 ID：本地版所有设备默认账号都是 teg00000000，
-     *  旧版用 id.equals(account) 自过滤会把对方设备全过滤掉 → 局域网发现永不生效 */
+    /** 每次启动生成实例 ID：旧版所有设备默认账号都是 teg00000000，
+     *  用 id.equals(account) 自过滤会把对方设备全过滤掉 → 局域网发现永不生效。
+     *  账号现已安装级唯一，uid 仍保留用于区分同一进程多次启动/同一账号多开 */
     private String uid = "";
     // 接收线程会 put/remove，UI 线程会遍历；用同步 Map + 快照避免 ConcurrentModificationException 闪退
     private final Map<String, String> peers =
@@ -107,8 +108,22 @@ public final class LanHub {
         }
     }
 
+    /** 已发现设备的 ip → 对端账号（供加密会话选人等场景用） */
+    public Map<String, String> peerAccounts() {
+        return new java.util.HashMap<String, String>(accounts);
+    }
+
+    /** 对端账号 → ip，用于按账号定点发送 */
+    public String ipOf(String id) {
+        if (id == null) return "";
+        for (Map.Entry<String, String> e : accounts.entrySet())
+            if (id.equals(e.getValue())) return e.getKey();
+        return "";
+    }
+
     public synchronized void stop() {
         running = false;
+        accounts.clear();
         try { if (socket != null) socket.close(); } catch (Throwable ignored) {}
         socket = null;
         try { if (lock != null && lock.isHeld()) lock.release(); } catch (Throwable ignored) {}
@@ -176,7 +191,7 @@ public final class LanHub {
                 } else if ("msg".equals(t)) {
                     peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
                     // 始终落库 + 通知，页面返回/销毁后消息也不丢（旧版只回调 listener，返回即静默丢失）
-                    persist(ip, nm, text);
+                    persist(ip, nm, text, id);
                     msg(ip, nm, text); changed();
                 }
                 // 清理 90 秒未见的设备
@@ -201,18 +216,22 @@ public final class LanHub {
     }
 
     /** 近场消息落进本机聊天库，返回页面后仍可在消息/聊天页看到 */
-    private void persist(String ip, String nm, String text) {
+    private void persist(String ip, String nm, String text, String remoteId) {
         if (text == null || text.trim().isEmpty()) return;
+        // 优先用对端唯一账号作身份；拿不到才退回 IP 占位
+        String who = (remoteId != null && !remoteId.isEmpty() && !remoteId.equals(account))
+                ? remoteId : ip;
         try {
             com.yuegchat.app.database.DatabaseHelper db =
                     com.yuegchat.app.database.DatabaseHelper.getInstance(ctx);
-            if (!db.accountExists(ip)) db.insertUser(ip, ip + "@lan.invalid", nm, "");
-            if (!db.friendExists(account, ip)) db.addFriendRequest(account, ip, nm, name);
-            String store = text.startsWith("SECURE1:") ? text
-                    : com.yuegchat.app.utils.MessageCodec.encode(text);
-            db.insertMessage(ip, account, store, System.currentTimeMillis(), 1);
-            com.yuegchat.app.utils.NotifyHelper.message(ctx, ip, nm,
-                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+            db.ensureUser(who, nm);
+            // 只有普通消息自动建好友关系；加密通话密文保持"无需加好友"
+            boolean secure = text.startsWith("SECURE1:");
+            if (!secure && !db.friendExists(account, who)) db.addFriendRequest(account, who, nm, name);
+            String store = secure ? text : com.yuegchat.app.utils.MessageCodec.encode(text);
+            db.insertMessage(who, account, store, System.currentTimeMillis(), 1);
+            com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
+                    secure ? "[加密通话消息]" : text);
         } catch (Throwable t) {
             android.util.Log.e("YUegChat", "LanHub.persist", t);
         }

@@ -52,6 +52,11 @@ public class CommunicationHubActivity extends Activity {
         logHint.setPadding(0, UiKit.dp(this, 8), 0, 0);
         box.addView(logHint);
 
+        box.addView(UiKit.row(this, "复制我的账号", account + " · 安装级唯一，发给对方即可发起会话", "复制",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.copy(CommunicationHubActivity.this, "我的账号", account);
+                } }));
+
         box.addView(UiKit.section(this, "通道入口"));
         entry(box, "📡 近场通信", "局域网 UDP + 蓝牙 RFCOMM 收发消息", com.yuegchat.app.ui.NearbyActivity.class);
         entry(box, "🌐 联网服务", "本机 HTTP / TCP 服务端与客户端", com.yuegchat.app.ui.NetworkActivity.class);
@@ -65,6 +70,8 @@ public class CommunicationHubActivity extends Activity {
                 "· 状态来自各通道单例，返回本页不会停止已启动的服务\n"
               + "· 局域网/蓝牙/联网收到的消息统一落本机聊天库并发通知\n"
               + "· 加密通话密文（SECURE1:）需导入同一会话密钥才能解密\n"
+              + "· 本机账号为安装级唯一（yg…），不同设备不再共用 teg00000000\n"
+              + "· 加密通话无需加好友：输入账号或扫密钥二维码直接建立会话\n"
               + "· 远程后端保持关闭，全部通道只在本机 / 本地网络内工作",
                 11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);

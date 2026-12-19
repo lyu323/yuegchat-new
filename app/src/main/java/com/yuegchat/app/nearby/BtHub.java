@@ -172,9 +172,10 @@ public final class BtHub {
                         try {
                             JSONObject j = new JSONObject(line);
                             String text = j.optString("text", "");
-                            persist(e.id, e.peer, text);
+                            String remote = j.optString("id", "");
+                            persist(e.id, e.peer, text, remote);
                             msg(e.peer, text);
-                        } catch (Throwable ignored) { persist(e.id, e.peer, line); msg(e.peer, line); }
+                        } catch (Throwable ignored) { persist(e.id, e.peer, line, ""); msg(e.peer, line); }
                     }
                 } catch (Throwable ignored) {}
                 synchronized (sockets) { sockets.remove(e); }
@@ -222,18 +223,20 @@ public final class BtHub {
     }
 
     /** 蓝牙消息落进本机聊天库，页面返回后仍可见、不静默丢失 */
-    private void persist(String id, String nm, String text) {
+    private void persist(String id, String nm, String text, String remote) {
         if (text == null || text.trim().isEmpty()) return;
+        String who = (remote != null && !remote.isEmpty() && !remote.equals(account))
+                ? remote : id;   // 蓝牙报文带 id 时用对端唯一账号
         try {
             com.yuegchat.app.database.DatabaseHelper db =
                     com.yuegchat.app.database.DatabaseHelper.getInstance(ctx);
-            if (!db.accountExists(id)) db.insertUser(id, id + "@bt.invalid", nm, "");
-            if (!db.friendExists(account, id)) db.addFriendRequest(account, id, nm, name);
-            String store = text.startsWith("SECURE1:") ? text
-                    : com.yuegchat.app.utils.MessageCodec.encode(text);
-            db.insertMessage(id, account, store, System.currentTimeMillis(), 1);
-            com.yuegchat.app.utils.NotifyHelper.message(ctx, id, nm,
-                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+            db.ensureUser(who, nm);
+            boolean secure = text.startsWith("SECURE1:");
+            if (!secure && !db.friendExists(account, who)) db.addFriendRequest(account, who, nm, name);
+            String store = secure ? text : com.yuegchat.app.utils.MessageCodec.encode(text);
+            db.insertMessage(who, account, store, System.currentTimeMillis(), 1);
+            com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
+                    secure ? "[加密通话消息]" : text);
         } catch (Throwable t) {
             android.util.Log.e("YUegChat", "BtHub.persist", t);
         }

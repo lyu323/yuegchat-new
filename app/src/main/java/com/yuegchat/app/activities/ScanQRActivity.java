@@ -258,18 +258,25 @@ public class ScanQRActivity extends AppCompatActivity {
             return;
         }
         final String str = raw.trim();
-        // 加密会话密钥二维码：YUEGSEC:<对端账号>:<密钥>
+        // 加密会话密钥二维码：YUEGSEC:<对端账号>:<密钥>，导入即自动选定会话对象，无需加好友
         if (str.startsWith("YUEGSEC:")) {
-            boolean ok = com.yuegchat.app.utils.SecureSession.importKey(this,
+            final String got = com.yuegchat.app.utils.SecureSession.importKeyEx(this,
                     SessionManager.getInstance(this).getAccountId(), str);
+            boolean ok = got != null;
+            if (ok) {
+                try { DatabaseHelper.getInstance(this).ensureUser(got, "会话对象"); }
+                catch (Throwable ignored) {}
+            }
             AlertDialog.Builder dlg = new AlertDialog.Builder(this).setTitle("加密会话密钥")
-                    .setMessage(ok ? "已导入会话密钥，请到「发起加密通话」核对指纹后收发加密消息。"
+                    .setMessage(ok ? "已与 " + got + " 建立会话密钥（无需加好友）。\n请核对指纹后收发加密消息。"
                                    : "密钥格式不正确或长度异常。");
             if (ok) {
                 dlg.setPositiveButton("去加密通话", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        startActivity(new Intent(ScanQRActivity.this,
-                                com.yuegchat.app.ui.SecureCallActivity.class));
+                        Intent i = new Intent(ScanQRActivity.this,
+                                com.yuegchat.app.ui.SecureCallActivity.class);
+                        i.putExtra("peer", got);
+                        startActivity(i);
                     }
                 }).setNegativeButton("留在扫码", null);
             } else {

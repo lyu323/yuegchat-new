@@ -45,6 +45,7 @@ public class SecureCallActivity extends Activity {
         db = DatabaseHelper.getInstance(this);
         String p = getIntent().getStringExtra("peer");
         if (p != null && !p.isEmpty()) peer = p;
+        else peer = SecureSession.lastPeer(this);   // 扫码导入密钥后自动回到该会话
 
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
@@ -66,8 +67,14 @@ public class SecureCallActivity extends Activity {
         card.addView(statusBox);
         box.addView(card);
 
-        box.addView(UiKit.row(this, "选择会话对象", "从本地好友里选，密钥按对端独立保存", "选择",
+        box.addView(UiKit.row(this, "我的账号", account + " · 复制给对方即可发起会话，无需加好友", "复制",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.copy(SecureCallActivity.this, "我的账号", account);
+                } }));
+        box.addView(UiKit.row(this, "选择会话对象", "好友 / 最近会话 / 局域网发现 / 直接输入账号", "选择",
                 new View.OnClickListener() { @Override public void onClick(View v) { choosePeer(); } }));
+        box.addView(UiKit.row(this, "直接输入账号发起会话", "不查好友表、不要求对方在本机通讯录", "输入",
+                new View.OnClickListener() { @Override public void onClick(View v) { askPeer(); } }));
         box.addView(UiKit.row(this, "生成新会话密钥", "32 字节随机密钥，覆盖当前对端旧密钥", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { genKey(); } }));
         box.addView(UiKit.row(this, "导入对方密钥", "粘贴 YUEGSEC: 内容或纯密钥文本", "导入",
@@ -116,7 +123,9 @@ public class SecureCallActivity extends Activity {
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 会话密钥只存本机，不经服务器；双方导入同一密钥后指纹应完全一致\n"
+                "· 无需加好友：输入对方账号或扫密钥二维码即可建立端到端加密会话\n"
+              + "· 本机账号为安装级唯一（yg…），不同设备不再共用 teg00000000\n"
+              + "· 会话密钥只存本机，不经服务器；双方导入同一密钥后指纹应完全一致\n"
               + "· 密文以 SECURE1: 前缀存入本地消息表，聊天页/消息列表会用会话密钥解密\n"
               + "· 经联网服务投递时只发密文文本，服务端不保存密钥，无法解密内容\n"
               + "· 本地版没有实时音频/视频信令后端：这里实现的是端到端加密的通话消息通道",
@@ -136,7 +145,9 @@ public class SecureCallActivity extends Activity {
         if (statusBox == null || isFinishing()) return;
         statusBox.removeAllViews();
         String k = SecureSession.key(this, peer);
-        addLine("会话对象：" + (peer.isEmpty() ? "未选择" : ProfileStore.displayName(this, peer) + " (" + peer + ")"));
+        addLine("会话对象：" + (peer.isEmpty() ? "未选择（可直接输入账号）"
+                : ProfileStore.displayName(this, peer) + " (" + peer + ")"));
+        addLine("本机账号：" + account + "（安装级唯一，可直接复制给对方）");
         addLine("会话状态：" + (k.isEmpty() ? "○ 未建立 / 未导入密钥" : "✔ 端到端加密已就绪"));
         addLine("密钥指纹：" + SecureSession.fingerprint(k));
         addLine("算法：AES-256-CBC（SHA-256 派生密钥）· 每条消息随机 IV");
@@ -149,44 +160,103 @@ public class SecureCallActivity extends Activity {
         statusBox.addView(t);
     }
 
+    /** 会话对象四来源：无需任何好友关系即可建立加密会话 */
     private void choosePeer() {
         final List<String> ids = new ArrayList<String>();
-        final List<CharSequence> names = new ArrayList<CharSequence>();
+        final List<String> names = new ArrayList<String>();
+        ids.add(""); names.add("✎ 直接输入对端账号（无需加好友）");
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+
+        // 1) 最近会话对端（含未加好友的加密会话）
         Cursor c = null;
+        try {
+            c = db.getLastMessages(account);
+            while (c.moveToNext()) {
+                String snd = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
+                String rcv = c.getString(c.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID));
+                String id = account.equals(snd) ? rcv : snd;
+                if (id == null || id.isEmpty() || account.equals(id) || !seen.add(id)) continue;
+                ids.add(id); names.add("💬 " + ProfileStore.displayName(this, id) + "  (" + id + ")");
+            }
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+
+        // 2) 局域网发现的真实账号（报文里带对端唯一账号，不再用 IP 当身份）
+        try {
+            java.util.Map<String, String> acc = com.yuegchat.app.nearby.LanHub.get(this).peerAccounts();
+            for (java.util.Map.Entry<String, String> e : acc.entrySet()) {
+                String id = e.getValue();
+                if (id == null || id.isEmpty() || account.equals(id) || !seen.add(id)) continue;
+                ids.add(id); names.add("📡 " + ProfileStore.displayName(this, id) + "  (" + id + ")");
+            }
+        } catch (Throwable ignored) {}
+
+        // 3) 已建立密钥但不在上面列表里的对端
+        try {
+            for (String k : getSharedPreferences("yuegchat_secure", MODE_PRIVATE).getAll().keySet()) {
+                if (!k.startsWith("key_")) continue;
+                String id = k.substring(4);
+                if (id.isEmpty() || account.equals(id) || !seen.add(id)) continue;
+                ids.add(id); names.add("🔐 " + id);
+            }
+        } catch (Throwable ignored) {}
+
+        // 4) 好友列表（只是可选项之一，不再是前置条件）
+        c = null;
         try {
             c = db.getFriends(account);
             while (c.moveToNext()) {
                 String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
                 String nm = c.getString(c.getColumnIndex(DatabaseHelper.COL_USERNAME));
-                ids.add(id); names.add(nm == null || nm.isEmpty() ? id : nm);
+                if (id == null || id.isEmpty() || !seen.add(id)) continue;
+                ids.add(id); names.add("👥 " + (nm == null || nm.isEmpty() ? id : nm) + "  (" + id + ")");
             }
         } catch (Throwable ignored) {}
         finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
-        if (ids.isEmpty()) {
-            new android.app.AlertDialog.Builder(this).setTitle("选择会话对象")
-                    .setMessage("本地还没有好友，先添加好友后才能建立加密会话。")
-                    .setPositiveButton("去添加好友", new android.content.DialogInterface.OnClickListener() {
-                        @Override public void onClick(android.content.DialogInterface d, int w) {
-                            UiKit.go(SecureCallActivity.this,
-                                    com.yuegchat.app.activities.AddFriendActivity.class);
-                        }
-                    }).setNegativeButton("取消", null).show();
-            return;
-        }
+
         CharSequence[] arr = names.toArray(new CharSequence[0]);
         new android.app.AlertDialog.Builder(this).setTitle("选择会话对象")
                 .setItems(arr, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        peer = ids.get(w);
-                        UiKit.toast(SecureCallActivity.this, "已选择 " + names.get(w));
-                        refresh();
+                        if (w == 0) { askPeer(); return; }
+                        setPeer(ids.get(w));
                     }
                 }).show();
+    }
+
+    /** 直接输入对端账号：不查好友表，不要求本机已有该账号记录 */
+    private void askPeer() {
+        final EditText e = new EditText(this);
+        e.setHint("输入对方账号（yg… 或任意标识）");
+        e.setText(peer);
+        e.setTextColor(UiKit.TEXT); e.setHintTextColor(UiKit.TEXT_MUTED);
+        e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
+        new android.app.AlertDialog.Builder(this).setTitle("直接发起加密会话")
+                .setMessage("本机账号：" + account + "\n把此账号复制给对方，或输入对方账号。无需先加好友。")
+                .setView(e)
+                .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        String v = e.getText().toString().trim();
+                        if (v.isEmpty()) { UiKit.toast(SecureCallActivity.this, "请输入账号"); return; }
+                        if (v.equals(account)) { UiKit.toast(SecureCallActivity.this, "不能与自己建立会话"); return; }
+                        if (v.length() > 48) { UiKit.toast(SecureCallActivity.this, "账号过长"); return; }
+                        setPeer(v);
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
+    private void setPeer(String p) {
+        peer = p;
+        SecureSession.setLastPeer(this, p);
+        db.ensureUser(p, "会话对象 " + (p.length() > 8 ? p.substring(0, 8) : p));
+        UiKit.toast(this, "会话对象：" + p);
+        refresh();
     }
 
     private void genKey() {
         if (!checkPeer()) return;
         String k = SecureSession.generate(this, peer);
+        SecureSession.setLastPeer(this, peer);
         UiKit.toast(this, "新会话密钥已生成\n指纹 " + SecureSession.fingerprint(k));
         refresh();
     }
@@ -200,9 +270,11 @@ public class SecureCallActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("导入会话密钥").setView(e)
                 .setPositiveButton("导入", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        boolean ok = SecureSession.importKey(SecureCallActivity.this, peer,
+                        String got = SecureSession.importKeyEx(SecureCallActivity.this, peer,
                                 e.getText().toString());
-                        UiKit.toast(SecureCallActivity.this, ok ? "密钥已导入，请核对指纹" : "密钥格式不正确");
+                        if (got != null) { peer = got; db.ensureUser(peer, "会话对象"); }
+                        UiKit.toast(SecureCallActivity.this,
+                                got != null ? "密钥已导入 · 对端 " + got + "，请核对指纹" : "密钥格式不正确");
                         refresh();
                     }
                 }).setNegativeButton("取消", null).show();
@@ -250,6 +322,7 @@ public class SecureCallActivity extends Activity {
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
             String cipher = TAG + CryptoUtils.encryptMessage(plain, k);
+            db.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             db.insertMessage(account, peer, cipher, System.currentTimeMillis(), 1);
             String host = hostInput.getText().toString().trim();
             if (!host.isEmpty()) LocalNetworkServer.get(this).sendHttp(host, cipher);
@@ -268,11 +341,17 @@ public class SecureCallActivity extends Activity {
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
             String cipher = TAG + CryptoUtils.encryptMessage(plain, k);
+            db.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             db.insertMessage(account, peer, cipher, System.currentTimeMillis(), 1);
             com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(this);
             com.yuegchat.app.nearby.BtHub bt = com.yuegchat.app.nearby.BtHub.get(this);
             int n = 0;
-            if (lan.isRunning()) { lan.announce(); for (String ip : lan.snapshot().keySet()) if (lan.send(ip, cipher)) n++; }
+            if (lan.isRunning()) {
+                lan.announce();
+                String target = lan.ipOf(peer);
+                if (!target.isEmpty()) { if (lan.send(target, cipher)) n++; }
+                else for (String ip : lan.snapshot().keySet()) if (lan.send(ip, cipher)) n++;
+            }
             if (bt.isServing()) n += bt.send(cipher);
             input.setText("");
             UiKit.toast(this, n > 0 ? "密文已投递 " + n + " 个近场目标，并已存本机" : "密文已存本机（近场未启动，可去近场通信页开启）");
@@ -282,6 +361,7 @@ public class SecureCallActivity extends Activity {
 
     private void openChat() {
         if (!checkPeer()) return;
+        db.ensureUser(peer, "会话对象");
         Intent i = new Intent(this, com.yuegchat.app.activities.ChatActivity.class);
         i.putExtra(DatabaseHelper.COL_FRIEND_ID, peer);
         i.putExtra(DatabaseHelper.COL_FRIEND_NAME, ProfileStore.displayName(this, peer));

@@ -386,8 +386,11 @@ public final class LocalNetworkServer {
             // 加密通话密文（SECURE1:）本身已是密文，原样落库，由聊天页用会话密钥解密。
             String store = text.startsWith("SECURE1:") ? text
                     : com.yuegchat.app.utils.MessageCodec.encode(text);
-            DatabaseHelper.getInstance(ctx).insertMessage(from, account,
-                    store, System.currentTimeMillis(), 1);
+            DatabaseHelper db = DatabaseHelper.getInstance(ctx);
+            db.ensureUser(from, nm);   // 无需加好友也能在消息/聊天页正常显示
+            if (!text.startsWith("SECURE1:") && !db.friendExists(account, from))
+                db.addFriendRequest(account, from, nm, "");
+            db.insertMessage(from, account, store, System.currentTimeMillis(), 1);
         } catch (Throwable ignored) {}
         boolean secure = text.startsWith("SECURE1:");
         String shown = secure ? "[加密通话消息]" : text;

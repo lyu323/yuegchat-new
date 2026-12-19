@@ -133,10 +133,9 @@ public class AddFriendActivity extends AppCompatActivity {
             return;
         }
         final DatabaseHelper databaseHelper = DatabaseHelper.getInstance(this);
-        if (!databaseHelper.accountExists(trim)) {
-            toast("该账号不存在");
-            return;
-        }
+        // 本地版没有用户目录服务：对方账号在本机没记录时自动建占位资料行，
+        // 不再拦一句"该账号不存在"（安装级唯一账号后跨设备加好友/扫码邀请才可用）
+        databaseHelper.ensureUser(trim, trim);
         Cursor userByAccount = databaseHelper.getUserByAccount(trim);
         final String string = userByAccount.moveToFirst() ? userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME)) : trim;
         userByAccount.close();

@@ -208,3 +208,28 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
 - **其他功能**：新增"通信中心"页（局域网/蓝牙/联网服务/加密会话/本地群/通知状态每 2 秒刷新，
   6 个通道统一入口），工具箱/抽屉/我的页补入口；群聊页改左右气泡 UI（与单聊一致）。
 - 版本号 1.0.10-ui / versionCode 12。
+
+## 1.0.11-ui 身份专项：唯一账号 + 加密通话免好友
+- **"本地运行账号基本上都一样"根因**：SessionManager 默认 `teg00000000`，
+  AccountGenerator 又按各自本机 `MAX(account_id)+1` 生成 `teg00000001`，每台设备算出来
+  完全相同；近场/联网/加密会话无法区分对端。现在 App 启动时生成安装级唯一账号
+  `yg` + 12 位随机 hex（14 字符，可复制/口述/二维码），持久化到 session prefs，
+  logout 不再退回共享默认值。
+- **旧数据不丢**：新增 `DatabaseHelper.migrateAccount(old,new)`，一次性把 users / friends /
+  messages / moments / moment_comments / moment_likes / chat_groups / group_members /
+  group_messages / topics 共 12 处账号引用迁到新账号，逐表独立 try（旧库缺表/缺列只跳过
+  该列），并补建本机 users 资料行；用 sqlite3 模拟验证旧账号残留 0。
+- AccountGenerator 改为返回该唯一账号；注册页用幂等 `ensureUser`，不再造第二个共享账号。
+- **加密通话需要加好友才能用 → 彻底解除**：SecureCallActivity 会话对象四来源
+  （最近会话 / 局域网发现的真实账号 / 已建密钥对端 / 好友），并新增"直接输入账号发起会话"
+  与"我的账号复制"，全程不查好友表、不要求本机通讯录有该账号；只补 users 资料行，
+  不写 friends 表。消息列表 `getLastMessages` 是 messages + LEFT JOIN users，不需要好友关系。
+- **扫码导入密钥自动选定对端**：`SecureSession.importKeyEx` 从 `YUEGSEC:对端:密钥`
+  解析对端账号并记录 lastPeer；扫码后直接"去加密通话"带 peer 参数，无需手动选人、无需加好友。
+- **按唯一账号归属通信**：LanHub 新增 `peerAccounts()` / `ipOf()`，收到 hello/msg 记录对端
+  真实账号；LanHub / BtHub / 服务端收到消息用对端账号落库（`ensureUser` 占位），
+  只有普通消息自动建好友关系，加密通话密文（SECURE1:）保持"无需加好友"；
+  加密会话"经近场通信发送密文"可按账号定点投递。
+- 加好友不再拦"该账号不存在"：本地版无用户目录服务，自动建占位资料行，跨设备扫码邀请可用。
+- ProfileStore 对非本机未知账号显示账号短码，不再都叫"本地访客"；通信中心/我的页/加密会话
+  加"复制我的账号"入口与说明。版本号 1.0.11-ui / versionCode 13。
