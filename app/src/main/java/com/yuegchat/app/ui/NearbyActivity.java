@@ -235,6 +235,11 @@ public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtH
             btPeers.addView(UiKit.text(this, "暂无已配对设备，请先到系统蓝牙设置配对", 12, UiKit.TEXT_MUTED));
     }
 
+    /** 所有后台回调统一走主线程，页面已销毁就不再排队 UI 操作 */
+    private void ui(Runnable r) {
+        if (alive()) com.yuegchat.app.core.AppExecutors.main(r);
+    }
+
     private String safeName(BluetoothDevice d) {
         try { String n = d.getName(); return n == null || n.isEmpty() ? "蓝牙设备" : n; }
         catch (Throwable t) { return "蓝牙设备"; }

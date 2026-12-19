@@ -51,9 +51,9 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
         }
     }
 
-    protected void go(Class<?> cls) { Router.go(this, cls); }
+    protected void navigate(Class<?> cls) { Router.go(this, cls); }
 
-    protected void go(String route) { Router.go(this, route); }
+    protected void navigate(String route) { Router.go(this, route); }
 
     protected void toast(String s) { UiKit.toast(this, s); }
 }

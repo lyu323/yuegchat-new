@@ -897,7 +897,7 @@ public class HomeActivity extends BaseActivity {
             int tint = z ? accent : UiKit.C_868FB8;
             if (iconView instanceof ImageView && tabIcons != null) {
                 ((ImageView) iconView).setImageDrawable(new android.graphics.drawable.BitmapDrawable(
-                        getResources(), Icons.bitmap(tabIcons[i2], tint, dp(this, 22))));
+                        getResources(), Icons.bitmap(tabIcons[i2], tint, UiKit.dp(this, 22))));
             } else if (iconView instanceof TextView) {
                 ((TextView) iconView).setTextColor(tint);
                 ((TextView) iconView).setShadowLayer(z ? 12.0f : 0.0f, 0.0f, 0.0f,
