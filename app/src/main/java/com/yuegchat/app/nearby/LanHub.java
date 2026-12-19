@@ -44,6 +44,9 @@ public final class LanHub {
             java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>()); // ip -> name
     private final Map<String, Long> seen =
             java.util.Collections.synchronizedMap(new LinkedHashMap<String, Long>());
+    /** ip → 对端真实账号（报文 id 字段，安装级唯一） */
+    private final Map<String, String> accounts =
+            java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>());
 
     public static synchronized LanHub get(Context c) {
         if (instance == null) instance = new LanHub();
