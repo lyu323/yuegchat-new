@@ -48,7 +48,9 @@ jobs:
           for s in [b'yuegchat.huanyu1823.asia',b'smtp.qq.com',b'3013884522@qq.com',b'hhladujqovzvdfih']:
               assert s not in d, s
           print('dex',len(d),'bytes, 类条目数',len(names),'外发常量残留 0')
-          for s in [b'Lcom/yuegchat/app/core/IconStamp;', b'chevron', b'matchStrict', b'account_stable_v2']:
+          for s in [b'Lcom/yuegchat/app/core/IconStamp;', b'chevron', b'matchStrict', b'account_stable_v2',
+                    b'Lcom/yuegchat/app/net/TransportHub;', b'Lcom/yuegchat/app/utils/QRIntent;',
+                    b'incomingGroup', b'readableAdd', b'bubble_peer']:
               assert s in d, s
           print('图标标准化器/语义映射/稳定身份 均在 dex 中')
           print('SHA256',hashlib.sha256(open(p,'rb').read()).hexdigest())

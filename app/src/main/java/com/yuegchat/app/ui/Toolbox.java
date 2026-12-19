@@ -208,7 +208,7 @@ public final class Toolbox {
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
                   + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
-                  + "版本 1.0.14-ui · 图标体系版", 12, UiKit.TEXT_SUB);
+                  + "版本 1.0.15-ui · 通信与二维码修复版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);
@@ -268,6 +268,8 @@ public final class Toolbox {
     private static void showArchitecture(final Activity a) {
         String msg = "· UI 形态：Java 逻辑 + XML 布局（骨架/卡片/行/顶栏/底栏/弹窗）\n"
               + "· 图标体系：65 个单色矢量图标 + IconStamp 全局标准化（清除 emoji / Unicode 混用）\n"
+              + "· 传输层：TransportHub 自动启动通道 + 发件侧统一投递 + 信封去重/ACK/群路由\n"
+              + "· 二维码：QRIntent 统一解析与动作执行、可读混合码、PNG 无损保存\n"
               + "· 微信/QQ 式行结构：固定图标槽、统一 chevron、分组标题、九宫格矢量图标\n"
               + "· 协议层：Envelope(YGE1) + DeliveryTracker 去重/可解释失败 + Handshake 密钥协商\n"
               + "· 稳定身份：Identity 按设备确定性派生，卸载重装不换号\n"
@@ -281,7 +283,7 @@ public final class Toolbox {
               + "· 刷新总线：RefreshBus · 数据写入后局部增量刷新\n"
               + "· 线程与日志：AppExecutors / AppLog 统一收口\n"
               + "· 设计系统：UiKit · 卡片/行/顶栏/按钮/空状态统一口径";
-        new android.app.AlertDialog.Builder(a).setTitle("架构底座 · 1.0.14-ui")
+        new android.app.AlertDialog.Builder(a).setTitle("架构底座 · 1.0.15-ui")
                 .setMessage(msg).setPositiveButton("知道了", null).show();
     }
 

@@ -161,7 +161,8 @@ public final class LanHub {
         if (socket == null || socket.isClosed()) return false;
         try {
             byte[] b = body.getBytes("UTF-8");
-            if (b.length > 1400) return false;
+            // 版本化信封 JSON 会被二次转义，旧版 1400 上限会把正常长消息全部丢弃
+            if (b.length > 12000) return false;
             DatagramPacket p = new DatagramPacket(b, b.length,
                     new InetSocketAddress(InetAddress.getByName(host), PORT));
             socket.send(p);
@@ -225,7 +226,7 @@ public final class LanHub {
         String who = (remoteId != null && !remoteId.isEmpty() && !remoteId.equals(account))
                 ? remoteId : ip;
         // 统一收件口径：占位用户 / 好友策略 / 编解码 / 刷新事件全在 DataHub
-        com.yuegchat.app.data.DataHub.get(ctx).incoming(who, nm, text);
+        com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text);
         try {
             com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
                     text.startsWith("SECURE1:") ? "[加密通话消息]" : text);

@@ -119,7 +119,7 @@ public class ScanQRActivity extends BaseActivity {
         this.mainLayout.addView(gallery);
         addSpace(8);
         TextView textView3 = new TextView(this);
-        textView3.setText("内置相机解码（任意标准 QR 码）· 支持相册识别 · 格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号 → 添加好友\n• yuegchat://group?gid=群号 → 加入群聊\n• YUEGCHAT:账号:票据 → 扫码登录\n• YUEGSEC:账号:密钥 → 导入加密会话\n• 或直接输入账号 ID");
+        textView3.setText("内置相机解码（任意标准 QR 码）· 支持相册识别\n微信/浏览器扫出的中文说明属正常，执行动作请用本 App\n格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号 → 添加好友\n• yuegchat://group?gid=群号 → 加入群聊\n• YUEGCHAT:账号:票据 → 扫码登录\n• YUEGSEC:账号:密钥 → 导入加密会话\n• yg/teg 开头的账号 ID、群号 G 开头也直接识别");
         textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(8), 0, 0);
@@ -253,85 +253,15 @@ public class ScanQRActivity extends BaseActivity {
         processResult(stringExtra);
     }
 
+    /** 统一走 QRIntent：兼容 yg 账号、可读混合码、群邀请、密钥协商与纯文本 */
     private void processResult(String raw) {
         if (TextUtils.isEmpty(raw)) {
             Toast.makeText(this, "请输入或扫描内容", 0).show();
             return;
         }
-        final String str = raw.trim();
-        // 加密会话密钥二维码：YUEGSEC:<对端账号>:<密钥>，导入即自动选定会话对象，无需加好友
-        if (str.startsWith("YUEGSEC:")) {
-            final String got = com.yuegchat.app.utils.SecureSession.importKeyEx(this,
-                    SessionManager.getInstance(this).getAccountId(), str);
-            boolean ok = got != null;
-            if (ok) {
-                try { DatabaseHelper.getInstance(this).ensureUser(got, "会话对象"); }
-                catch (Throwable ignored) {}
-            }
-            AlertDialog.Builder dlg = new AlertDialog.Builder(this).setTitle("加密会话密钥")
-                    .setMessage(ok ? "已与 " + got + " 建立会话密钥（无需加好友）。\n请核对指纹后收发加密消息。"
-                                   : "密钥格式不正确或长度异常。");
-            if (ok) {
-                dlg.setPositiveButton("去加密通话", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        Intent i = new Intent(ScanQRActivity.this,
-                                com.yuegchat.app.ui.SecureCallActivity.class);
-                        i.putExtra("peer", got);
-                        startActivity(i);
-                    }
-                }).setNegativeButton("留在扫码", null);
-            } else {
-                dlg.setPositiveButton("知道了", null);
-            }
-            dlg.show();
-            return;
-        }
-        // 群邀请码：yuegchat://group?gid=群号 → 直接加入并打开群聊中心
-        if (str.startsWith("yuegchat://group?gid=")) {
-            final String gid = str.substring("yuegchat://group?gid=".length()).trim();
-            DatabaseHelper dh = DatabaseHelper.getInstance(this);
-            boolean ok = dh.joinGroup(gid, SessionManager.getInstance(this).getAccountId());
-            new AlertDialog.Builder(this).setTitle("群邀请")
-                    .setMessage(ok ? "已加入群 " + gid + "，可进入群聊收发消息。" : "群号无效，加入失败。")
-                    .setPositiveButton(ok ? "去群聊" : "知道了", ok ? new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {
-                            startActivity(new Intent(ScanQRActivity.this,
-                                    com.yuegchat.app.ui.GroupCenterActivity.class));
-                        }
-                    } : null)
-                    .setNegativeButton(ok ? "留在扫码" : null, null).show();
-            return;
-        }
-        String account = null;
-        if (str.startsWith("YUEGCHAT_ADD:")) {
-            account = str.substring(13).trim();
-        } else if (str.toLowerCase().startsWith("yuegchat://add")) {
-            int i = str.indexOf("account=");
-            if (i >= 0) {
-                account = str.substring(i + 8);
-                int amp = account.indexOf('&');
-                if (amp > 0) account = account.substring(0, amp);
-            }
-        } else if (str.startsWith("YUEGCHAT:")) {
-            String[] parts = str.split(":");
-            if (parts.length >= 2) {
-                Toast.makeText(this, "扫码登录账号：" + parts[1] + "\n本地版登录后端已关闭，可直接添加为好友", 1).show();
-                account = parts[1];
-            }
-        } else if (str.toLowerCase().startsWith("teg")) {
-            account = str;
-        }
-        if (account == null) {
-            new AlertDialog.Builder(this).setTitle("无法识别的二维码")
-                    .setMessage("内容：\n" + str + "\n\n仅支持 YUEGCHAT_ADD:账号、yuegchat://add?account=… 或 teg 开头的账号格式。")
-                    .setPositiveButton("确定", null).show();
-            return;
-        }
-        if (!account.matches("(?i)teg[0-9]{8,}")) {
-            Toast.makeText(this, "账号格式不正确：" + account, 1).show();
-            return;
-        }
-        addFriend(account);
+        com.yuegchat.app.utils.QRIntent.Parsed p =
+                com.yuegchat.app.utils.QRIntent.parse(raw.trim());
+        com.yuegchat.app.utils.QRIntent.apply(this, p);
     }
 
     private void addFriend(final String str) {

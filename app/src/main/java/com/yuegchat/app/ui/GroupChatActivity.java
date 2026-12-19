@@ -47,21 +47,20 @@ public class GroupChatActivity extends BaseActivity {
         root.addView(UiKit.header(this, gname, "本地群 · " + gid,
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(GroupChatActivity.this); } }));
 
+        // 微信/QQ 式图标工具行：固定图标槽 + 统一按压反馈，不再用 emoji 文本
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 6), UiKit.dp(this, 16), UiKit.dp(this, 6));
-        TextView members = UiKit.text(this, "👥 成员", 13, UiKit.accent(this));
-        members.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 16), UiKit.dp(this, 8));
-        members.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showMembers(); }
-        });
-        tools.addView(members);
-        TextView copy = UiKit.text(this, "⧉ 复制群号", 13, UiKit.accent(this));
-        copy.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 10), UiKit.dp(this, 8));
-        copy.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { UiKit.copy(GroupChatActivity.this, "群号", gid); }
-        });
-        tools.addView(copy);
+        tools.addView(toolChip(com.yuegchat.app.core.Icons.GROUP, "成员",
+                new View.OnClickListener() { @Override public void onClick(View v) { showMembers(); } }));
+        tools.addView(toolChip(com.yuegchat.app.core.Icons.COPY, "复制群号",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.copy(GroupChatActivity.this, "群号", gid); } }));
+        tools.addView(toolChip(com.yuegchat.app.core.Icons.QR, "群邀请码",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.copy(GroupChatActivity.this, "群邀请码",
+                            com.yuegchat.app.utils.QRIntent.readableGroup(gid));
+                    UiKit.toast(GroupChatActivity.this, "已复制群邀请码内容，可到二维码中心生成"); } }));
         root.addView(tools);
 
         sv = new ScrollView(this);
@@ -97,6 +96,24 @@ public class GroupChatActivity extends BaseActivity {
         load();
     }
 
+    private LinearLayout toolChip(String icon, String label, View.OnClickListener click) {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        chip.setBackground(UiKit.round(UiKit.CARD_2, 12, this));
+        chip.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 14), UiKit.dp(this, 8));
+        chip.addView(com.yuegchat.app.core.Icons.view(this, icon, 18, UiKit.accent(this)));
+        TextView t = UiKit.text(this, label, 12, UiKit.TEXT);
+        t.setPadding(UiKit.dp(this, 8), 0, 0, 0);
+        chip.addView(t);
+        chip.setOnClickListener(click);
+        UiKit.press(chip);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = UiKit.dp(this, 8);
+        chip.setLayoutParams(lp);
+        return chip;
+    }
+
     private void load() {
         if (msgBox == null || isFinishing()) return;
         msgBox.removeAllViews();
@@ -121,15 +138,16 @@ public class GroupChatActivity extends BaseActivity {
                 row.setGravity(mine ? android.view.Gravity.END : android.view.Gravity.START);
                 LinearLayout bubble = new LinearLayout(this);
                 bubble.setOrientation(LinearLayout.VERTICAL);
-                bubble.setBackground(UiKit.round(mine ? UiKit.accent(this) : UiKit.CARD_3, 14, this));
+                if (mine) bubble.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.BLUE, 16, this));
+                else bubble.setBackgroundResource(com.yuegchat.app.R.drawable.bubble_peer);
                 bubble.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 8), UiKit.dp(this, 12), UiKit.dp(this, 8));
-                TextView who2 = UiKit.text(this, who, 11, mine ? UiKit.BG_DEEP : UiKit.accent(this));
+                TextView who2 = UiKit.text(this, who, 11, mine ? UiKit.C_FFFFFF : UiKit.accent(this));
                 bubble.addView(who2);
-                TextView body = UiKit.text(this, text, 14, mine ? UiKit.BG_DEEP : UiKit.TEXT);
+                TextView body = UiKit.text(this, text, 14, mine ? UiKit.C_FFFFFF : UiKit.TEXT);
                 body.setTextIsSelectable(true);
                 body.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.7));
                 bubble.addView(body);
-                TextView tm = UiKit.text(this, time, 10, mine ? UiKit.BG_DEEP : UiKit.TEXT_MUTED);
+                TextView tm = UiKit.text(this, time, 10, mine ? UiKit.C_E0FFFFFF : UiKit.TEXT_MUTED);
                 bubble.addView(tm);
                 row.addView(bubble);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

@@ -399,14 +399,14 @@ public class ChatActivity extends BaseActivity {
         linearLayout2.setOrientation(1);
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextColor(z ? this.myTextColor : this.friendTextColor);
+        // 微信/QQ 式气泡层级：我方主题色渐变 + 白字，对方深色描边卡片
+        textView.setTextColor(z ? UiKit.C_FFFFFF : this.friendTextColor);
         textView.setTextSize(14.0f);
+        textView.setTextIsSelectable(true);
         textView.setPadding(dp(14), dp(10), dp(14), dp(10));
-        textView.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.6d));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColor(z ? this.myBubbleColor : this.friendBubbleColor);
-        gradientDrawable.setCornerRadius(dp(16));
-        textView.setBackground(gradientDrawable);
+        textView.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.72d));
+        if (z) textView.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.BLUE, 16, this));
+        else textView.setBackgroundResource(com.yuegchat.app.R.drawable.bubble_peer);
         linearLayout2.addView(textView);
         TextView textView2 = new TextView(this);
         textView2.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(j)));

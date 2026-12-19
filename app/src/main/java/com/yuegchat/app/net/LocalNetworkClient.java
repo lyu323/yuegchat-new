@@ -69,7 +69,7 @@ public final class LocalNetworkClient {
                                 String from = j.optString("from", ""), nm = j.optString("name", "联网用户");
                                 String text = j.optString("text", "");
                                 if (!text.isEmpty()) {
-                                    LocalNetworkServer.get(ctx).onRemoteMessage(from, nm, text);
+                                    com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text);
                                 }
                             } else if ("hello".equals(t)) {
                                 log("↔ 服务端：" + j.optString("name", "") + " (" + j.optString("id", "") + ")");

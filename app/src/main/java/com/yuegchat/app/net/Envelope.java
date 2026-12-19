@@ -18,14 +18,16 @@ public final class Envelope {
     public static final String T_MESSAGE = "msg", T_ACK = "ack", T_KEY_OFFER = "key_offer",
             T_KEY_ACK = "key_ack", T_PEER = "peer";
 
-    public final String type, from, installId, msgId, payloadType, crypto;
+    public final String type, from, installId, msgId, payloadType, crypto, to, gid;
     public final long createdAt, ttl;
     public final int size;
     public final String payload;
 
     private Envelope(String type, String from, String installId, String msgId,
-                     long createdAt, long ttl, String payloadType, String crypto, String payload) {
+                     long createdAt, long ttl, String payloadType, String crypto, String payload,
+                     String to, String gid) {
         this.type = type; this.from = from; this.installId = installId; this.msgId = msgId;
+        this.to = to == null ? "" : to; this.gid = gid == null ? "" : gid;
         this.createdAt = createdAt; this.ttl = ttl; this.payloadType = payloadType;
         this.crypto = crypto; this.payload = payload == null ? "" : payload;
         this.size = payload.getBytes().length;
@@ -38,13 +40,39 @@ public final class Envelope {
     public static Envelope message(android.content.Context c, String text) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
-                86400000L, "text/plain", text.startsWith("SECURE1:") ? "SECURE1" : "none", text);
+                86400000L, "text/plain", text.startsWith("SECURE1:") ? "SECURE1" : "none", text, "", "");
+    }
+
+    /** 带目标与群号的消息信封：投递层统一使用 */
+    public static Envelope routed(android.content.Context c, String to, String gid, String text) {
+        String from = SessionManager.getInstance(c).getAccountId();
+        return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
+                86400000L, "text/plain", text != null && text.startsWith("SECURE1:") ? "SECURE1" : "none",
+                text == null ? "" : text, to, gid);
+    }
+
+    /** 送达回执：对端收到后回 ACK，本机据此标记 DELIVERED */
+    public static String ackFor(android.content.Context c, String msgId, String to) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("v", VERSION).put("type", T_ACK).put("from", SessionManager.getInstance(c).getAccountId())
+             .put("msgId", newMsgId()).put("ack", msgId).put("createdAt", System.currentTimeMillis())
+             .put("ttl", 600000L).put("to", to == null ? "" : to).put("payload", "");
+            return PREFIX + o.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    public static String ackOf(String raw) {
+        try {
+            if (raw == null || !raw.startsWith(PREFIX)) return "";
+            return new org.json.JSONObject(raw.substring(PREFIX.length())).optString("ack", "");
+        } catch (Throwable t) { return ""; }
     }
 
     public static Envelope control(android.content.Context c, String type, String payload) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(type, from, from, newMsgId(), System.currentTimeMillis(),
-                600000L, "text/plain", "none", payload);
+                600000L, "text/plain", "none", payload, "", "");
     }
 
     public String encode() {
@@ -53,7 +81,7 @@ public final class Envelope {
             o.put("v", VERSION).put("type", type).put("from", from).put("installId", installId)
              .put("msgId", msgId).put("createdAt", createdAt).put("ttl", ttl)
              .put("payloadType", payloadType).put("crypto", crypto).put("size", size)
-             .put("payload", payload);
+             .put("to", to).put("gid", gid).put("payload", payload);
             return PREFIX + o.toString();
         } catch (Throwable t) { AppLog.e("Envelope.encode", t); return payload; }
     }
@@ -67,7 +95,7 @@ public final class Envelope {
                     o.optString("installId"), o.optString("msgId"),
                     o.optLong("createdAt"), o.optLong("ttl", 86400000L),
                     o.optString("payloadType", "text/plain"), o.optString("crypto", "none"),
-                    o.optString("payload"));
+                    o.optString("payload"), o.optString("to", ""), o.optString("gid", ""));
             return e.expired() ? null : e;
         } catch (Throwable t) { AppLog.e("Envelope.parse", t); return null; }
     }

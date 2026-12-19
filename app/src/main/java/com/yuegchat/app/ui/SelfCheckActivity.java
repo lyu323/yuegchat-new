@@ -34,7 +34,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.14-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.15-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -122,6 +122,31 @@ public class SelfCheckActivity extends BaseActivity {
             tv.setText("📝 编辑资料"); tv.setTextSize(15);
             com.yuegchat.app.core.IconStamp.apply(SelfCheckActivity.this);
             check("图标标准化器", true, "IconStamp 全局视图树钩子已接入，65 图标统一单色线性风格");
+        }});
+        safe("transport", new Runnable() { @Override public void run() {
+            String st = com.yuegchat.app.net.TransportHub.status(SelfCheckActivity.this);
+            boolean lan = st.contains("局域网 UDP：运行中");
+            boolean srv = st.contains("本机服务：HTTP");
+            check("统一传输层", lan && srv,
+                    "App 启动自动拉起局域网/本机服务；发件侧经 TransportHub.deliver 投递");
+        }});
+        safe("envelope", new Runnable() { @Override public void run() {
+            String raw = com.yuegchat.app.net.Envelope.routed(SelfCheckActivity.this,
+                    "ygSELFCHECK0001", "G48244546", "自检消息").encode();
+            com.yuegchat.app.net.Envelope e = com.yuegchat.app.net.Envelope.parse(raw);
+            boolean ok = e != null && "ygSELFCHECK0001".equals(e.to)
+                    && "G48244546".equals(e.gid) && "自检消息".equals(e.payload);
+            check("路由信封", ok, ok ? "to/gid/msgId 往返成功" : "信封字段缺失");
+        }});
+        safe("qrintent", new Runnable() { @Override public void run() {
+            String acc = com.yuegchat.app.utils.SessionManager.getInstance(SelfCheckActivity.this).getAccountId();
+            String content = com.yuegchat.app.utils.QRIntent.readableAdd(acc, "林囚宇");
+            com.yuegchat.app.utils.QRIntent.Parsed p = com.yuegchat.app.utils.QRIntent.parse(content);
+            boolean a = p.type == com.yuegchat.app.utils.QRIntent.ADD_FRIEND && p.account.equals(acc);
+            boolean b = com.yuegchat.app.utils.QRIntent.isAccount(acc);
+            boolean[][] m = com.yuegchat.app.utils.QRCode.encode(content);
+            check("二维码链路", a && b && m != null && m.length >= 21,
+                    "可读混合码可解析出 " + (a ? acc : "?") + "，标准 QR 矩阵 " + (m == null ? 0 : m.length) + "×" + (m == null ? 0 : m.length));
         }});
         safe("bus", new Runnable() { @Override public void run() {
             RefreshBus.emit(RefreshBus.ALL);

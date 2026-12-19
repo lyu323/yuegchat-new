@@ -74,7 +74,11 @@ public final class DataHub {
             ensureUser(peer, "会话对象");
             long r = db.insertMessage(me(), peer, MessageCodec.encode(plain),
                     System.currentTimeMillis(), 1);
-            if (r >= 0) RefreshBus.emit(RefreshBus.MESSAGE);
+            if (r >= 0) {
+                RefreshBus.emit(RefreshBus.MESSAGE);
+                // 关键修复：落库后真正投递，旧版只写本机库导致所有通信通道"没效果"
+                com.yuegchat.app.net.TransportHub.deliver(ctx, peer, "", plain);
+            }
             return r;
         } catch (Throwable t) { AppLog.e("DataHub.send", t); return -1; }
     }
@@ -84,7 +88,10 @@ public final class DataHub {
         try {
             ensureUser(peer, "会话对象");
             long r = db.insertMessage(me(), peer, cipher, System.currentTimeMillis(), 1);
-            if (r >= 0) { RefreshBus.emit(RefreshBus.MESSAGE); RefreshBus.emit(RefreshBus.SECURE); }
+            if (r >= 0) {
+                RefreshBus.emit(RefreshBus.MESSAGE); RefreshBus.emit(RefreshBus.SECURE);
+                com.yuegchat.app.net.TransportHub.deliver(ctx, peer, "", cipher);
+            }
             return r;
         } catch (Throwable t) { AppLog.e("DataHub.sendSecure", t); return -1; }
     }
@@ -159,9 +166,25 @@ public final class DataHub {
     public long sendGroup(String gid, String plain) {
         try {
             long r = db.insertGroupMessage(gid, me(), MessageCodec.encode(plain));
-            if (r >= 0) RefreshBus.emit(RefreshBus.GROUP);
+            if (r >= 0) {
+                RefreshBus.emit(RefreshBus.GROUP);
+                com.yuegchat.app.net.TransportHub.deliver(ctx, "", gid, plain);
+            }
             return r;
         } catch (Throwable t) { AppLog.e("DataHub.sendGroup", t); return -1; }
+    }
+
+    /** 群消息收件：跨设备的群消息经 TransportHub 路由到这里 */
+    public void incomingGroup(String gid, String from, String name, String text) {
+        if (gid == null || gid.isEmpty() || text == null || text.isEmpty()) return;
+        try {
+            ensureUser(from, name == null || name.isEmpty() ? "群成员" : name);
+            // 本机没有该群时自动建立镜像群，保证「加入过群号就能收到消息」
+            db.joinGroup(gid, me());
+            db.insertGroupMessage(gid, from, MessageCodec.encode(text));
+            RefreshBus.emit(RefreshBus.GROUP);
+            RefreshBus.emit(RefreshBus.MESSAGE);
+        } catch (Throwable t) { AppLog.e("DataHub.incomingGroup", t); }
     }
 
     // ---------------- 话题 / 文件 ----------------

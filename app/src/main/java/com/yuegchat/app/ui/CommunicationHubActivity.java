@@ -49,6 +49,11 @@ public class CommunicationHubActivity extends BaseActivity {
         statusBox.setOrientation(LinearLayout.VERTICAL);
         card.addView(statusBox);
         box.addView(card);
+        // 统一传输层状态：发件通道是否真的把消息投递出去
+        TextView transport = UiKit.text(this,
+                com.yuegchat.app.net.TransportHub.status(this), 11, UiKit.TEXT_SUB);
+        transport.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 8), UiKit.dp(this, 4), 0);
+        box.addView(transport);
         logHint = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
         logHint.setPadding(0, UiKit.dp(this, 8), 0, 0);
         box.addView(logHint);

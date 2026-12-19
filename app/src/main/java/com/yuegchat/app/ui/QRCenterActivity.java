@@ -26,7 +26,8 @@ public class QRCenterActivity extends BaseActivity {
 
     private LinearLayout qrBox;
     private TextView caption, contentView;
-    private String account, currentContent = "";
+    private String account, currentContent = "", currentTitle = "";
+    private boolean pure = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -80,7 +81,9 @@ public class QRCenterActivity extends BaseActivity {
         box.addView(save, slp);
 
         box.addView(UiKit.section(this, "二维码类型"));
-        typeRow(box, "▣ 加好友码", "对方用「扫描添加」扫我", "YUEGCHAT_ADD:" + account);
+        typeRow(box, "▣ 加好友码", "微信/浏览器可显示文本，YUegChat 扫一扫直接添加",
+                com.yuegchat.app.utils.QRIntent.readableAdd(account,
+                        ProfileStore.displayName(this, account)));
         typeRow(box, "⚿ 扫码登录码", "展示本机账号登录票据（本地版不联网验证）",
                 "YUEGCHAT:" + account + ":" + System.currentTimeMillis());
         box.addView(UiKit.iconRow(this, "◈ 付款码", "打开收付款页，填写金额与备注生成离线码", "打开",
@@ -90,8 +93,15 @@ public class QRCenterActivity extends BaseActivity {
         box.addView(UiKit.iconRow(this, "✎ 自定义文本码", "把任意文字生成标准 QR 码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCustom(); } }));
 
-        typeRow(box, "🔗 邀请码", "对方用「扫一扫」识别后直接加好友",
+        typeRow(box, "🔗 邀请码", "机读短码：对方用「扫一扫」识别后直接加好友",
                 "yuegchat://add?account=" + account);
+        box.addView(UiKit.iconRow(this, "群邀请码", "生成当前群列表首个群的可扫邀请码", "生成",
+                new View.OnClickListener() { @Override public void onClick(View v) { showGroupInvite(); } }));
+        box.addView(UiKit.iconRow(this, "纯净码（兼容微信/浏览器）", "去掉中心 logo，提高通用扫码器识别率", "切换",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    pure = !pure; show(currentTitle, currentContent);
+                    UiKit.toast(QRCenterActivity.this, pure ? "已切换纯净码" : "已切换品牌码");
+                } }));
 
         box.addView(UiKit.section(this, "扫码与登录"));
         box.addView(UiKit.iconRow(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
@@ -117,7 +127,9 @@ public class QRCenterActivity extends BaseActivity {
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 标准 QR Code（Model 2 / 纠错等级 H / 4 模块静区），任意扫码器可识别\n"
+                "· 标准 QR Code（Model 2 / H 级纠错 / 4 模块静区 / 纯黑模块），任意扫码器可识别\n"
+              + "· 内容含中文可读说明：微信/浏览器扫出会显示文本，属正常；要执行动作请用本 App「扫一扫」\n"
+              + "· 识别率低时点「纯净码」去掉中心 logo，保存为 PNG 无损原图\n"
               + "· 付款码仅编码「账号 + 金额 + 备注」文本，不联网、不结算、不涉及真实资金\n"
               + "· 扫码登录码在本地版只用于展示与加好友，不连接任何登录后端",
                 11, UiKit.TEXT_SUB));
@@ -125,18 +137,54 @@ public class QRCenterActivity extends BaseActivity {
         nlp.topMargin = UiKit.dp(this, 14);
         box.addView(note, nlp);
 
-        show("加好友码", "YUEGCHAT_ADD:" + account);
+        show("加好友码", com.yuegchat.app.utils.QRIntent.readableAdd(account,
+                ProfileStore.displayName(this, account)));
     }
 
-    /** 保存当前二维码到系统相册（targetSdk 30，用 MediaStore.insertImage） */
+    /** 保存当前二维码到系统相册：PNG 无损（旧版 insertImage 写 JPEG，压缩伪影会降低扫码率） */
     private void saveQr() {
         try {
             Bitmap bmp = QRCodeGenerator.generateQRCode(currentContent,
-                    (int) (getResources().getDisplayMetrics().widthPixels * 0.72));
-            String url = android.provider.MediaStore.Images.Media.insertImage(
-                    getContentResolver(), bmp, "YUegChat_QR_" + System.currentTimeMillis(), currentContent);
-            UiKit.toast(this, url != null ? "已保存到相册" : "保存失败");
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.72), !pure);
+            String fn = "YUegChat_QR_" + System.currentTimeMillis() + ".png";
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fn);
+            cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_PICTURES + "/YUegChat");
+            android.net.Uri uri = getContentResolver().insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) { UiKit.toast(this, "保存失败：无法创建相册条目"); return; }
+            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+            if (os == null) { UiKit.toast(this, "保存失败：无法写入"); return; }
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+            os.flush(); os.close();
+            UiKit.toast(this, "已保存 PNG 无损原图到相册/Pictures/YUegChat");
         } catch (Throwable t) { UiKit.toast(this, "保存失败：" + t.getClass().getSimpleName()); }
+    }
+
+    /** 群邀请码：取本机首个群；没有则提示先建群 */
+    private void showGroupInvite() {
+        try {
+            android.database.Cursor c = DataHubForGroups(this);
+            String gid = "";
+            if (c != null && c.moveToFirst()) {
+                int i = c.getColumnIndex("group_id");
+                if (i < 0) i = c.getColumnIndex("gid");
+                if (i >= 0) gid = c.getString(i);
+                c.close();
+            }
+            if (gid == null || gid.isEmpty()) {
+                UiKit.toast(this, "本机还没有群，请先在消息页创建本地群聊");
+                return;
+            }
+            show("群邀请码", com.yuegchat.app.utils.QRIntent.readableGroup(gid));
+        } catch (Throwable t) { UiKit.toast(this, "读取群列表失败"); }
+    }
+
+    private static android.database.Cursor DataHubForGroups(android.content.Context c) {
+        return com.yuegchat.app.data.DataHub.get(c).groups();
     }
 
     private void typeRow(LinearLayout box, String title, String sub, final String content) {
@@ -148,11 +196,13 @@ public class QRCenterActivity extends BaseActivity {
 
     private void show(String title, String content) {
         currentContent = content;
+        currentTitle = title;
         qrBox.removeAllViews();
         try {
             int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
-            Bitmap bmp = QRCodeGenerator.generateQRCode(content, size);
+            Bitmap bmp = QRCodeGenerator.generateQRCode(content, size, !pure);
             ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iv.setImageBitmap(bmp);
             iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
             iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));

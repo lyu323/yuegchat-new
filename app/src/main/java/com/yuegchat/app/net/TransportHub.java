@@ -1,0 +1,179 @@
+package com.yuegchat.app.net;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.yuegchat.app.core.AppExecutors;
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.data.DataHub;
+import com.yuegchat.app.nearby.BtHub;
+import com.yuegchat.app.nearby.LanHub;
+import com.yuegchat.app.utils.NotifyHelper;
+import com.yuegchat.app.utils.ProfileStore;
+import com.yuegchat.app.utils.SessionManager;
+
+/**
+ * 统一传输层：补上原架构缺失的「发件侧」。
+ *
+ * 1.0.14 及之前，DataHub.send / sendSecure / sendGroup 只写本机 SQLite，
+ * 聊天页、群聊页、加密会话页从不调用任何网络通道；收件侧（UDP / 蓝牙 / TCP / HTTP）
+ * 虽然齐全，但用户既不会自动启动服务，手动发的消息也只从工具页走 —— 表现为
+ * 「联网、局域网、蓝牙、加密通话全部没有效果」。
+ *
+ * 本类做三件事：
+ *   · init()：App 启动即拉起局域网监听、本机 TCP/HTTP 服务、蓝牙服务（有权限时）
+ *   · deliver()：任何页面发消息落库后，经所有可用通道投递版本化 Envelope
+ *   · onRaw()：所有通道统一收件解析（信封目标过滤、msgId 去重、群消息路由、ACK、通知）
+ */
+public final class TransportHub {
+
+    public static final String PREF = "yueg_transport";
+    public static volatile String lastStatus = "传输层未启动";
+    public static volatile long sentCount = 0, recvCount = 0;
+    private static volatile boolean inited = false;
+
+    private TransportHub() {}
+
+    public static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
+
+    /** App 启动即调用：服务常驻，用户无需先去工具页点「启动」 */
+    public static void init(final Context c) {
+        if (inited) return;
+        inited = true;
+        AppExecutors.io(new Runnable() {
+            @Override public void run() {
+                try {
+                    String acc = SessionManager.getInstance(c).getAccountId();
+                    String name = ProfileStore.displayName(c, acc);
+                    boolean lan = LanHub.get(c).start(acc, name);
+                    boolean srv = LocalNetworkServer.get(c).start(null);
+                    boolean bt = BtHub.get(c).startServer(acc, name);
+                    lastStatus = "自动启动：局域网 " + (lan ? "✔" : "✘")
+                            + " / 本机服务 " + (srv ? "✔" : "✘")
+                            + " / 蓝牙 " + (bt ? "✔" : "需授权或开启蓝牙");
+                } catch (Throwable t) { AppLog.e("TransportHub.init", t); }
+            }
+        });
+    }
+
+    /** 落库后由 DataHub 调用：把消息真正发出去，而不是只写在自己手机里 */
+    public static void deliver(Context c, String to, String gid, String text) {
+        if (c == null || text == null || text.isEmpty()) return;
+        final Context ctx = c.getApplicationContext();
+        final Envelope env = Envelope.routed(ctx, to, gid, text);
+        final String raw = env.encode();
+        AppExecutors.io(new Runnable() {
+            @Override public void run() {
+                int n = 0;
+                try {
+                    LanHub lan = LanHub.get(ctx);
+                    if (lan.isRunning()) {
+                        String ip = (to == null || to.isEmpty()) ? "" : lan.ipOf(to);
+                        if (!ip.isEmpty()) {
+                            if (lan.send(ip, raw)) n++;
+                        } else {
+                            for (String p : lan.snapshot().keySet()) if (lan.send(p, raw)) n++;
+                            String bc = lan.localIp().replaceAll("\\.\\d+$", ".255");
+                            if (lan.send(bc, raw)) n++;
+                        }
+                    }
+                } catch (Throwable t) { AppLog.e("TransportHub.lan", t); }
+                try {
+                    BtHub bt = BtHub.get(ctx);
+                    if (bt.isServing()) n += bt.send(raw);
+                } catch (Throwable t) { AppLog.e("TransportHub.bt", t); }
+                try {
+                    LocalNetworkClient cli = LocalNetworkClient.get(ctx);
+                    if (cli.isConnected() && cli.send(to, raw)) n++;
+                } catch (Throwable t) { AppLog.e("TransportHub.tcp", t); }
+                try {
+                    String host = prefs(ctx).getString("remote_host", "");
+                    if (!host.isEmpty()) { LocalNetworkServer.get(ctx).sendHttp(host, raw); n++; }
+                } catch (Throwable t) { AppLog.e("TransportHub.http", t); }
+                DeliveryTracker.mark(env.msgId, n > 0 ? DeliveryTracker.SENT : DeliveryTracker.FAILED);
+                if (n > 0) sentCount++;
+                lastStatus = n > 0
+                        ? "已投递 " + n + " 个通道 · " + DeliveryTracker.reason(DeliveryTracker.SENT)
+                        : "未送达：" + DeliveryTracker.reason(DeliveryTracker.FAILED)
+                          + "（对方需在同一 Wi-Fi / 已配对蓝牙 / 已启动本机服务）";
+            }
+        });
+    }
+
+    /** 所有通道的统一收件入口：信封解析、目标过滤、去重、群路由、ACK 与通知 */
+    public static void onRaw(Context c, String from, String name, String raw) {
+        if (c == null || raw == null || raw.isEmpty()) return;
+        final Context ctx = c.getApplicationContext();
+        try {
+            String me = SessionManager.getInstance(ctx).getAccountId();
+            Envelope e = Envelope.parse(raw);
+            if (e != null) {
+                if (e.from.equals(me)) return;                       // 自己广播回来的回环
+                if (!e.to.isEmpty() && !e.to.equals(me)) return;     // 定点消息不是给我的
+                String ackId = Envelope.ackOf(raw);
+                if (Envelope.T_ACK.equals(e.type)) {
+                    if (!ackId.isEmpty()) DeliveryTracker.mark(ackId, DeliveryTracker.DELIVERED);
+                    return;
+                }
+                if (!DeliveryTracker.firstSeen(e.msgId)) return;     // 多通道重复投递只落一次
+                String nm = name == null || name.isEmpty() ? "联网用户" : name;
+                String text = e.payload;
+                if (!e.gid.isEmpty()) {
+                    DataHub.get(ctx).incomingGroup(e.gid, e.from, nm, text);
+                } else {
+                    DataHub.get(ctx).incoming(e.from, nm, text);
+                }
+                recvCount++;
+                lastStatus = "收到来自 " + e.from + " 的" + (e.gid.isEmpty() ? "消息" : "群消息")
+                        + "（" + e.type + " / " + text.length() + " 字）";
+                notifyMsg(ctx, e.from, nm, text);
+                // 尽力回 ACK，让对端从「已发出」变「对端已确认」
+                try {
+                    String ack = Envelope.ackFor(ctx, e.msgId, e.from);
+                    LanHub lan = LanHub.get(ctx);
+                    String ip = lan.ipOf(e.from);
+                    if (!ip.isEmpty()) lan.send(ip, ack);
+                    LocalNetworkClient cli = LocalNetworkClient.get(ctx);
+                    if (cli.isConnected()) cli.send(e.from, ack);
+                } catch (Throwable ignored) {}
+                return;
+            }
+            // 兼容旧通道的纯文本 / 自定义协议文本（含 SECURE1: 密文）
+            if (from == null || from.isEmpty() || from.equals(me)) return;
+            String nm = name == null || name.isEmpty() ? "近场用户" : name;
+            DataHub.get(ctx).incoming(from, nm, raw);
+            recvCount++;
+            notifyMsg(ctx, from, nm, raw);
+        } catch (Throwable t) { AppLog.e("TransportHub.onRaw", t); }
+    }
+
+    private static void notifyMsg(Context c, String from, String nm, String text) {
+        try {
+            NotifyHelper.message(c, from, nm,
+                    text != null && text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+        } catch (Throwable t) { AppLog.e("TransportHub.notify", t); }
+    }
+
+    /** 通信中心用的可读状态矩阵 */
+    public static String status(Context c) {
+        LanHub lan = LanHub.get(c);
+        BtHub bt = BtHub.get(c);
+        LocalNetworkServer srv = LocalNetworkServer.get(c);
+        LocalNetworkClient cli = LocalNetworkClient.get(c);
+        StringBuilder sb = new StringBuilder();
+        sb.append("· 局域网 UDP：").append(lan.isRunning()
+                ? "运行中 · 本机 " + lan.localIp() + ":" + LanHub.PORT + " · 已发现 " + lan.snapshot().size() + " 台"
+                : "未启动").append('\n');
+        sb.append("· 本机服务：").append(srv.isRunning()
+                ? "HTTP " + LocalNetworkServer.HTTP_PORT + " / TCP " + LocalNetworkServer.TCP_PORT
+                  + " · " + srv.baseUrl() : "未启动").append('\n');
+        sb.append("· 蓝牙：").append(bt.stateText(c)).append('\n');
+        sb.append("· 主动连接：").append(cli.isConnected() ? cli.host() : "未连接远端").append('\n');
+        sb.append("· 远端投递：").append(prefs(c).getString("remote_host", "未设置")).append('\n');
+        sb.append("· 发 / 收：").append(sentCount).append(" / ").append(recvCount).append('\n');
+        sb.append("· 最近状态：").append(lastStatus);
+        return sb.toString();
+    }
+}
