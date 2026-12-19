@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.24-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.25-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -50,11 +50,30 @@ public class SelfCheckActivity extends BaseActivity {
     }
 
     private void run() {
+        safe("architecture", new Runnable() { @Override public void run() {
+            boolean vec = com.yuegchat.app.core.RustCore.vectorsOk();
+            boolean rat = !com.yuegchat.app.core.RustCore.ratchetStep(
+                    com.yuegchat.app.utils.RatchetSession.chain(SelfCheckActivity.this, "selfcheck")).isEmpty();
+            boolean epoch = com.yuegchat.app.core.RustCore.groupEpochKey(
+                    "G48244546", 1, com.yuegchat.app.utils.GroupEpoch.seed(SelfCheckActivity.this, "G48244546")).length() == 64;
+            check("参考架构补齐", vec && rat && epoch,
+                    "固定向量 " + (vec ? "通过" : "失败")
+                    + " · 对称棘轮 " + (rat ? "通过" : "失败")
+                    + " · 群组 epoch " + (epoch ? "通过" : "失败")
+                    + " · " + com.yuegchat.app.core.ProtocolPolicy.summary());
+        }});
+        safe("capability", new Runnable() { @Override public void run() {
+            boolean su = !com.yuegchat.app.cap.CapabilityPolicy.SU_CHANNEL_ENABLED;
+            boolean deny = !com.yuegchat.app.cap.CapabilityPolicy.allowed("reboot")
+                    && !com.yuegchat.app.cap.CapabilityPolicy.allowed("su -c id")
+                    && com.yuegchat.app.cap.CapabilityPolicy.allowed("id");
+            check("系统能力边界", su && deny, com.yuegchat.app.cap.CapabilityPolicy.statement());
+        }});
         safe("rust", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.core.RustCore.available()
-                    && com.yuegchat.app.core.RustCore.coreCheck() == 28;
+                    && com.yuegchat.app.core.RustCore.coreCheck() == 32;
             check("Rust 核心层", ok, com.yuegchat.app.core.RustCore.version()
-                    + " · 纯 Rust 自检 " + com.yuegchat.app.core.RustCore.coreCheck() + "/28"
+                    + " · 纯 Rust 自检 " + com.yuegchat.app.core.RustCore.coreCheck() + "/32"
                     + " · 去重表 " + com.yuegchat.app.core.RustCore.seenCount() + " 条"
                     + " · LRU " + com.yuegchat.app.core.RustCore.cacheSize() + " 项");
         }});

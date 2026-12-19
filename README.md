@@ -352,3 +352,11 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **退出问题再收口**：崩溃主线程兜底移除 `FLAG_ACTIVITY_CLEAR_TASK`（清栈后新页没起来就会掉回桌面），统一走 `Router.home`（CLEAR_TOP|SINGLE_TOP）；`Router.home` 改为返回 boolean，`UiKit.back` 只在主页启动成功后才 finish 当前 task root；QRIntent 3 处裸 `startActivity` 全部收敛到 `Router.start`，至此全 App startActivity 只经 Router/Nav；`App` 增加前台 Activity 跟踪，`MainLooperGuard` 仅当前台无页面时才回主页，普通点击异常绝不碰 Activity 栈；`Actions.run` 350ms 防连点；路由键未命中由静默 return 改为明确提示。
 - **全代码排查**：路由目标 38 个 Activity 全部在 Manifest 注册；清理 25 个文件的反编译残留注释（`loaded from` / `JADX WARN/INFO` / `decompiled incorrectly`，约 7KB）；Router 重复 ROUTES.put 去重（26 键）；`MessageCodec.decodeSecure` 冗余三元与无用参数删除；空 catch / 重复行 / 大文件审计完成，钱包表名列名与 `WalletSecurity` 一致。
 - **启动界面优化**：Theme.Splash 首帧改用渐变 `splash_bg` 消除黑屏闪一下；Splash 总时长 1.8s→1.2s（降级 600ms）、点击跳过 +「轻触跳过」提示、看门狗降级后 300ms 自动放行；3D 绘制 30fps 节流、粒子 46→32（降级 14）、网格步长 56/72dp、六边形 Path 复用、光晕 RadialGradient 缓存，显著降低冷启动 GC 与绘制抖动。
+
+## 1.0.25-ui · 参考架构补齐 + QQ 式快捷菜单
+- **UI**：快捷功能弹窗从全屏霓虹 Dialog 改为锚定右上角 ＋ 的**白底圆角下拉卡片**（黑色矢量图标 + 16sp 黑字、无标题/副标题/取消按钮），对齐 QQ 图二版式；9 项动作不减，PopupWindow 随页面销毁收掉。
+- **聊天/IM 架构**：`ProtocolPolicy`（前后台心跳 15/45s、指数退避重连、seq 与每对端水位）、`OfflineQueue`（失败入队 / 上线补发 / 100 条封顶）、Envelope 增加 `seq`/`hop` 与 `T_PEER` 公告。
+- **加密/E2EE**：Rust 新增 `ratchet.rs`（对称棘轮、跳过密钥、MLS 风格群组 epoch、固定向量回归），JNI 28→31，Rust 自检 28→32；Java 侧 `RatchetSession` / `GroupEpoch` / `SecureSession.ratchetStep`。
+- **Root/系统能力**：按用户要求**不恢复**终端/Shizuku/插件；`cap/CapabilityPolicy` 固定 su 关闭、系统状态写入禁止、危险命令黑名单与许可证边界。
+- **自组网/离线通信**：`PeerDirectory`（账号↔地址解耦、地址可迁移）、`RelayRouter`（有限一跳中继 + 去重环路拦截）、离线存储转发接入 TransportHub/LanHub。
+- 逐项对照与未做部分见 `docs/ARCH-对照与补齐.md`、`LICENSE-NOTICE.md`。

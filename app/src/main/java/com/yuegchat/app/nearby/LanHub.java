@@ -232,7 +232,7 @@ public final class LanHub {
         String who = (remoteId != null && !remoteId.isEmpty() && !remoteId.equals(account))
                 ? remoteId : ip;
         // 统一收件口径：占位用户 / 好友策略 / 编解码 / 刷新事件全在 DataHub
-        com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text);
+        com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text, ip);
     }
 
     private void log(final String s) { if (listener != null) listener.onLog(s); }

@@ -96,12 +96,12 @@ public final class LocalNetworkClient {
                 changed();
                 log("连接已断开");
                 // 有限次数自动重连：对方晚开机 / 切换 Wi-Fi 后自动恢复，不打扰用户
-                if (autoReconnect && retry < 3) {
+                if (autoReconnect && retry < com.yuegchat.app.core.ProtocolPolicy.MAX_RECONNECT) {
                     retry++;
                     final int n = retry;
-                    try { Thread.sleep(3000L); } catch (Throwable ignored) {}
+                    try { Thread.sleep(com.yuegchat.app.core.ProtocolPolicy.reconnectBackoffMs(retry)); } catch (Throwable ignored) {}
                     if (autoReconnect) {
-                        log("自动重连 " + n + "/3 …");
+                        log("自动重连 " + n + "/" + com.yuegchat.app.core.ProtocolPolicy.MAX_RECONNECT + " …");
                         connectInternal(h);   // 不重置 retry，最多 3 次
                     }
                 }
@@ -126,7 +126,7 @@ public final class LocalNetworkClient {
         final Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 while (connected && autoReconnect) {
-                    try { Thread.sleep(20000L); } catch (Throwable ignored) { break; }
+                    try { Thread.sleep(com.yuegchat.app.core.ProtocolPolicy.heartbeatMs()); } catch (Throwable ignored) { break; }
                     if (!connected) break;
                     try { if (!sendObj(new JSONObject().put("t", "ping"))) break; }
                     catch (Throwable ignored) { break; }

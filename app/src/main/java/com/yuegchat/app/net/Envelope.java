@@ -19,18 +19,18 @@ public final class Envelope {
             T_KEY_ACK = "key_ack", T_PEER = "peer";
 
     public final String type, from, installId, msgId, payloadType, crypto, to, gid;
-    public final long createdAt, ttl;
-    public final int size;
+    public final long createdAt, ttl, seq;
+    public final int size, hop;
     public final String payload;
 
     private Envelope(String type, String from, String installId, String msgId,
                      long createdAt, long ttl, String payloadType, String crypto, String payload,
-                     String to, String gid) {
+                     String to, String gid, long seq, int hop) {
         this.type = type; this.from = from; this.installId = installId; this.msgId = msgId;
         this.to = to == null ? "" : to; this.gid = gid == null ? "" : gid;
         this.createdAt = createdAt; this.ttl = ttl; this.payloadType = payloadType;
         this.crypto = crypto; this.payload = payload == null ? "" : payload;
-        this.size = payload.getBytes().length;
+        this.size = payload.getBytes().length; this.seq = seq; this.hop = hop;
     }
 
     public static String newMsgId() {
@@ -41,7 +41,8 @@ public final class Envelope {
     public static Envelope message(android.content.Context c, String text) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
-                86400000L, "text/plain", (text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:"))) ? "AES-GCM" : "none", text, "", "");
+                86400000L, "text/plain", (text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:"))) ? "AES-GCM" : "none", text, "", "",
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
     }
 
     /** 带目标与群号的消息信封：投递层统一使用 */
@@ -49,7 +50,17 @@ public final class Envelope {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
                 86400000L, "text/plain", text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")) ? "AES-GCM" : "none",
-                text == null ? "" : text, to, gid);
+                text == null ? "" : text, to, gid,
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
+    }
+
+    /** 1.0.25：自描述 peer 公告，携带账号/uid/能力，供地址迁移与离线补发 */
+    public static Envelope peerAnnounce(android.content.Context c, String uid, String name, String caps, String ip) {
+        String from = SessionManager.getInstance(c).getAccountId();
+        return new Envelope(T_PEER, from, from, newMsgId(), System.currentTimeMillis(),
+                600000L, "application/json", "none",
+                com.yuegchat.app.net.PeerDirectory.announce(from, uid, name, caps, ip), "", "",
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
     }
 
     /** 送达回执：对端收到后回 ACK，本机据此标记 DELIVERED */
@@ -73,7 +84,8 @@ public final class Envelope {
     public static Envelope control(android.content.Context c, String type, String payload) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(type, from, from, newMsgId(), System.currentTimeMillis(),
-                600000L, "text/plain", "none", payload, "", "");
+                600000L, "text/plain", "none", payload, "", "",
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
     }
 
     public String encode() {
@@ -82,7 +94,8 @@ public final class Envelope {
             o.put("v", VERSION).put("type", type).put("from", from).put("installId", installId)
              .put("msgId", msgId).put("createdAt", createdAt).put("ttl", ttl)
              .put("payloadType", payloadType).put("crypto", crypto).put("size", size)
-             .put("to", to).put("gid", gid).put("payload", payload);
+             .put("to", to).put("gid", gid).put("payload", payload)
+             .put("seq", seq).put("hop", hop);
             return PREFIX + o.toString();
         } catch (Throwable t) { AppLog.e("Envelope.encode", t); return payload; }
     }
@@ -96,7 +109,8 @@ public final class Envelope {
                     o.optString("installId"), o.optString("msgId"),
                     o.optLong("createdAt"), o.optLong("ttl", 86400000L),
                     o.optString("payloadType", "text/plain"), o.optString("crypto", "none"),
-                    o.optString("payload"), o.optString("to", ""), o.optString("gid", ""));
+                    o.optString("payload"), o.optString("to", ""), o.optString("gid", ""),
+                    o.optLong("seq", 0), o.optInt("hop", 0));
             return e.expired() ? null : e;
         } catch (Throwable t) { AppLog.e("Envelope.parse", t); return null; }
     }

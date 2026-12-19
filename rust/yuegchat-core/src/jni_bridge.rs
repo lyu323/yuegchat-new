@@ -238,3 +238,28 @@ pub extern "C" fn Java_com_yuegchat_app_core_RustCore_x25519SharedNative(
     let b = unsafe { from_jstring(env, pk) };
     unsafe { to_jstring(env, &x25519::shared_hex(&a, &b)) }
 }
+
+// ── 1.0.25：对称棘轮 / 群组 epoch / 固定向量（ratchet.rs） ──────────────────
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_ratchetStepNative(
+    env: Env, _c: jclass, ck_hex: jstring) -> jstring {
+    let s = unsafe { from_jstring(env, ck_hex) };
+    let mut c = crate::ratchet::Chain::from_hex(&s);
+    let mk = crate::ratchet::hex_of(&c.step());
+    let out = format!("{}|{}", mk, c.ck_hex());
+    unsafe { to_jstring(env, &out) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_groupEpochKeyNative(
+    env: Env, _c: jclass, gid: jstring, epoch: jlong, seed: jstring) -> jstring {
+    let g = unsafe { from_jstring(env, gid) };
+    let s = unsafe { from_jstring(env, seed) };
+    let out = crate::ratchet::group_epoch_key(&g, epoch.max(0) as u64, &s);
+    unsafe { to_jstring(env, &out) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_vectorCheckNative(_env: Env, _c: jclass) -> jboolean {
+    if crate::ratchet::vectors_ok() { 1 } else { 0 }
+}

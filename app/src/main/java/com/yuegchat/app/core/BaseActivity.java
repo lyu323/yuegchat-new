@@ -31,6 +31,8 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
 
     @Override protected void onDestroy() {
         RefreshBus.unregister(this);
+        // 1.0.25：下拉菜单是 PopupWindow，页面销毁时必须主动收掉，避免窗口泄漏
+        try { com.yuegchat.app.ui.QuickMenuDialog.dismiss(); } catch (Throwable ignored) {}
         super.onDestroy();
     }
 

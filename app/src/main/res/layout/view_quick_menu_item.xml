@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.25：右上角下拉菜单行，对齐 QQ 图二版式：黑色单色线性图标 + 黑字、无副标题、无箭头 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingLeft="18dp" android:paddingRight="18dp"
+    android:paddingTop="13dp" android:paddingBottom="13dp"
+    android:background="?android:attr/selectableItemBackground">
+    <ImageView android:id="@+id/menu_icon" android:layout_width="24dp" android:layout_height="24dp"
+        android:scaleType="fitCenter"/>
+    <TextView android:id="@+id/menu_title" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1"
+        android:paddingLeft="16dp" android:textSize="16sp"
+        android:textColor="#FF1A1A1A"/>
+</LinearLayout>

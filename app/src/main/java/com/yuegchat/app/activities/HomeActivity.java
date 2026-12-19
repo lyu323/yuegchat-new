@@ -679,9 +679,9 @@ public class HomeActivity extends BaseActivity {
         return gradientDrawable;
     }
 
-    /** 右上角 ＋ 快捷菜单：1.0.24 复原原版弹窗外观，版式由 QuickMenuDialog 单独维护 */
+    /** 右上角 ＋ 快捷菜单：1.0.25 QQ 式锚定下拉，版式由 QuickMenuDialog 单独维护 */
     private void showCyberPopup(View anchor) {
-        com.yuegchat.app.ui.QuickMenuDialog.show(this);
+        com.yuegchat.app.ui.QuickMenuDialog.show(this, anchor);
     }
 
     /** 数据层变更后局部刷新，替代整页 onResume 全量重建 */

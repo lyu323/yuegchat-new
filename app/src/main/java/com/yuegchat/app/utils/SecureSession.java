@@ -122,6 +122,19 @@ public final class SecureSession {
         } catch (Throwable t) { return ""; }
     }
 
+    /** 1.0.25 每消息对称棘轮：以当前会话密钥初始化链，返回本条消息密钥 hex */
+    public static String ratchetStep(Context c, String peer) {
+        String k = key(c, peer);
+        if (k.isEmpty()) return "";
+        String ck = com.yuegchat.app.utils.RatchetSession.init(c, peer, k);
+        if (ck.isEmpty()) return "";
+        return com.yuegchat.app.utils.RatchetSession.step(c, peer);
+    }
+
+    public static String ratchetSummary(Context c, String peer) {
+        return com.yuegchat.app.utils.RatchetSession.summary(c, peer);
+    }
+
     public static String payload(String k) { return "YUEGSEC:" + k; }
 
     /** 已建立密钥的会话数（通信中心状态用） */

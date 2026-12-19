@@ -276,4 +276,28 @@ public final class RustCore {
     private static native String sealCanonicalNative(String a, String b);
     private static native String x25519PublicNative(String skHex);
     private static native String x25519SharedNative(String skHex, String peerHex);
+    private static native String ratchetStepNative(String ckHex);
+    private static native String groupEpochKeyNative(String gid, long epoch, String seedHex);
+    private static native boolean vectorCheckNative();
+
+    /** 对称棘轮一步：返回 "消息密钥hex|新链密钥hex"，so 缺失返回空串 */
+    public static String ratchetStep(String ckHex) {
+        if (!ready || ckHex == null) return "";
+        try { String s = ratchetStepNative(ckHex); return s == null ? "" : s; }
+        catch (Throwable t) { return ""; }
+    }
+
+    /** MLS 风格群组 epoch 密钥 */
+    public static String groupEpochKey(String gid, long epoch, String seedHex) {
+        if (!ready || gid == null) return "";
+        try { String s = groupEpochKeyNative(gid, epoch, seedHex == null ? "" : seedHex);
+              return s == null ? "" : s; }
+        catch (Throwable t) { return ""; }
+    }
+
+    /** 固定测试向量回归（wycheproof 思路） */
+    public static boolean vectorsOk() {
+        if (!ready) return false;
+        try { return vectorCheckNative(); } catch (Throwable t) { return false; }
+    }
 }

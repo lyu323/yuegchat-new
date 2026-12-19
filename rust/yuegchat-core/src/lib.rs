@@ -12,6 +12,7 @@
 //!   · identity msgId 生成
 //!   · dedupe   多通道消息去重
 //!   · palette  霓虹 UI 色板
+//!   · ratchet 对称棘轮 / 群组 epoch / 固定向量自检
 //! JNI 导出见 jni_bridge.rs，Java 侧统一入口为 core/RustCore.java。
 
 pub mod cache;
@@ -24,12 +25,13 @@ pub mod metrics;
 pub mod seal;
 pub mod x25519;
 pub mod palette;
+pub mod ratchet;
 pub mod qr;
 pub mod route;
 
 pub const CORE_VERSION: &str = "yuegchat-core/1.1.0-rust";
 
-/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 28）
+/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 32）
 pub fn self_check() -> i32 {
     let mut n = 0;
     let add = qr::readable_add("ygFA10ECCF241A", "林囚宇");
@@ -87,6 +89,19 @@ pub fn self_check() -> i32 {
             "a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4",
             "e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")
             == "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552" { n += 1; }
+    // 1.0.25 对称棘轮 / 群组 epoch / 固定向量（借鉴 libsignal 与 MLS 的确定化回归）
+    let mut ch = ratchet::Chain::from_hex(ratchet::VECTOR_CHAIN_0);
+    let mk0 = ratchet::hex_of(&ch.step());
+    let mut ch2 = ratchet::Chain::from_hex(ratchet::VECTOR_CHAIN_0);
+    if mk0.len() == 64 && ratchet::hex_of(&ch2.step()) == mk0
+            && ch.ck_hex() != ratchet::VECTOR_CHAIN_0 { n += 1; }
+    let mut ch3 = ratchet::Chain::from_hex(ratchet::VECTOR_CHAIN_0);
+    if ch3.skip_to(3) && ch3.n == 3 && ch3.take_skipped(1).is_some()
+            && ch3.take_skipped(1).is_none() && !ch3.skip_to(3 + ratchet::MAX_SKIP as u32 + 1) { n += 1; }
+    if ratchet::group_epoch_key("G48244546", 0, ratchet::VECTOR_GROUP).len() == 64
+            && ratchet::group_epoch_key("G48244546", 0, ratchet::VECTOR_GROUP)
+               != ratchet::group_epoch_key("G48244546", 1, ratchet::VECTOR_GROUP) { n += 1; }
+    if ratchet::vectors_ok() { n += 1; }
     n
 }
 
@@ -129,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn core_self_check_all_pass() { assert_eq!(self_check(), 28); }
+    fn core_self_check_all_pass() { assert_eq!(self_check(), 32); }
     #[test]
     fn metrics_ewma_smoothing() {
         let mut m = metrics::Metrics::new();

@@ -50,6 +50,15 @@ public final class TransportHub {
                     boolean lan = LanHub.get(c).start(acc, name);
                     boolean srv = LocalNetworkServer.get(c).start(null);
                     boolean bt = BtHub.get(c).startServer(acc, name);
+                    com.yuegchat.app.core.ProtocolPolicy.setForeground(true);
+                    // 1.0.25：自描述 peer 公告，让对端建立「账号↔地址」可迁移映射
+                    try {
+                        Envelope ann = Envelope.peerAnnounce(c, acc, name,
+                                com.yuegchat.app.net.PeerDirectory.CAP_LAN, LanHub.get(c).localIp());
+                        String ar = ann.encode();
+                        for (String p : LanHub.get(c).snapshot().keySet()) LanHub.get(c).send(p, ar);
+                        LanHub.get(c).send(LanHub.get(c).localIp().replaceAll("\\.\\d+$", ".255"), ar);
+                    } catch (Throwable ignored) {}
                     lastStatus = "自动启动：局域网 " + (lan ? "✔" : "✘")
                             + " / 本机服务 " + (srv ? "✔" : "✘")
                             + " / 蓝牙 " + (bt ? "✔" : "需授权或开启蓝牙");
@@ -96,17 +105,46 @@ public final class TransportHub {
                 DeliveryTracker.mark(env.msgId, n > 0 ? DeliveryTracker.SENT : DeliveryTracker.FAILED);
                 com.yuegchat.app.core.RustCore.recordDelivery(n > 0,
                         android.os.SystemClock.elapsedRealtime() - started);
-                if (n > 0) sentCount++;
-                lastStatus = n > 0
-                        ? "已投递 " + n + " 个通道 · " + DeliveryTracker.reason(DeliveryTracker.SENT)
-                        : "未送达：" + DeliveryTracker.reason(DeliveryTracker.FAILED)
-                          + "（对方需在同一 Wi-Fi / 已配对蓝牙 / 已启动本机服务）";
+                if (n > 0) {
+                    sentCount++;
+                    // 通道恢复时顺手补发积压（Briar/OpenIM 式存储转发）
+                    int flushed = flushOffline(ctx);
+                    if (flushed > 0) lastStatus = "已补发 " + flushed + " 条积压消息";
+                } else {
+                    OfflineQueue.get().enqueue(ctx, env.msgId, raw);
+                    lastStatus = "未送达：" + DeliveryTracker.reason(DeliveryTracker.FAILED)
+                          + " · 已入离线队列（" + OfflineQueue.get().size(ctx) + " 条待补发）";
+                }
+                if (n > 0) lastStatus = "已投递 " + n + " 个通道 · "
+                        + DeliveryTracker.reason(DeliveryTracker.SENT)
+                        + " · seq " + env.seq;
+            }
+        });
+    }
+
+    /** 用现有通道补发离线队列，返回成功条数 */
+    private static int flushOffline(final Context ctx) {
+        return OfflineQueue.get().flush(ctx, new OfflineQueue.Sender() {
+            @Override public boolean send(String r) {
+                try {
+                    LanHub lan = LanHub.get(ctx);
+                    int ok = 0;
+                    for (String p : lan.snapshot().keySet()) if (lan.send(p, r)) ok++;
+                    LocalNetworkClient cli = LocalNetworkClient.get(ctx);
+                    if (cli.isConnected() && cli.send("", r)) ok++;
+                    return ok > 0;
+                } catch (Throwable t) { return false; }
             }
         });
     }
 
     /** 所有通道的统一收件入口：信封解析、目标过滤、去重、群路由、ACK 与通知 */
     public static void onRaw(Context c, String from, String name, String raw) {
+        onRaw(c, from, name, raw, "");
+    }
+
+    /** 带来源 IP 的收件入口（局域网通道使用），供地址迁移与中继路由 */
+    public static void onRaw(Context c, String from, String name, String raw, final String sourceIp) {
         if (c == null || raw == null || raw.isEmpty()) return;
         final Context ctx = c.getApplicationContext();
         try {
@@ -114,6 +152,27 @@ public final class TransportHub {
             Envelope e = Envelope.parse(raw);
             if (e != null) {
                 if (e.from.equals(me)) return;                       // 自己广播回来的回环
+                // 1.0.25 微信 Sequence/ACK 水位：检测缺失区间（只做可观测，不静默补造消息）
+                long gap = com.yuegchat.app.core.ProtocolPolicy.observe(e.from, e.seq);
+                if (gap > 0) AppLog.e("ProtocolPolicy.gap", new IllegalStateException(
+                        "对端 " + e.from + " 缺失 " + gap + " 条序号，当前水位 " + e.seq));
+                // peer 自描述公告：账号↔地址解耦，地址迁移后触发离线补发
+                if (Envelope.T_PEER.equals(e.type)) {
+                    if (com.yuegchat.app.net.PeerDirectory.get().observe(e.payload, sourceIp))
+                        flushOffline(ctx);
+                    return;
+                }
+                // 有限一跳中继：不是给我的定点消息，代转一次后结束
+                String relay = com.yuegchat.app.net.RelayRouter.shouldRelay(raw, me);
+                if (!relay.isEmpty()) {
+                    try {
+                        String tip = com.yuegchat.app.net.PeerDirectory.get().ipOf(e.to);
+                        if (!tip.isEmpty() && LanHub.get(ctx).send(tip, relay)) {
+                            com.yuegchat.app.net.RelayRouter.counted();
+                        }
+                    } catch (Throwable ignored) {}
+                    return;
+                }
                 if (!e.to.isEmpty() && !e.to.equals(me)) return;     // 定点消息不是给我的
                 String ackId = Envelope.ackOf(raw);
                 if (Envelope.T_ACK.equals(e.type)) {
@@ -177,6 +236,11 @@ public final class TransportHub {
         sb.append("· 远端投递：").append(prefs(c).getString("remote_host", "未设置")).append('\n');
         sb.append("· 发 / 收：").append(sentCount).append(" / ").append(recvCount).append('\n');
         sb.append("· 投递统计：").append(com.yuegchat.app.core.RustCore.deliverySummary()).append('\n');
+        sb.append("· 协议策略：").append(com.yuegchat.app.core.ProtocolPolicy.summary()).append('\n');
+        sb.append("· 已知 peer：").append(com.yuegchat.app.net.PeerDirectory.get().summary()).append('\n');
+        sb.append("· 离线队列：").append(com.yuegchat.app.net.OfflineQueue.get().size(c))
+          .append(" 条 · 中继 ").append(com.yuegchat.app.net.RelayRouter.relayed()).append(" 次").append('\n');
+        sb.append("· 能力边界：").append(com.yuegchat.app.cap.CapabilityPolicy.statement()).append('\n');
         sb.append("· 最近状态：").append(lastStatus);
         return sb.toString();
     }
