@@ -15,8 +15,8 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:stripReleaseDebugSymbols NO-SOURCE
 > Task :app:extractReleaseNativeSymbolTables NO-SOURCE
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:javaPreCompileRelease
 > Task :app:checkReleaseDuplicateClasses
+> Task :app:javaPreCompileRelease
 > Task :app:generateReleaseResValues
 > Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
@@ -35,55 +35,22 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:collectReleaseDependencies
-> Task :app:mergeExtDexRelease
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
+> Task :app:collectReleaseDependencies
 > Task :app:mergeReleaseJavaResource
+> Task :app:mergeExtDexRelease
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
-                                   ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
-                                                                 ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:68: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            boolean ok = XmlUi.row(this) != null && XmlUi.screen(this) != null && XmlUi.tab(this) != null;
-                                                                                            ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:80: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            String d = Identity.describe(this);
-                                         ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:84: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            String raw = Envelope.message(this, "自检消息").encode();
-                                          ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:95: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            String o = Handshake.offer(this, "ygSELFCHECK0001");
-                                       ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:96: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            String a = Handshake.ack(this, "ygSELFCHECK0001");
-                                     ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:100: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            boolean local = ActionPolicy.check(this, "com.yuegchat.terminal", "local");
-                                               ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:101: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            boolean remote = ActionPolicy.check(this, "com.yuegchat.terminal", "remote");
-                                                ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:117: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-            check("通知权限", UiKit.notificationGranted(this),
-                                                    ^
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/SelfCheckActivity.java:118: error: incompatible types: <anonymous Runnable> cannot be converted to Context
-                    UiKit.notificationGranted(this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
-                                              ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/activities/UserProfileActivity.java:181: error: cannot find symbol
+        ImageView iv = com.yuegchat.app.core.Icons.view(this, str, 24, UiKit.accentBright(this));
+        ^
+  symbol:   class ImageView
+  location: class UserProfileActivity
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-11 errors
+1 error
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -281,5 +248,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 1m 15s
-26 actionable tasks: 26 executed
+BUILD FAILED in 1m
+22 actionable tasks: 22 executed
