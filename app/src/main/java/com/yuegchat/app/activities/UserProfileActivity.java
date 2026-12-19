@@ -164,10 +164,10 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout2.setOrientation(0);
         linearLayout2.setPadding(0, dp(12), 0, 0);
         linearLayout2.setGravity(17);
-        addMiniIcon(linearLayout2, "💳", "钱包");
-        addMiniIcon(linearLayout2, "🎨", "装扮");
-        addMiniIcon(linearLayout2, "📱", "二维码");
-        addMiniIcon(linearLayout2, "👑", "会员");
+        addMiniIcon(linearLayout2, com.yuegchat.app.core.Icons.VIP, "钱包");
+        addMiniIcon(linearLayout2, com.yuegchat.app.core.Icons.DRESS, "装扮");
+        addMiniIcon(linearLayout2, com.yuegchat.app.core.Icons.QR, "二维码");
+        addMiniIcon(linearLayout2, com.yuegchat.app.core.Icons.CROWN, "会员");
         linearLayout.addView(linearLayout2);
         return linearLayout;
     }
@@ -177,11 +177,9 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout2.setOrientation(1);
         linearLayout2.setGravity(17);
         linearLayout2.setPadding(dp(12), 0, dp(12), 0);
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextSize(22.0f);
-        textView.setGravity(17);
-        linearLayout2.addView(textView);
+        // QQ 资料卡式：矢量图标在上、文字在下，单色随主题
+        ImageView iv = com.yuegchat.app.core.Icons.view(this, str, 24, UiKit.accentBright(this));
+        linearLayout2.addView(iv);
         TextView textView2 = new TextView(this);
         textView2.setText(str2);
         textView2.setTextColor(UiKit.C_A1B4D8);
@@ -197,30 +195,37 @@ public class UserProfileActivity extends BaseActivity {
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.setMargins(dp(16), dp(16), dp(16), 0);
         linearLayout.setLayoutParams(layoutParams);
-        String[][] strArr = {new String[]{"📷 我的相册", "🎨 个性装扮"}, new String[]{"⭐ 我的收藏", "☁️ 云端装扮"}, new String[]{"📁 文件中心", "📱 我的二维码"}, new String[]{"👑 会员中心", "⚙️ 系统设置"}};
+        String[][] strArr = {new String[]{"我的相册", "个性装扮"}, new String[]{"我的收藏", "云端装扮"}, new String[]{"文件中心", "我的二维码"}, new String[]{"会员中心", "系统设置"}};
         for (int i = 0; i < 4; i++) {
             String[] strArr2 = strArr[i];
             LinearLayout linearLayout2 = new LinearLayout(this);
             linearLayout2.setOrientation(0);
             linearLayout2.setPadding(0, 0, 0, dp(10));
             for (final String str : strArr2) {
-                TextView textView = new TextView(this);
-                textView.setText(str);
-                textView.setTextColor(Color.parseColor(CYAN));
-                textView.setTextSize(13.0f);
-                textView.setGravity(17);
-                textView.setPadding(0, dp(16), 0, dp(16));
-                textView.setBackground(makeGlassBg());
-                textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda2
-                    @Override // android.view.View.OnClickListener
-                    public final void onClick(View view) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(1);
+                cell.setGravity(17);
+                cell.setPadding(0, dp(14), 0, dp(14));
+                cell.setBackground(makeGlassBg());
+                cell.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View view) {
                         UserProfileActivity.this.m142xdd8578f7(str, view);
                     }
                 });
+                UiKit.press(cell);
+                cell.addView(com.yuegchat.app.core.Icons.view(this,
+                        com.yuegchat.app.core.Icons.match(str), 22, UiKit.accentBright(this)));
+                TextView cap = new TextView(this);
+                cap.setText(str);
+                cap.setTextColor(Color.parseColor(CYAN));
+                cap.setTextSize(13.0f);
+                cap.setGravity(17);
+                cap.setPadding(0, dp(6), 0, 0);
+                cell.addView(cap);
                 LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(0, -2, 1.0f);
                 layoutParams2.setMargins(0, 0, dp(6), 0);
-                textView.setLayoutParams(layoutParams2);
-                linearLayout2.addView(textView);
+                cell.setLayoutParams(layoutParams2);
+                linearLayout2.addView(cell);
             }
             linearLayout.addView(linearLayout2);
         }

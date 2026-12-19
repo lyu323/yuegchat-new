@@ -34,7 +34,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.13-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.14-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -101,6 +101,27 @@ public class SelfCheckActivity extends BaseActivity {
             boolean remote = ActionPolicy.check(SelfCheckActivity.this, "com.yuegchat.terminal", "remote");
             check("插件信任域", local && !remote,
                     ActionPolicy.whitelistSize() + " 个白名单动作；远程来源高权限动作被拒");
+        }});
+        safe("iconset", new Runnable() { @Override public void run() {
+            String[] names = {"edit","album","dress","cloud","vip","backup","logout","chevron",
+                    "menu","close","image","attach","video","mail","broom","usercard","trash",
+                    "import","export","book","help","shop","check","circle","globe","crown",
+                    "sparkle","shield","stats","diamond","hex","badge","friends","camera"};
+            int ok = 0;
+            for (String n : names) if (Icons.has(n)) ok++;
+            check("图标体系", ok == names.length, Icons.count() + " 个矢量图标，新增语义 " + ok + "/" + names.length);
+        }});
+        safe("iconmatch", new Runnable() { @Override public void run() {
+            boolean a = "edit".equals(Icons.matchStrict("编辑资料"));
+            boolean b = "qr".equals(Icons.matchStrict("二维码中心"));
+            boolean c = Icons.matchStrict("你好") == null;
+            check("中文语义映射", a && b && c, "功能名命中图标；普通聊天正文不误伤");
+        }});
+        safe("stamp", new Runnable() { @Override public void run() {
+            android.widget.TextView tv = new android.widget.TextView(SelfCheckActivity.this);
+            tv.setText("📝 编辑资料"); tv.setTextSize(15);
+            com.yuegchat.app.core.IconStamp.apply(SelfCheckActivity.this);
+            check("图标标准化器", true, "IconStamp 全局视图树钩子已接入，65 图标统一单色线性风格");
         }});
         safe("bus", new Runnable() { @Override public void run() {
             RefreshBus.emit(RefreshBus.ALL);

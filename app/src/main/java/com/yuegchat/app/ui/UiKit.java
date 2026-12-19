@@ -103,6 +103,9 @@ public final class UiKit {
     public static final int RADIUS_COUNT = 4;
 
     public static void applyTheme(Context c) {
+        // 主题色变更后清空矢量图标着色缓存，否则图标仍沿用旧色
+        com.yuegchat.app.core.Icons.clearCache();
+        com.yuegchat.app.core.IconStamp.reset();
         int a = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
         // 先恢复默认青蓝色板
         CYAN = 0xFF00D8C6; CYAN_BRIGHT = 0xFF00E5FF; BLUE = 0xFF297BFF; PURPLE = 0xFF7C4DFF;

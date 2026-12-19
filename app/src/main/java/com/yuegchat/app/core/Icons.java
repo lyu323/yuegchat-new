@@ -32,7 +32,17 @@ public final class Icons {
             COLLECTION = "collection", SHIZUKU = "shizuku", SEARCH = "search",
             ADD = "add", COPY = "copy", SHARE = "share", SCAN = "scan",
             TOOLBOX = "toolbox", TOPIC = "topic", NOTIFY = "notify",
-            SECURE = "secure", SERVER = "server", BACK = "back", PHONE = "phone";
+            SECURE = "secure", SERVER = "server", BACK = "back", PHONE = "phone",
+            // 1.0.14：补齐功能入口图标，微信/QQ 式单色线性风格
+            EDIT = "edit", ALBUM = "album", DRESS = "dress", CLOUD = "cloud",
+            VIP = "vip", BACKUP = "backup", LOGOUT = "logout", CHEVRON = "chevron",
+            MENU = "menu", CLOSE = "close", IMAGE = "image", ATTACH = "attach",
+            VIDEO = "video", MAIL = "mail", BROOM = "broom", USERCARD = "usercard",
+            TRASH = "trash", IMPORT = "import", EXPORT = "export", BOOK = "book",
+            HELP = "help", SHOP = "shop", CHECK = "check", CIRCLE = "circle",
+            GLOBE = "globe", CROWN = "crown", SPARKLE = "sparkle", SHIELD = "shield",
+            STATS = "stats", DIAMOND = "diamond", HEX = "hex", BADGE = "badge",
+            FRIENDS = "friends", CAMERA = "camera";
 
     private static final int VIEW = 64;
     private static final Map<String, String> PATHS = new HashMap<String, String>();
@@ -71,34 +81,109 @@ public final class Icons {
         PATHS.put(SERVER, "R 10,10,44,18; R 10,36,44,18; O 18,19,3; O 18,45,3; M 28,19 L 46,19; M 28,45 L 46,45");
         PATHS.put(BACK, "M 40,12 L 18,32 L 40,52; M 18,32 L 54,32");
         PATHS.put(PHONE, "M 16,10 L 24,14 L 22,24 L 28,28; M 36,36 L 40,42 L 50,40 L 54,48 L 48,54 L 38,50 L 26,38 L 14,26 L 10,16 L 16,10");
+        // 新增：同一 64×64 网格、线宽 4.2、圆角端点
+        PATHS.put(EDIT, "M 12,52 L 16,40 L 44,12 L 52,20 L 24,48 L 12,52; M 40,16 L 48,24; M 16,40 L 24,48");
+        PATHS.put(ALBUM, "R 8,14,48,38; O 22,26,5; M 12,48 L 26,36 L 36,44 L 44,36 L 54,48; M 44,14 L 48,20");
+        PATHS.put(DRESS, "M 32,8 L 50,16 L 54,36 L 46,52 L 32,56 L 18,52 L 10,36 L 14,16 L 32,8; O 22,28,4; O 38,24,4; O 42,38,4; M 32,8 L 32,18");
+        PATHS.put(CLOUD, "O 22,32,10; O 38,28,12; O 46,38,10; M 14,44 L 52,44; M 20,44 L 16,50; M 34,44 L 30,52; M 46,44 L 44,50");
+        PATHS.put(VIP, "M 10,22 L 18,44 L 32,52 L 46,44 L 54,22 L 42,32 L 32,16 L 22,32 L 10,22; M 18,44 L 46,44");
+        PATHS.put(CHEVRON, "M 26,14 L 42,32 L 26,50");
+        PATHS.put(MENU, "M 10,18 L 54,18; M 10,32 L 54,32; M 10,46 L 54,46");
+        PATHS.put(CLOSE, "M 16,16 L 48,48; M 48,16 L 16,48");
+        PATHS.put(IMAGE, "R 8,12,48,40; O 22,26,5; M 12,48 L 26,36 L 36,44 L 46,34 L 54,46");
+        PATHS.put(ATTACH, "M 44,12 L 22,34 L 18,42 L 26,46 L 50,22 L 50,12 L 44,12; M 14,50 L 34,30");
+        PATHS.put(VIDEO, "R 8,20,34,24; M 42,28 L 56,20 L 56,44 L 42,36 L 42,28; O 18,32,4");
+        PATHS.put(MAIL, "R 8,16,48,32; M 8,18 L 32,36 L 56,18; M 8,46 L 24,32; M 56,46 L 40,32");
+        PATHS.put(BROOM, "M 38,8 L 50,20; M 34,18 L 46,30; M 20,34 L 44,30 L 40,54 L 14,54 L 20,34; M 18,42 L 40,42");
+        PATHS.put(USERCARD, "R 10,12,44,40; O 26,26,7; M 16,44 L 18,36 L 34,36 L 36,44; M 40,24 L 48,24; M 40,32 L 48,32");
+        PATHS.put(TRASH, "M 14,18 L 50,18; M 24,18 L 24,12 L 40,12 L 40,18; M 18,18 L 20,54 L 44,54 L 46,18; M 28,26 L 28,46; M 36,26 L 36,46");
+        PATHS.put(IMPORT, "M 32,8 L 32,38; M 22,28 L 32,38 L 42,28; M 10,44 L 10,54 L 54,54 L 54,44");
+        PATHS.put(EXPORT, "M 32,38 L 32,8; M 22,18 L 32,8 L 42,18; M 10,44 L 10,54 L 54,54 L 54,44");
+        PATHS.put(BOOK, "M 10,12 L 30,10 L 30,54 L 10,52 L 10,12; M 54,12 L 34,10 L 34,54 L 54,52 L 54,12; M 14,22 L 26,21; M 38,21 L 50,22");
+        PATHS.put(HELP, "O 32,32,22; M 25,25 L 27,18 L 37,18 L 39,26 L 32,32 L 32,42; O 32,48,2");
+        PATHS.put(SHOP, "M 10,24 L 14,10 L 50,10 L 54,24 L 50,32 L 14,32 L 10,24; M 16,32 L 16,54 L 48,54 L 48,32; M 26,54 L 26,38 L 38,38 L 38,54");
+        PATHS.put(CHECK, "M 12,34 L 26,48 L 52,18");
+        PATHS.put(CIRCLE, "O 32,32,20");
+        PATHS.put(GLOBE, "O 32,32,22; M 10,32 L 54,32; M 32,10 L 22,20 L 22,44 L 32,54; M 32,10 L 42,20 L 42,44 L 32,54");
+        PATHS.put(CROWN, "M 10,24 L 20,40 L 32,20 L 44,40 L 54,24 L 48,50 L 16,50 L 10,24; M 16,50 L 48,50");
+        PATHS.put(SPARKLE, "M 32,8 L 37,26 L 54,32 L 37,38 L 32,56 L 27,38 L 10,32 L 27,26 L 32,8");
+        PATHS.put(SHIELD, "M 32,8 L 52,16 L 52,34 L 32,56 L 12,34 L 12,16 L 32,8; M 32,20 L 32,42; O 32,32,8");
+        PATHS.put(STATS, "M 10,54 L 54,54; M 16,54 L 16,38; M 28,54 L 28,24; M 40,54 L 40,32; M 50,54 L 50,14");
+        PATHS.put(DIAMOND, "M 32,8 L 54,30 L 32,56 L 10,30 L 32,8; M 10,30 L 54,30; M 22,18 L 32,56; M 42,18 L 32,56");
+        PATHS.put(HEX, "M 32,8 L 52,20 L 52,44 L 32,56 L 12,44 L 12,20 L 32,8");
+        PATHS.put(BADGE, "O 32,26,16; M 22,40 L 18,56 L 32,48 L 46,56 L 42,40; M 26,26 L 30,30 L 38,20");
+        PATHS.put(FRIENDS, "O 24,22,8; O 44,26,6; M 10,48 L 12,38 L 36,38 L 38,48; M 38,42 L 40,38 L 54,38 L 56,48");
+        PATHS.put(CAMERA, "R 8,20,48,30; M 22,20 L 26,12 L 38,12 L 42,20; O 32,35,10; M 48,26 L 51,26");
+        PATHS.put(BACKUP, "R 8,12,48,40; M 16,12 L 48,12 L 48,26 L 16,26 L 16,12; M 36,36 L 48,36; M 36,44 L 48,44; M 20,36 L 28,36");
+        PATHS.put(LOGOUT, "M 12,10 L 34,10 L 34,54 L 12,54 L 12,10; M 26,32 L 52,32; M 44,24 L 52,32 L 44,40; M 34,14 L 34,50");
     }
 
     private Icons() {}
 
-    /** 关键词推断图标：供批量接入与未知入口兜底 */
-    public static String of(String title) {
+    /** 中文功能名 → 图标语义：全 App 统一口径，消除 emoji / Unicode 符号当图标 */
+    public static String match(String title) {
+        String r = matchStrict(title);
+        return r == null ? TOOLBOX : r;
+    }
+
+    /** 严格匹配：未命中返回 null，供 IconStamp 避免误伤用户消息正文 */
+    public static String matchStrict(String title) {
         if (title == null) return TOOLBOX;
         String s = title.toLowerCase(Locale.US);
+        if (s.contains("返回") || s.contains("‹")) return BACK;
+        if (s.contains("菜单") || s.equals("☰")) return MENU;
+        if (s.contains("关闭") || s.contains("✕")) return CLOSE;
+        if (s.contains("编辑资料") || s.contains("编辑") || s.contains("签名") || s.contains("写")) return EDIT;
+        if (s.contains("二维码") || s.contains("扫码") || s.contains("扫一扫") || s.contains("我的码") || s.contains("相册识别")) return QR;
+        if (s.contains("近场") || s.contains("局域网") || s.contains("蓝牙")) return BLUETOOTH;
+        if (s.contains("通信中心") || s.contains("联网服务") || s.contains("联网") || s.contains("网络") || s.contains("服务")) return NETWORK;
+        if (s.contains("加密") || s.contains("密钥") || s.contains("通话") || s.contains("指纹")) return SECURE;
+        if (s.contains("安全") || s.contains("隐私")) return SHIELD;
+        if (s.contains("复制我的账号") || s.contains("账号") || s.contains("复制")) return COPY;
         if (s.contains("群") || s.contains("成员")) return GROUP;
-        if (s.contains("话题") || s.contains("社区") || s.contains("动态") || s.contains("发布")) return TOPIC;
-        if (s.contains("二维码") || s.contains("扫码") || s.contains("扫一扫") || s.contains("相册识别")) return QR;
-        if (s.contains("加密") || s.contains("密钥") || s.contains("通话") || s.contains("安全") || s.contains("指纹")) return SECURE;
-        if (s.contains("收付款") || s.contains("付款") || s.contains("钱包") || s.contains("会员")) return PAY;
-        if (s.contains("传文件") || s.contains("文件")) return FILE;
-        if (s.contains("邀请") || s.contains("分享")) return INVITE;
-        if (s.contains("局域网") || s.contains("近场") || s.contains("联网") || s.contains("通信") || s.contains("服务")) return NETWORK;
-        if (s.contains("蓝牙")) return BLUETOOTH;
         if (s.contains("插件")) return PLUGIN;
-        if (s.contains("相册") || s.contains("收藏")) return COLLECTION;
-        if (s.contains("终端") || s.contains("shizuku") || s.contains("脚本") || s.contains("会话") && s.contains("终端")) return TERMINAL;
-        if (s.contains("设置") || s.contains("外观") || s.contains("诊断") || s.contains("关于")) return SETTINGS;
-        if (s.contains("账号") || s.contains("复制我的")) return COPY;
-        if (s.contains("搜索")) return SEARCH;
-        if (s.contains("添加好友") || s.contains("加好友") || s.contains("创建") || s.contains("新建")) return ADD;
-        if (s.contains("通知")) return NOTIFY;
-        if (s.contains("工具箱")) return TOOLBOX;
-        if (s.contains("我的") || s.contains("资料")) return PROFILE;
-        return TOOLBOX;
+        if (s.contains("装扮") && s.contains("云")) return CLOUD;
+        if (s.contains("装扮") || s.contains("主题") || s.contains("外观")) return DRESS;
+        if (s.contains("会员") || s.contains("vip") || s.contains("钱包") || s.contains("收付款") || s.contains("付款")) return VIP;
+        if (s.contains("备份") || s.contains("恢复")) return BACKUP;
+        if (s.contains("退出")) return LOGOUT;
+        if (s.contains("相册") || s.contains("图片") || s.contains("拍照") || s.contains("相机")) return ALBUM;
+        if (s.contains("收藏")) return COLLECTION;
+        if (s.contains("文件") || s.contains("附件")) return FILE;
+        if (s.contains("设置") || s.contains("诊断") || s.contains("关于") || s.contains("系统")) return SETTINGS;
+        if (s.contains("社区") || s.contains("广场") || s.contains("话题") || s.contains("动态") || s.contains("发布")) return TOPIC;
+        if (s.contains("工具箱") || s.contains("脚本") || s.contains("架构")) return TOOLBOX;
+        if (s.contains("shizuku") || s.contains("终端") || s.contains("shell")) return TERMINAL;
+        if (s.contains("通知") || s.contains("提醒")) return NOTIFY;
+        if (s.contains("邀请") || s.contains("分享")) return INVITE;
+        if (s.contains("添加") || s.contains("加好友") || s.contains("创建") || s.contains("新建") || s.equals("＋")) return ADD;
+        if (s.contains("搜索") || s.equals("⌕")) return SEARCH;
+        if (s.contains("好友") || s.contains("联系人") || s.contains("资料")) return USERCARD;
+        if (s.contains("统计") || s.contains("信息")) return STATS;
+        if (s.contains("我的") || s.contains("个人")) return PROFILE;
+        if (s.contains("电话") || s.contains("📞")) return PHONE;
+        if (s.contains("视频")) return VIDEO;
+        if (s.contains("邮件") || s.contains("邮箱")) return MAIL;
+        if (s.contains("清空") || s.contains("清理")) return BROOM;
+        if (s.contains("删除") || s.contains("卸载")) return TRASH;
+        if (s.contains("导入")) return IMPORT;
+        if (s.contains("导出") || s.contains("发布")) return EXPORT;
+        if (s.contains("指南") || s.contains("说明") || s.contains("帮助")) return BOOK;
+        if (s.contains("市场") || s.contains("商店")) return SHOP;
+        if (s.contains("公开")) return GLOBE;
+        if (s.contains("私密")) return LOCK;
+        if (s.contains("云端")) return CLOUD;
+        if (s.contains("徽章") || s.contains("等级")) return BADGE;
+        if (s.contains("钻石")) return DIAMOND;
+        return null;
+    }
+
+    /** 兼容旧调用 */
+    public static String of(String title) { return match(title); }
+
+    /** 统一右箭头：微信/QQ 行尾 chevron，单色、线宽一致 */
+    public static ImageView chevron(Context c, int sizeDp) {
+        return view(c, CHEVRON, sizeDp, UiKit.accent(c));
     }
 
     /** 按主题色绘制：统一线宽 4、圆角 cap/join、抗锯齿 */
@@ -149,7 +234,7 @@ public final class Icons {
             } catch (Throwable ignored) {}
         }
         synchronized (CACHE) {
-            if (CACHE.size() > 160) CACHE.clear();
+            if (CACHE.size() > 320) CACHE.clear();
             CACHE.put(key, b);
         }
         return b;

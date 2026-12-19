@@ -48,10 +48,13 @@ public class App extends Application {
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
                 try { UiKit.applyTheme(a); UiKit.applyImmersive(a);
-                      UiKit.applyTextScale(a, a.getWindow().getDecorView()); } catch (Throwable ignored) {}
+                      UiKit.applyTextScale(a, a.getWindow().getDecorView());
+                      com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStarted(android.app.Activity a) {}
-            @Override public void onActivityResumed(android.app.Activity a) {}
+            @Override public void onActivityResumed(android.app.Activity a) {
+                try { com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
+            }
             @Override public void onActivityPaused(android.app.Activity a) {}
             @Override public void onActivityStopped(android.app.Activity a) {}
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}

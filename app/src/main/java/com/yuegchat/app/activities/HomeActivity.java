@@ -367,14 +367,17 @@ public class HomeActivity extends BaseActivity {
         linearLayout5.setOrientation(0);
         linearLayout5.setGravity(16);
         linearLayout5.setPadding(0, 0, 0, dp(8));
-        String[] strArr = {"🔷", "🔶", "💠", "🔹", "📛"};
+        // QQ 式等级徽章：统一矢量形状 + 主题色板分色，替换彩色 emoji
+        String[] badgeIcons = {Icons.DIAMOND, Icons.DIAMOND, Icons.SPARKLE, Icons.HEX, Icons.BADGE};
+        int[] badgeColors = {UiKit.BLUE, UiKit.ORANGE, UiKit.accentBright(this),
+                UiKit.PURPLE, UiKit.DANGER};
         for (int i = 0; i < 5; i++) {
-            String str = strArr[i];
-            TextView textView7 = new TextView(this);
-            textView7.setText(str);
-            textView7.setTextSize(16.0f);
-            textView7.setPadding(0, 0, dp(4), 0);
-            linearLayout5.addView(textView7);
+            ImageView bv = Icons.view(this, badgeIcons[i], 16, badgeColors[i]);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    UiKit.dp(this, 16), UiKit.dp(this, 16));
+            blp.rightMargin = UiKit.dp(this, 6);
+            bv.setLayoutParams(blp);
+            linearLayout5.addView(bv);
         }
         TextView textView8 = new TextView(this);
         textView8.setText("VIP会员");
@@ -550,16 +553,15 @@ public class HomeActivity extends BaseActivity {
         linearLayout2.setPadding(dp(4), dp(14), dp(4), dp(14));
         linearLayout2.setOnClickListener(onClickListener);
         UiKit.press(linearLayout2);
-        // 图标列：与图三一致的左侧线性图标感
-        TextView icon = new TextView(this);
-        icon.setText(drawerIcon(str));
-        icon.setTextColor(UiKit.accentBright(this));
-        icon.setTextSize(16.0f);
-        icon.setGravity(17);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(30), -2));
-        linearLayout2.addView(icon);
+        // 图标槽：QQ 抽屉式固定 22dp 单色矢量图标，不再用 Unicode 字符（各 ROM 字体渲染不一）
+        String iconName = drawerIcon(str);
+        ImageView iv = Icons.view(this, iconName, 22, UiKit.accentBright(this));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
+        iconLp.rightMargin = UiKit.dp(this, 12);
+        iv.setLayoutParams(iconLp);
+        linearLayout2.addView(iv);
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        textLp.leftMargin = dp(4);
+        textLp.leftMargin = UiKit.dp(this, 2);
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextColor(UiKit.C_E4EDF8);
@@ -575,11 +577,11 @@ public class HomeActivity extends BaseActivity {
             textView2.setPadding(0, 0, dp(8), 0);
             linearLayout2.addView(textView2);
         }
-        TextView textView3 = new TextView(this);
-        textView3.setText("›");
-        textView3.setTextColor(UiKit.accent(this));
-        textView3.setTextSize(20.0f);
-        linearLayout2.addView(textView3);
+        ImageView chev = Icons.chevron(this, 16);
+        LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(
+                UiKit.dp(this, 16), UiKit.dp(this, 16));
+        chev.setLayoutParams(chevLp);
+        linearLayout2.addView(chev);
         linearLayout.addView(linearLayout2);
         View sep = new View(this);
         sep.setBackgroundColor(UiKit.C_1E3355);
@@ -588,20 +590,22 @@ public class HomeActivity extends BaseActivity {
         linearLayout.addView(sep, sepLp);
     }
 
-    /** 抽屉菜单图标映射：纯 Unicode 字符，零资源依赖 */
+    /** 抽屉菜单图标映射：统一走 Icons 矢量图标库 */
     private String drawerIcon(String s) {
-        if (s == null) return "◇";
-        if (s.contains("相册")) return "▣";
-        if (s.contains("收藏")) return "☆";
-        if (s.contains("文件")) return "▤";
-        if (s.contains("钱包") || s.contains("装扮")) return "◈";
-        if (s.contains("会员")) return "♛";
-        if (s.contains("设置")) return "⚙";
-        if (s.contains("插件开发")) return "✎";
-        if (s.contains("插件")) return "⬡";
-        if (s.contains("Shizuku") || s.contains("终端")) return "▷";
-        if (s.contains("账号") || s.contains("安全")) return "⚿";
-        return "◇";
+        if (s == null) return Icons.SPARKLE;
+        if (s.contains("相册")) return Icons.ALBUM;
+        if (s.contains("收藏")) return Icons.COLLECTION;
+        if (s.contains("文件")) return Icons.FILE;
+        if (s.contains("钱包") || s.contains("装扮")) return Icons.DRESS;
+        if (s.contains("会员")) return Icons.VIP;
+        if (s.contains("设置")) return Icons.SETTINGS;
+        if (s.contains("插件开发")) return Icons.EDIT;
+        if (s.contains("插件")) return Icons.PLUGIN;
+        if (s.contains("Shizuku") || s.contains("终端")) return Icons.TERMINAL;
+        if (s.contains("账号") || s.contains("安全")) return Icons.SHIELD;
+        if (s.contains("通信") || s.contains("联网") || s.contains("近场")) return Icons.NETWORK;
+        if (s.contains("二维码")) return Icons.QR;
+        return Icons.SPARKLE;
     }
 
     /* renamed from: lambda$addDrawerItem$10$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -892,65 +896,68 @@ public class HomeActivity extends BaseActivity {
         textView.setPadding(0, dp(10), 0, 0);
         linearLayout.addView(textView);
         this.profileLayout.addView(linearLayout);
-        addProfileRow(this.profileLayout, "📝 编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
-        addProfileRow(this.profileLayout, "▣ 二维码中心", new View.OnClickListener() {
+        addProfileSection(this.profileLayout, "账号与资料");
+        addProfileRow(this.profileLayout, "编辑资料", new HomeActivity$$ExternalSyntheticLambda18(this));
+        addProfileRow(this.profileLayout, "二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
             }
         });
-        addProfileRow(this.profileLayout, "📡 近场通信", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "近场通信", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class);
             }
         });
-        addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
-        addProfileRow(this.profileLayout, "⧉ 复制我的账号", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
+        addProfileRow(this.profileLayout, "复制我的账号", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 UiKit.copy(HomeActivity.this, "我的账号",
                         SessionManager.getInstance(HomeActivity.this).getAccountId());
             }
         });
-        addProfileRow(this.profileLayout, "📡 通信中心", new View.OnClickListener() {
+        addProfileSection(this.profileLayout, "通信与联网");
+        addProfileRow(this.profileLayout, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
-        addProfileRow(this.profileLayout, "🔐 加密通话", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "加密通话", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.SecureCallActivity.class));
             }
         });
-        addProfileRow(this.profileLayout, "👥 本地群聊", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "本地群聊", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.GroupCenterActivity.class));
             }
         });
-        addProfileRow(this.profileLayout, "🧩 我的插件", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "我的插件", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
                         com.yuegchat.app.plugins.PluginHubActivity.class));
             }
         });
-        addProfileRow(this.profileLayout, "🌐 联网服务", new View.OnClickListener() {
+        addProfileRow(this.profileLayout, "联网服务", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class);
             }
         });
-        addProfileRow(this.profileLayout, "👑 会员中心", new View.OnClickListener() {
+        addProfileSection(this.profileLayout, "服务与设置");
+        addProfileRow(this.profileLayout, "会员中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.MemberCenterActivity.class);
             }
         });
-        addProfileRow(this.profileLayout, "💾 备份恢复", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda3
+        addProfileRow(this.profileLayout, "备份恢复", new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda3
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
                 HomeActivity.this.m78xbcfb409a(view);
             }
         });
-        addProfileRow(this.profileLayout, "🚪 退出登录", new HomeActivity$$ExternalSyntheticLambda22(this));
+        addProfileRow(this.profileLayout, "退出登录", new HomeActivity$$ExternalSyntheticLambda22(this));
         try { UiKit.applyTextScale(this, profileLayout); } catch (Throwable ignored) {}
     }
 
@@ -959,17 +966,22 @@ public class HomeActivity extends BaseActivity {
         startActivity(new Intent(this, (Class<?>) BackupRestoreActivity.class));
     }
 
-    private void addProfileRow(LinearLayout linearLayout, String str, View.OnClickListener onClickListener) {
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextColor(Color.parseColor(WHITE));
-        textView.setTextSize(15.0f);
-        textView.setPadding(dp(28), dp(18), dp(28), dp(18));
-        textView.setBackgroundColor(Color.parseColor(BG_CARD));
-        textView.setOnClickListener(onClickListener);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams.setMargins(dp(16), dp(4), dp(16), dp(4));
-        linearLayout.addView(textView, layoutParams);
+    /** 微信「我」式功能行：XML 布局 + 统一矢量图标槽 + 统一 chevron */
+    private void addProfileRow(LinearLayout parent, String label, View.OnClickListener click) {
+        LinearLayout row = UiKit.iconRow(this, Icons.match(label), label, null, null, click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(UiKit.dp(this, 14), UiKit.dp(this, 5), UiKit.dp(this, 14), UiKit.dp(this, 5));
+        row.setLayoutParams(lp);
+        parent.addView(row);
+    }
+
+    /** 微信/QQ 式分组标题：功能按域收敛，不再一长串无分隔的卡片 */
+    private void addProfileSection(LinearLayout parent, String title) {
+        TextView t = UiKit.section(this, title);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(UiKit.dp(this, 18), UiKit.dp(this, 18), UiKit.dp(this, 18), UiKit.dp(this, 4));
+        t.setLayoutParams(lp);
+        parent.addView(t);
     }
 
     private LinearLayout buildContactsPage() {
