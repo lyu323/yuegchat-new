@@ -148,6 +148,15 @@ public class ChatActivity extends AppCompatActivity {
             }
         });
         linearLayout2.addView(textView5);
+        TextView more = new TextView(this);
+        more.setText("⋮");
+        more.setTextSize(22.0f);
+        more.setTextColor(UiKit.accent(this));
+        more.setPadding(dp(6), 0, dp(4), 0);
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showChatMenu(); }
+        });
+        linearLayout2.addView(more);
         linearLayout.addView(linearLayout2);
     }
 
@@ -317,37 +326,37 @@ public class ChatActivity extends AppCompatActivity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public void loadMessages() {
-        String str;
-        this.msgLayout.removeAllViews();
-        Cursor messages = DatabaseHelper.getInstance(this).getMessages(this.currentAccount, this.friendId);
-        String str2 = "";
-        while (messages.moveToNext()) {
-            String string = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
-            String string2 = messages.getString(messages.getColumnIndex("content"));
-            long j = messages.getLong(messages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
-            String format = new SimpleDateFormat("MM月dd日", Locale.getDefault()).format(new Date(j));
-            if (!format.equals(str2)) {
-                addDateDivider(format);
-                str2 = format;
+        // 3 秒轮询、收发消息、Activity 返回都会调这里；整体保护避免单条坏数据让整个 App 闪退
+        if (isFinishing() || msgLayout == null || scrollView == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed()) return;
+        Cursor messages = null;
+        try {
+            msgLayout.removeAllViews();
+            messages = DatabaseHelper.getInstance(this).getMessages(this.currentAccount, this.friendId);
+            String lastDate = "";
+            while (messages.moveToNext()) {
+                String sender = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
+                String stored = messages.getString(messages.getColumnIndex("content"));
+                long ts = messages.getLong(messages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
+                String date = new SimpleDateFormat("MM月dd日", Locale.getDefault()).format(new Date(ts));
+                if (!date.equals(lastDate)) { addDateDivider(date); lastDate = date; }
+                boolean mine = sender != null && sender.equals(this.currentAccount);
+                // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
+                String text = com.yuegchat.app.utils.MessageCodec.decode(stored);
+                if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
+                else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
+                else addBubble(mine, text, ts);
             }
-            boolean equals = string.equals(this.currentAccount);
-            try {
-                str = CryptoUtils.decrypt(string2);
-            } catch (Exception unused) {
-                str = "🔒 [加密消息]";
-            }
-            if (str.startsWith("[图片]")) {
-                addImageBubble(equals, "📷 图片", j);
-            } else if (str.startsWith("[文件]")) {
-                addFileBubble(equals, "📁 文件", j);
-            } else {
-                addBubble(equals, str, j);
-            }
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "ChatActivity.loadMessages", t);
+            try { if (msgLayout != null) msgLayout.addView(
+                    UiKit.text(this, "消息加载异常，可下拉重试", 12, UiKit.TEXT_MUTED)); }
+            catch (Throwable ignored) {}
+        } finally {
+            if (messages != null) try { messages.close(); } catch (Throwable ignored) {}
         }
-        messages.close();
-        this.scrollView.post(new Runnable() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda1
-            @Override // java.lang.Runnable
-            public final void run() {
+        this.scrollView.post(new Runnable() {
+            @Override public void run() {
                 ChatActivity.this.m47lambda$loadMessages$6$comyuegchatappactivitiesChatActivity();
             }
         });
@@ -463,7 +472,8 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
         try {
-            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId, CryptoUtils.encrypt(trim), System.currentTimeMillis(), 1);
+            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId,
+                    com.yuegchat.app.utils.MessageCodec.encode(trim), System.currentTimeMillis(), 1);
             this.input.setText("");
             loadMessages();
         } catch (Exception unused) {
@@ -498,11 +508,41 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
         try {
-            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId, CryptoUtils.encrypt(i == 100 ? "[图片]" : "[文件]"), System.currentTimeMillis(), 1);
+            DatabaseHelper.getInstance(this).insertMessage(this.currentAccount, this.friendId,
+                    com.yuegchat.app.utils.MessageCodec.encode(i == 100 ? "[图片]" : "[文件]"), System.currentTimeMillis(), 1);
             loadMessages();
         } catch (Exception unused) {
             Toast.makeText(this, "发送失败", 0).show();
         }
+    }
+
+    /** 会话管理：清空当前会话 / 查看对方资料 */
+    private void showChatMenu() {
+        new AlertDialog.Builder(this).setTitle("会话管理")
+                .setItems(new String[]{"🧹 清空当前会话", "👤 查看对方资料"},
+                        new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                if (w == 0) confirmClear(); else showFriendProfile();
+                            }
+                        }).setNegativeButton("取消", null).show();
+    }
+
+    private void confirmClear() {
+        new AlertDialog.Builder(this).setTitle("清空当前会话")
+                .setMessage("只删除与 " + (friendName == null ? friendId : friendName)
+                        + " 的本地聊天记录，不影响好友关系，不可恢复。")
+                .setPositiveButton("确认清空", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            DatabaseHelper.getInstance(ChatActivity.this).getWritableDatabase().delete(
+                                    DatabaseHelper.TABLE_MESSAGES,
+                                    "(sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)",
+                                    new String[]{currentAccount, friendId, friendId, currentAccount});
+                            loadMessages();
+                            UiKit.toast(ChatActivity.this, "会话已清空");
+                        } catch (Throwable t) { UiKit.toast(ChatActivity.this, "清空失败"); }
+                    }
+                }).setNegativeButton("取消", null).show();
     }
 
     private void showFriendProfile() {

@@ -130,3 +130,26 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
   刷新频率 2s→3s，新增刷新状态/联网服务入口。
 - **软重启再加固**：su 通道默认关闭 + 30s 缓存、只读白名单逐段校验、危险命令黑名单，
   全工程已无自动触发的 su / reboot / adbd 重启命令。
+
+## 1.0.8-ui 稳定性与功能完善（闪退排查专项）
+- **闪退根因 1**：`LanHub.peers` 是普通 LinkedHashMap，UDP 接收线程 put/remove
+  与 UI 线程遍历并发 → ConcurrentModificationException。改 synchronizedMap +
+  `snapshot()` 返回副本，清理过期设备也在同步块内迭代。
+- **闪退根因 2**：`ChatActivity` 每 3 秒轮询、收发、返回都会调 `loadMessages()`，
+  单条坏数据/解密异常直接抛主线程。改为整体 try/finally 关 Cursor + isFinishing/
+  isDestroyed 守卫；`HomeActivity.onResume` 由大 try 改成 `safe()` 逐页独立兜底。
+- **闪退恢复**：`App.CrashHandler` 旧版落栈后直接交回系统 → 进程被杀（用户看到闪退）。
+  现在自动恢复到主页并弹「已自动恢复」说明（含异常原因、查看日志入口）；
+  60 秒内 3 次以上视为崩溃循环，交回系统默认处理避免重启死循环。
+  崩溃日志对话框支持清空、可选中复制，工具箱/设置中心/恢复弹窗三处可打开。
+- **联网消息看不到的 bug**：上一版服务端把消息**明文**写进 messages 表，
+  聊天页对每条都 decrypt → 全显示「🔒 加密消息」。新增 `MessageCodec` 统一
+  encode/decode：落库统一加密，展示时兼容历史明文（不像 Base64 就按原文显示），
+  聊天页、消息列表、发送消息、图片/文件消息全部走同一编解码。
+- **好友名字修正**：`addFriendRequest` 增加双向名字重载，反向行不再复用对方名字；
+  服务端只在好友关系不存在时建关系，避免每条消息重复 insert。
+- **UI/功能**：`UiKit.row`/`primaryButton` 统一按压反馈；联网服务页补齐真实在线连接
+  列表、消息通知开关（`NotifyHelper`，Android 13+ 权限自适应，点击通知回消息页），
+  近场消息也发本地通知；聊天页头栏新增 ⋮ 会话管理（清空当前会话 / 查看资料）；
+  NetworkActivity/NearbyActivity/WirelessActivity/ShizukuActivity 补生命周期守卫
+  与 Handler 清理；工具箱关于卡片显示版本号。

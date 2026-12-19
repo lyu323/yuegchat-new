@@ -85,7 +85,51 @@ public class App extends Application {
                     out.close();
                 }
             } catch (Throwable ignored) {}
+            // 旧版把异常直接交回系统 → 进程被杀、用户看到「莫名其妙闪退」。
+            // 现在先落栈，再自动恢复到主页；连续崩溃则交给系统默认处理，避免重启死循环。
+            Application app = AppHolder.app;
+            boolean recover = app != null && !crashLoop(app);
+            if (recover) {
+                try {
+                    android.content.Intent i = new android.content.Intent(app,
+                            com.yuegchat.app.activities.HomeActivity.class);
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    i.putExtra("crash_recover", true);
+                    i.putExtra("crash_summary", shortCause(ex));
+                    app.startActivity(i);
+                } catch (Throwable t) { recover = false; }
+            }
+            if (recover) {
+                // 让恢复 Intent 有机会投递，然后干净结束自己，不再弹系统 FC 对话框
+                try { Thread.sleep(180); } catch (Throwable ignored) {}
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+                return;
+            }
             if (previous != null) previous.uncaughtException(thread, ex);
+        }
+
+        /** 60 秒内 3 次以上视为崩溃循环，不再自动重启 */
+        private boolean crashLoop(android.content.Context c) {
+            try {
+                android.content.SharedPreferences sp =
+                        c.getSharedPreferences("yuegchat_crash", android.content.Context.MODE_PRIVATE);
+                long now = System.currentTimeMillis();
+                long last = sp.getLong("window_start", 0L);
+                int n = sp.getInt("count", 0);
+                if (now - last > 60000L) { n = 0; last = now; }
+                n++;
+                sp.edit().putLong("window_start", last).putInt("count", n).commit();
+                return n > 3;
+            } catch (Throwable t) { return true; }
+        }
+
+        private String shortCause(Throwable ex) {
+            Throwable t = ex;
+            while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+            String m = t.getMessage();
+            return t.getClass().getSimpleName() + (m == null ? "" : "：" + m);
         }
     }
 

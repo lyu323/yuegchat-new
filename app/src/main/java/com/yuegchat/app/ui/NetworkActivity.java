@@ -56,9 +56,6 @@ public class NetworkActivity extends Activity
         LinearLayout card = UiKit.card(this);
         state = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         card.addView(state);
-        peersBox = new LinearLayout(this);
-        peersBox.setOrientation(LinearLayout.VERTICAL);
-        card.addView(peersBox);
         box.addView(card);
         box.addView(UiKit.row(this, "启动 / 停止服务", "开启后本机监听 47832(HTTP) 与 47833(TCP)", "切换",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -93,6 +90,16 @@ public class NetworkActivity extends Activity
         box.addView(UiKit.row(this, "断开连接", "关闭与远端的长连接", "断开",
                 new View.OnClickListener() { @Override public void onClick(View v) { client.disconnect(); refresh(); } }));
 
+        box.addView(UiKit.section(this, "消息通知"));
+        box.addView(UiKit.row(this, "收到消息时通知", "Android 13+ 需通知权限，点击切换开/关",
+                com.yuegchat.app.utils.NotifyHelper.enabled(this) ? "已开启" : "已关闭",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    boolean on = !com.yuegchat.app.utils.NotifyHelper.enabled(NetworkActivity.this);
+                    com.yuegchat.app.utils.NotifyHelper.setEnabled(NetworkActivity.this, on);
+                    UiKit.toast(NetworkActivity.this, "消息通知已" + (on ? "开启" : "关闭"));
+                    refresh();
+                } }));
+
         box.addView(UiKit.section(this, "发送消息"));
         msgInput = new EditText(this);
         msgInput.setHint("输入消息内容");
@@ -108,9 +115,9 @@ public class NetworkActivity extends Activity
 
         box.addView(UiKit.section(this, "在线连接"));
         LinearLayout pc = UiKit.card(this);
-        TextView pv = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
-        pv.setTag("peer_text");
-        pc.addView(pv);
+        peersBox = new LinearLayout(this);
+        peersBox.setOrientation(LinearLayout.VERTICAL);
+        pc.addView(peersBox);
         box.addView(pc);
 
         box.addView(UiKit.section(this, "运行日志"));
@@ -150,35 +157,70 @@ public class NetworkActivity extends Activity
         UiKit.toast(this, "已提交发送");
     }
 
+    private boolean alive() {
+        return !isFinishing() && !(android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed());
+    }
+
     private void refresh() {
-        if (state == null) return;
+        if (state == null || !alive()) return;
         state.setText("服务：" + (server.isRunning() ? "✔ 运行中" : "○ 未启动")
                 + "\n地址：" + server.baseUrl()
                 + "\nHTTP " + LocalNetworkServer.HTTP_PORT + " / TCP " + LocalNetworkServer.TCP_PORT
                 + " / 在线 " + server.peers()
                 + "\n客户端：" + (client.isConnected() ? "✔ 已连 " + client.host() : "○ 未连接")
                 + "\n本机：" + ProfileStore.displayName(this, account) + " (" + account + ")");
-        TextView pv = box.findViewWithTag("peer_text");
-        if (pv instanceof TextView) {
-            pv.setText("在线连接数：" + server.peers()
-                    + "（服务端会转发消息给全部在线对端，HTTP 客户端不占长连接）");
+        try {
+            java.util.ArrayList<View> rows = new java.util.ArrayList<View>();
+            box.findViewsWithText(rows, "收到消息时通知", View.FIND_VIEWS_WITH_TEXT);
+            for (View rv : rows) {
+                android.view.ViewParent up = rv.getParent();
+                for (int k = 0; k < 3 && up != null; k++) {
+                    if (up instanceof LinearLayout) {
+                        View vv = ((LinearLayout) up).findViewWithTag("row_value");
+                        if (vv instanceof TextView) {
+                            ((TextView) vv).setText(com.yuegchat.app.utils.NotifyHelper.enabled(NetworkActivity.this)
+                                    ? "已开启" : "已关闭");
+                            break;
+                        }
+                    }
+                    up = up.getParent();
+                }
+            }
+        } catch (Throwable ignored) {}
+        if (peersBox != null) {
+            peersBox.removeAllViews();
+            java.util.List<String> list = server.peerSnapshot();
+            if (list.isEmpty()) {
+                peersBox.addView(UiKit.text(this,
+                        "暂无长连接（HTTP 接口客户端不占长连接，仍可正常收发消息）", 12, UiKit.TEXT_MUTED));
+            } else {
+                for (String s : list) {
+                    TextView t = UiKit.text(this, s, 12, UiKit.accent(this));
+                    t.setPadding(0, UiKit.dp(this, 5), 0, UiKit.dp(this, 5));
+                    peersBox.addView(t);
+                }
+            }
         }
-        peersBox.removeAllViews();
     }
 
     private void log(String s) {
-        if (logBox == null) return;
+        if (logBox == null || !alive()) return;
         TextView t = UiKit.text(this, s, 11, UiKit.TEXT_SUB);
         t.setPadding(0, UiKit.dp(this, 3), 0, UiKit.dp(this, 3));
         logBox.addView(t);
         while (logBox.getChildCount() > 60) logBox.removeViewAt(0);
     }
 
-    @Override public void onLog(final String s) { h.post(new Runnable() { @Override public void run() { log(s); } }); }
-    @Override public void onChanged() { h.post(new Runnable() { @Override public void run() { refresh(); } }); }
+    @Override public void onLog(final String s) {
+        if (alive()) h.post(new Runnable() { @Override public void run() { log(s); } });
+    }
+    @Override public void onChanged() {
+        if (alive()) h.post(new Runnable() { @Override public void run() { refresh(); } });
+    }
     @Override public void onIncoming(final String from, final String name, final String text) {
         h.post(new Runnable() {
             @Override public void run() {
+                if (!alive()) return;
                 UiKit.toast(NetworkActivity.this, "收到 " + name + " 的消息：" + text);
                 refresh();
             }

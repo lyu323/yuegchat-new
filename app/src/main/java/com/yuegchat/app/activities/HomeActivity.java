@@ -104,6 +104,7 @@ public class HomeActivity extends AppCompatActivity {
                         this.drawerLayout.addView(buildDrawer(), layoutParams);
                         this.drawerLayout.setDrawerLockMode(0);
                         updateTabSelection(0);
+                        try { showCrashRecoverNotice(); } catch (Throwable ignored) {}
                         try {
                             int tab = getIntent().getIntExtra("tab", 0);
                             if (tab > 0 && tab < 6) switchTab(tab);
@@ -144,23 +145,53 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
+    /** 上次崩溃自动恢复后给出可见说明，而不是悄悄重开 */
+    private void showCrashRecoverNotice() {
+        if (!getIntent().getBooleanExtra("crash_recover", false)) return;
+        getIntent().removeExtra("crash_recover");
+        String why = getIntent().getStringExtra("crash_summary");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("已自动恢复")
+                .setMessage("上次运行时出现异常，已自动回到主页，聊天数据未丢失。\n\n"
+                        + (why == null ? "" : "原因：" + why + "\n\n")
+                        + "可在「终端工具箱 → 崩溃日志」查看完整堆栈并清空。")
+                .setPositiveButton("知道了", null)
+                .setNegativeButton("查看日志", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try { com.yuegchat.app.ui.Toolbox.showCrashLog(HomeActivity.this); }
+                        catch (Throwable ignored) {}
+                    }
+                }).show();
+    }
+
     @Override // androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onResume() {
         super.onResume();
+        try { UiKit.applyTheme(this); } catch (Throwable ignored) {}
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
             if (accountId != null && !accountId.isEmpty()) {
-                loadUserInfo();
-                refreshChatList();
-                refreshFriendsList();
-                refreshCommunity();
-                refreshMoments();
-                refreshTerminal();
-                refreshProfile();
+                // 每个页面独立兜底：某一页数据异常只影响该页，不再整页空白 / 崩溃
+                safe("loadUserInfo", new Runnable() { @Override public void run() { loadUserInfo(); } });
+                safe("refreshChatList", new Runnable() { @Override public void run() { refreshChatList(); } });
+                safe("refreshFriendsList", new Runnable() { @Override public void run() { refreshFriendsList(); } });
+                safe("refreshCommunity", new Runnable() { @Override public void run() { refreshCommunity(); } });
+                safe("refreshMoments", new Runnable() { @Override public void run() { refreshMoments(); } });
+                safe("refreshTerminal", new Runnable() { @Override public void run() { refreshTerminal(); } });
+                safe("refreshProfile", new Runnable() { @Override public void run() { refreshProfile(); } });
             }
         } catch (Throwable t) {
             android.util.Log.e("YUegChat", "HomeActivity onResume", t);
+        }
+    }
+
+    /** 单个刷新任务失败时留可见提示，不把异常抛到主线程导致闪退 */
+    private void safe(String tag, Runnable r) {
+        try { r.run(); }
+        catch (Throwable t) {
+            android.util.Log.e("YUegChat", "HomeActivity." + tag, t);
+            try { UiKit.toast(this, tag + " 加载异常，已跳过"); } catch (Throwable ignored) {}
         }
     }
 
@@ -1218,29 +1249,28 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void refreshChatList() {
-        String str;
-        this.chatListLayout.removeAllViews();
-        Cursor lastMessages = DatabaseHelper.getInstance(this).getLastMessages(this.currentAccount);
-        if (lastMessages.getCount() == 0) {
-            this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));
-        }
-        while (lastMessages.moveToNext()) {
-            String string = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
-            String string2 = string.equals(this.currentAccount) ? lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID)) : string;
-            String string3 = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_USERNAME));
-            String string4 = lastMessages.getString(lastMessages.getColumnIndex("content"));
-            long j = lastMessages.getLong(lastMessages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
-            try {
-                str = CryptoUtils.decrypt(string4);
-                if (str.length() > 25) {
-                    str = str.substring(0, 25) + "...";
-                }
-            } catch (Exception unused) {
-                str = "🔒 加密消息";
+        Cursor lastMessages = null;
+        try {
+            this.chatListLayout.removeAllViews();
+            lastMessages = DatabaseHelper.getInstance(this).getLastMessages(this.currentAccount);
+            if (lastMessages.getCount() == 0) {
+                this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));
             }
-            this.chatListLayout.addView(makeContactItem(string3, str, j, string2));
+            while (lastMessages.moveToNext()) {
+                String sender = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
+                String peer = (sender != null && sender.equals(this.currentAccount))
+                        ? lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID)) : sender;
+                String name = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_USERNAME));
+                String stored = lastMessages.getString(lastMessages.getColumnIndex("content"));
+                long ts = lastMessages.getLong(lastMessages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
+                String preview = com.yuegchat.app.utils.MessageCodec.decode(stored);
+                if (preview.length() > 25) preview = preview.substring(0, 25) + "...";
+                this.chatListLayout.addView(makeContactItem(
+                        name == null || name.isEmpty() ? peer : name, preview, ts, peer));
+            }
+        } finally {
+            if (lastMessages != null) try { lastMessages.close(); } catch (Throwable ignored) {}
         }
-        lastMessages.close();
     }
 
     private void refreshFriendsList() {

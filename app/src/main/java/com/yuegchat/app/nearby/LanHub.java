@@ -35,8 +35,11 @@ public final class LanHub {
     private DatagramSocket socket;
     private WifiManager.MulticastLock lock;
     private String account, name;
-    private final Map<String, String> peers = new LinkedHashMap<String, String>(); // ip -> name
-    private final Map<String, Long> seen = new LinkedHashMap<String, Long>();
+    // 接收线程会 put/remove，UI 线程会遍历；用同步 Map + 快照避免 ConcurrentModificationException 闪退
+    private final Map<String, String> peers =
+            java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>()); // ip -> name
+    private final Map<String, Long> seen =
+            java.util.Collections.synchronizedMap(new LinkedHashMap<String, Long>());
 
     public static synchronized LanHub get(Context c) {
         if (instance == null) instance = new LanHub();
@@ -46,7 +49,12 @@ public final class LanHub {
 
     public void setListener(Listener l) { listener = l; }
     public boolean isRunning() { return running; }
-    public Map<String, String> peers() { return peers; }
+    /** 给 UI 线程的安全快照，绝不把内部 Map 直接暴露出去遍历 */
+    public Map<String, String> snapshot() {
+        synchronized (peers) { return new LinkedHashMap<String, String>(peers); }
+    }
+    /** 兼容旧调用，但返回的是副本 */
+    public Map<String, String> peers() { return snapshot(); }
 
     public String localIp() {
         try {
@@ -92,7 +100,8 @@ public final class LanHub {
         socket = null;
         try { if (lock != null && lock.isHeld()) lock.release(); } catch (Throwable ignored) {}
         lock = null;
-        peers.clear(); seen.clear();
+        synchronized (peers) { peers.clear(); }
+        synchronized (seen) { seen.clear(); }
         log("局域网监听已停止");
     }
 
@@ -154,11 +163,17 @@ public final class LanHub {
                 }
                 // 清理 90 秒未见的设备
                 long now = System.currentTimeMillis();
-                java.util.Iterator<Map.Entry<String, Long>> it = seen.entrySet().iterator();
                 boolean dirty = false;
-                while (it.hasNext()) {
-                    Map.Entry<String, Long> e = it.next();
-                    if (now - e.getValue() > 90000L) { it.remove(); peers.remove(e.getKey()); dirty = true; }
+                synchronized (seen) {
+                    java.util.Iterator<Map.Entry<String, Long>> it = seen.entrySet().iterator();
+                    while (it.hasNext()) {
+                        Map.Entry<String, Long> e = it.next();
+                        if (now - e.getValue() > 90000L) {
+                            it.remove();
+                            synchronized (peers) { peers.remove(e.getKey()); }
+                            dirty = true;
+                        }
+                    }
                 }
                 if (dirty) changed();
             } catch (Throwable ignored) {

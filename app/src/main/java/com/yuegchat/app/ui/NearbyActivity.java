@@ -166,13 +166,13 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
     }
 
     private void refresh() {
-        if (lanState == null) return;
+        if (lanState == null || isFinishing() || isDestroyedCompat()) return;
         lanState.setText("状态：" + (lan.isRunning() ? "监听中" : "未启动")
                 + " / 本机 IP：" + lan.localIp() + " / 端口 " + LanHub.PORT
                 + " / 已发现 " + lan.peers().size() + " 台");
         lanPeers.removeAllViews();
         lanIps.clear();
-        for (Map.Entry<String, String> e : lan.peers().entrySet()) {
+        for (Map.Entry<String, String> e : lan.snapshot().entrySet()) {
             final String ip = e.getKey();
             lanIps.add(ip);
             TextView t = UiKit.text(this, "▸ " + e.getValue() + "  (" + ip + ")  点击单独发送",
@@ -217,18 +217,32 @@ public class NearbyActivity extends Activity implements LanHub.Listener, BtHub.L
         while (logBox.getChildCount() > 60) logBox.removeViewAt(0);
     }
 
-    @Override public void onLog(final String s) { h.post(new Runnable() { @Override public void run() { log(s); } }); }
-    @Override public void onPeersChanged() { h.post(new Runnable() { @Override public void run() { refresh(); } }); }
-    @Override public void onChanged() { h.post(new Runnable() { @Override public void run() { refresh(); } }); }
+    @Override public void onLog(final String s) { ui(new Runnable() { @Override public void run() { log(s); } }); }
+    @Override public void onPeersChanged() { ui(new Runnable() { @Override public void run() { refresh(); } }); }
+    @Override public void onChanged() { ui(new Runnable() { @Override public void run() { refresh(); } }); }
     @Override public void onMessage(final String from, final String name, final String text) {
-        h.post(new Runnable() { @Override public void run() { log(name + " (" + from + ") → 我：" + text); } });
+        try { com.yuegchat.app.utils.NotifyHelper.message(this, from, name, text); } catch (Throwable ignored) {}
+        ui(new Runnable() { @Override public void run() { log(name + " (" + from + ") → 我：" + text); } });
     }
     @Override public void onMessage(final String from, final String text) {
-        h.post(new Runnable() { @Override public void run() { log("[蓝牙] " + from + " → 我：" + text); } });
+        try { com.yuegchat.app.utils.NotifyHelper.message(this, from, "[蓝牙] " + from, text); } catch (Throwable ignored) {}
+        ui(new Runnable() { @Override public void run() { log("[蓝牙] " + from + " → 我：" + text); } });
+    }
+
+    private boolean isDestroyedCompat() {
+        return android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed();
+    }
+
+    private boolean alive() { return !isFinishing() && !isDestroyedCompat(); }
+
+    /** 所有后台回调统一走这里，页面已销毁就不再排队 UI 操作 */
+    private void ui(Runnable r) {
+        if (alive()) h.post(r);
     }
 
     @Override protected void onDestroy() {
         super.onDestroy();
         try { lan.setListener(null); bt.setListener(null); } catch (Throwable ignored) {}
+        try { h.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}
     }
 }

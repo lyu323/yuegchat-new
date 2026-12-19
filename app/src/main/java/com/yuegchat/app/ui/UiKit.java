@@ -384,7 +384,7 @@ public final class UiKit {
             vt.setTag("row_value");
             l.addView(vt);
         }
-        if (click != null) l.setOnClickListener(click);
+        if (click != null) { l.setOnClickListener(click); press(l); }
         return l;
     }
 

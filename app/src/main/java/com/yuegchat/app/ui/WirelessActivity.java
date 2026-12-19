@@ -166,6 +166,7 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
     }
 
     private void renderStatus() {
+        if (isFinishing() || (android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
         if (statusBox == null || w == null) return;
         statusBox.removeAllViews();
         try {

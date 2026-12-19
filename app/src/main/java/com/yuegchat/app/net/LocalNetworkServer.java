@@ -76,6 +76,19 @@ public final class LocalNetworkServer {
     public boolean isRunning() { return running; }
     public int peers() { synchronized (conns) { return conns.size(); } }
 
+    /** 给 UI 的在线连接快照（不暴露内部集合） */
+    public java.util.List<String> peerSnapshot() {
+        java.util.List<String> r = new java.util.ArrayList<String>();
+        synchronized (conns) {
+            for (Conn c : conns.values()) {
+                String ip = "?";
+                try { ip = c.socket.getInetAddress().getHostAddress(); } catch (Throwable ignored) {}
+                r.add("▸ " + c.label + " (" + c.id + ")" + (ip.isEmpty() ? "" : "  " + ip));
+            }
+        }
+        return r;
+    }
+
     public static String localIp() {
         try {
             for (Enumeration<NetworkInterface> e = NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
@@ -367,9 +380,14 @@ public final class LocalNetworkServer {
     /** 收到外部发来的消息：落库 + 建好友 + 通知 UI + 转发给其他连接 */
     private void incoming(String from, String nm, String text) {
         ensureRemoteUser(from, nm);
-        try { DatabaseHelper.getInstance(ctx).insertMessage(from, account, text, System.currentTimeMillis(), 1); }
-        catch (Throwable ignored) {}
+        try {
+            // 统一加密落库：旧版直接写明文，聊天页一律 decrypt → 全部显示「🔒 加密消息」
+            DatabaseHelper.getInstance(ctx).insertMessage(from, account,
+                    com.yuegchat.app.utils.MessageCodec.encode(text), System.currentTimeMillis(), 1);
+        } catch (Throwable ignored) {}
         log("◂ 收到 " + nm + " (" + from + ")：" + text);
+        try { com.yuegchat.app.utils.NotifyHelper.message(ctx, from, nm, text); }
+        catch (Throwable ignored) {}
         if (listener != null) listener.onIncoming(from, nm, text);
         broadcast(from, nm, text, "", from);
         changed();
@@ -386,7 +404,8 @@ public final class LocalNetworkServer {
         try {
             DatabaseHelper db = DatabaseHelper.getInstance(ctx);
             if (!db.accountExists(id)) db.insertUser(id, id + "@lan.invalid", nm, "");
-            db.addFriendRequest(account, id, nm);
+            if (!db.friendExists(account, id))
+                db.addFriendRequest(account, id, nm, name == null ? account : name);
         } catch (Throwable ignored) {}
     }
 

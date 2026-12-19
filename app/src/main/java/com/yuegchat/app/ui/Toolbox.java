@@ -183,7 +183,8 @@ public final class Toolbox {
             TextView d = UiKit.text(a,
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
-                  + "邮箱注册、验证码、远程后端与域名同步已关闭。", 12, UiKit.TEXT_SUB);
+                  + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
+                  + "版本 1.0.8-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);
@@ -292,15 +293,23 @@ public final class Toolbox {
         return new File(c.getFilesDir(), "yueg_crash.txt").exists() ? "有记录 · 点击查看" : "无记录";
     }
 
-    private static void dialog(Context c, String title, String body) {
+    private static void dialog(Context c, String title, String body,
+                               final android.content.DialogInterface.OnClickListener clear) {
+        if (c instanceof Activity && ((Activity) c).isFinishing()) return;
         android.widget.ScrollView sv = new android.widget.ScrollView(c);
         sv.setBackgroundColor(UiKit.BG);
         TextView tv = UiKit.text(c, body, 12, UiKit.TEXT_SUB);
         tv.setTextIsSelectable(true);
         tv.setPadding(UiKit.dp(c, 16), UiKit.dp(c, 18), UiKit.dp(c, 16), UiKit.dp(c, 18));
         sv.addView(tv);
-        new AlertDialog.Builder(c).setTitle(title).setView(sv)
-                .setPositiveButton("关闭", null).show();
+        android.app.AlertDialog.Builder b = new AlertDialog.Builder(c).setTitle(title).setView(sv)
+                .setPositiveButton("关闭", null);
+        if (clear != null) b.setNeutralButton("清空", clear);
+        try { b.show(); } catch (Throwable ignored) {}
+    }
+
+    private static void dialog(Context c, String title, String body) {
+        dialog(c, title, body, null);
     }
 
     private static void showDiagnose(final Activity a) {
@@ -323,8 +332,8 @@ public final class Toolbox {
         }, "start-shizuku").start();
     }
 
-    private static void showCrashLog(final Activity a) {
-        File f = new File(a.getFilesDir(), "yueg_crash.txt");
+    public static void showCrashLog(final Activity a) {
+        final File f = new File(a.getFilesDir(), "yueg_crash.txt");
         String s;
         if (!f.exists()) s = "暂无崩溃记录，运行状态良好。";
         else {
@@ -336,7 +345,13 @@ public final class Toolbox {
                 r.close(); s = sb.toString();
             } catch (Throwable t) { s = "读取失败：" + t; }
         }
-        dialog(a, "崩溃日志", s);
+        dialog(a, "崩溃日志", s,
+                new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try { if (f.exists()) f.delete(); } catch (Throwable ignored) {}
+                        UiKit.toast(a, "崩溃日志已清空");
+                    }
+                });
     }
 
     /** 运维脚本库：真正经当前 shell 通道执行，不再只弹「开发中」 */

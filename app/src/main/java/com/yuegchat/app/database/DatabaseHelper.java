@@ -172,18 +172,37 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public boolean addFriendRequest(String str, String str2, String str3) {
-        SQLiteDatabase writableDatabase = getWritableDatabase();
-        ContentValues contentValues = new ContentValues();
-        contentValues.put(COL_USER_ID, str);
-        contentValues.put(COL_FRIEND_ID, str2);
-        contentValues.put(COL_FRIEND_NAME, str3);
-        contentValues.put("status", "accepted");
-        long insert = writableDatabase.insert(TABLE_FRIENDS, null, contentValues);
-        contentValues.put(COL_USER_ID, str2);
-        contentValues.put(COL_FRIEND_ID, str);
-        contentValues.put("status", "accepted");
-        writableDatabase.insert(TABLE_FRIENDS, null, contentValues);
-        return insert != -1;
+        return addFriendRequest(str, str2, str3, "");
+    }
+
+    /** 双向好友：反向行要存「本机名字」，旧版复用 forward 的 friend_name 导致对方列表显示错名 */
+    public boolean addFriendRequest(String me, String friend, String friendName, String myName) {
+        if (me == null || friend == null || me.equals(friend)) return false;
+        SQLiteDatabase db = getWritableDatabase();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(COL_USER_ID, me);
+            cv.put(COL_FRIEND_ID, friend);
+            cv.put(COL_FRIEND_NAME, friendName == null ? friend : friendName);
+            cv.put("status", "accepted");
+            long r = db.insertWithOnConflict(TABLE_FRIENDS, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            cv.put(COL_USER_ID, friend);
+            cv.put(COL_FRIEND_ID, me);
+            cv.put(COL_FRIEND_NAME, myName == null || myName.isEmpty() ? me : myName);
+            db.insertWithOnConflict(TABLE_FRIENDS, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            return r != -1;
+        } catch (Throwable t) { return false; }
+    }
+
+    public boolean friendExists(String me, String friend) {
+        Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM friends WHERE user_id=? AND friend_id=? LIMIT 1",
+                    new String[]{me, friend});
+            return c.moveToFirst();
+        } catch (Throwable t) { return false; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
     }
 
     public Cursor getFriends(String str) {

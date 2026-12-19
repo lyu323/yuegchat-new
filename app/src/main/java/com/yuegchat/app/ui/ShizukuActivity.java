@@ -138,6 +138,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
     }
 
     private void renderStatus() {
+        if (isFinishing() || (android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed())) return;
         if (statusBox == null) return;
         statusBox.removeAllViews();
         try {
