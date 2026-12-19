@@ -37,8 +37,8 @@ import java.util.List;
  */
 public final class GlassKit {
 
-    public static final int CLASSIC = 0, FROST = 1, LIQUID = 2, DYNAMIC = 3;
-    public static final int MODE_COUNT = 4;
+    public static final int CLASSIC = 0, FROST = 1, LIQUID = 2, DYNAMIC = 3, AURORA = 4;
+    public static final int MODE_COUNT = 5;
 
     private static final String KEY = "glass_mode";
     private static final List<WeakReference<FrostDrawable>> LIVE =
@@ -63,6 +63,7 @@ public final class GlassKit {
             case FROST: return "毛玻璃";
             case LIQUID: return "液态动态玻璃";
             case DYNAMIC: return "动态特效";
+            case AURORA: return "极光流光";
             default: return "经典霓虹";
         }
     }
@@ -167,15 +168,22 @@ public final class GlassKit {
             Object tag = v.getTag(com.yuegchat.app.R.id.glass_tag);
             if (tag instanceof FrostDrawable) {
                 ((FrostDrawable) tag).configure(c, mode(c), animated(c));
+                // 切主题后底层也同步淡化到位，避免残留上一档的不透明底色
+                android.graphics.drawable.Drawable bg = v.getBackground();
+                if (bg instanceof android.graphics.drawable.LayerDrawable) {
+                    try { ((android.graphics.drawable.LayerDrawable) bg).getDrawable(0)
+                            .setAlpha(fadeAlpha(mode(c))); } catch (Throwable ignored) {}
+                }
                 return false;
             }
-            android.graphics.drawable.Drawable old = v.getBackground();
+            android.graphics.drawable.Drawable oldBg = v.getBackground();
+            // 关键修复：旧版把「不透明原背景」原样放进 LayerDrawable 第一层再叠玻璃，
+            // 下层内容被实色挡死 → 资料页/抽屉看起来和图二那种透明玻璃完全不一样。
+            // 现在先把原背景淡化成半透明副本，再叠玻璃层，背后内容真正透得出来。
+            android.graphics.drawable.Drawable faded = fadeCopy(oldBg, mode(c));
             FrostDrawable glass = new FrostDrawable(c, mode(c), 16, animated(c));
-            android.graphics.drawable.LayerDrawable layer;
-            if (old != null) layer = new android.graphics.drawable.LayerDrawable(
-                    new android.graphics.drawable.Drawable[]{old, glass});
-            else layer = new android.graphics.drawable.LayerDrawable(
-                    new android.graphics.drawable.Drawable[]{glass});
+            android.graphics.drawable.LayerDrawable layer = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{faded, glass});
             // 不手动 setBounds：View.setBackground 会按自身尺寸 (0,0,w,h) 设置，
             // 传父坐标系的 left/top 会让玻璃层整体偏移，看起来像「没生效」
             v.setBackground(layer);
@@ -183,6 +191,29 @@ public final class GlassKit {
             register(glass);
             return true;
         } catch (Throwable t) { return false; }
+    }
+
+    /** 原背景淡化强度：模式越「动态」越透，保证下层内容可见 */
+    private static int fadeAlpha(int m) {
+        if (m == FROST) return 0x72;
+        if (m == LIQUID) return 0x5E;
+        if (m == DYNAMIC) return 0x54;
+        return 0x48;   // 极光流光
+    }
+
+    /** 生成半透明副本，不修改页面自己持有的原 drawable（避免污染复用对象） */
+    private static android.graphics.drawable.Drawable fadeCopy(
+            android.graphics.drawable.Drawable src, int m) {
+        if (src == null) return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
+        try {
+            android.graphics.drawable.Drawable.ConstantState cs = src.getConstantState();
+            android.graphics.drawable.Drawable d = cs == null ? src.mutate() : cs.newDrawable();
+            d.setAlpha(fadeAlpha(m));
+            return d;
+        } catch (Throwable t) {
+            try { android.graphics.drawable.Drawable d = src.mutate(); d.setAlpha(fadeAlpha(m)); return d; }
+            catch (Throwable t2) { return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); }
+        }
     }
 
     /** 切主题后让所有现存叠层立即重新着色，无需 recreate 页面 */
@@ -220,7 +251,7 @@ public final class GlassKit {
         void configure(Context c, int m, boolean anim) {
             this.mode = m;
             this.accent = UiKit.accent(c);
-            this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : 1.45f);
+            this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : m == DYNAMIC ? 1.45f : 1.75f);
             if (anim && !released) start(); else stop();
             invalidateSelf();
         }
@@ -229,7 +260,7 @@ public final class GlassKit {
             if (animator != null) return;
             animate = true;
             animator = ValueAnimator.ofFloat(0f, 1f);
-            animator.setDuration(mode == DYNAMIC ? 3600L : 5600L);
+            animator.setDuration(mode == DYNAMIC ? 3600L : mode == AURORA ? 4400L : 5600L);
             animator.setRepeatCount(ValueAnimator.INFINITE);
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
@@ -270,28 +301,48 @@ public final class GlassKit {
 
             // 底层：半透明暗色渐变（毛玻璃"雾化"感）
             int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
-            int base = mode == FROST ? 0xE2141A26 : 0xD6121A2E;
-            // 强度越高雾化越明显：从「淡淡一层」到「明显半透明玻璃」
-            int mist = (int) (0x38 + 0x30 * strength);
+            // 1.0.28：底色改半透明（旧版 0xE2/0xD6 几乎实色，挡死下层 → 没有玻璃感）
+            int base = mode == FROST ? 0x92141A26 : 0x84121A2E;
+            int mist = (int) (0x18 + 0x20 * strength);
             fill.setShader(new LinearGradient(0, 0, w, h,
-                    Color.argb(Math.min(0xC8, mist + 0x40), 0x16, 0x1D, 0x2E),
+                    Color.argb(Math.min(0xA0, mist + 0x2C), 0x16, 0x1D, 0x2E),
                     base, Shader.TileMode.CLAMP));
             canvas.drawRect(rect, fill);
             fill.setShader(null);
 
             float t = phase * (float) (Math.PI * 2);
-            if (mode == LIQUID || mode == DYNAMIC) {
-                // 液态光斑：三枚 RadialGradient 沿不同相位漂移
-                for (int i = 0; i < 3; i++) {
+            if (mode == LIQUID || mode == DYNAMIC || mode == AURORA) {
+                // 液态光斑：沿不同相位漂移；极光档用多色相循环，观感更丰富但不脏
+                int count = mode == AURORA ? 4 : 3;
+                for (int i = 0; i < count; i++) {
                     float px = w * (0.5f + 0.36f * (float) Math.cos(t + i * 2.1f));
                     float py = h * (0.5f + 0.42f * (float) Math.sin(t * (i == 1 ? 1.3f : 0.8f) + i));
                     float rad = Math.max(w, h) * (0.34f + 0.06f * (float) Math.sin(t + i));
+                    int cr, cg, cb;
+                    if (mode == AURORA) {
+                        float hue = (phase * 360f + i * 85f) % 360f;
+                        int hsv = Color.HSVToColor(0xFF, new float[]{hue, 0.42f, 1f});
+                        cr = Color.red(hsv); cg = Color.green(hsv); cb = Color.blue(hsv);
+                    } else {
+                        // 混入冷白减少暖色主题下的棕黄浑浊块，观感更接近图二的清透玻璃
+                        cr = (ar + 0xE8) / 2; cg = (ag + 0xF4) / 2; cb = (ab + 0xFF) / 2;
+                    }
                     blob.setShader(new RadialGradient(px, py, rad,
-                            Color.argb((int) ((i == 0 ? 58 : 34) * strength), ar, ag, ab),
+                            Color.argb((int) ((i == 0 ? 46 : 28) * strength), cr, cg, cb),
                             Color.TRANSPARENT, Shader.TileMode.CLAMP));
                     canvas.drawRect(rect, blob);
                 }
                 blob.setShader(null);
+            }
+            if (mode == AURORA) {
+                // 极光流光：三条斜向渐变光带缓慢横移
+                for (int i = 0; i < 3; i++) {
+                    float off = w * ((phase + i * 0.33f) % 1f) - w * 0.25f;
+                    band.setShader(new LinearGradient(off - w * 0.18f, 0, off + w * 0.18f, h,
+                            Color.TRANSPARENT, Color.argb(20, ar, ag, ab), Shader.TileMode.CLAMP));
+                    canvas.drawRect(rect, band);
+                }
+                band.setShader(null);
             }
             if (mode == DYNAMIC) {
                 // 流动光带 + 扫描线（叠加而非重绘整屏）

@@ -35,9 +35,25 @@ public final class RustCore {
         try { return coreCheckNative(); } catch (Throwable t) { return -1; }
     }
 
+    /**
+     * 1.0.28：跟随当前主题强调色。
+     * 旧版直接返回 Rust 侧写死的 palette::ACCENT（青色），于是切到琥珀橙/樱粉等配色时，
+     * 抽屉、CyberDialog、账户设置仍画青色，与其余页面的橙色图标混在一起 —— 反馈的
+     * 「图一效果有部分不美观」正是这处色源不统一。Rust 色板保留为 so 未加载时的兜底。
+     */
     public static int accent() {
+        try {
+            android.app.Application app = com.yuegchat.app.App.app();
+            if (app != null) return com.yuegchat.app.ui.UiKit.accent(app);
+        } catch (Throwable ignored) {}
         if (!ready) return 0xFF00E5FF;
         try { return accentNative(); } catch (Throwable t) { return 0xFF00E5FF; }
+    }
+
+    /** 显式 Context 版本，供页面内精确取色 */
+    public static int accent(android.content.Context c) {
+        try { return com.yuegchat.app.ui.UiKit.accent(c); } catch (Throwable ignored) {}
+        return accent();
     }
 
     /** SHA-256（hex）；so 缺失时用 JCE 兜底 */

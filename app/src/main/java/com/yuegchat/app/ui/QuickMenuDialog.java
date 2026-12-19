@@ -50,13 +50,19 @@ public final class QuickMenuDialog {
         try { dismiss(a); } catch (Throwable ignored) {}
         try {
             View root = LayoutInflater.from(a).inflate(R.layout.popup_quick_menu, null);
+            // 1.0.28：顶线渐变跟随主题（旧版是写死的青紫，换配色后割裂）
+            try {
+                View line = root.findViewById(R.id.popup_top_line);
+                if (line != null) line.setBackground(UiKit.gradient(
+                        UiKit.accent(a), UiKit.PURPLE, 0, a));
+            } catch (Throwable ignored) {}
             LinearLayout box = XmlUi.v(root, R.id.popup_items);
             final String[] labels = Actions.labels();
             final String[] subs = Actions.subs();
             final String[] icons = Actions.icons();
             final int ink = UiKit.accent(a);
             final int faint = UiKit.C_868FB8;
-            int dp24 = UiKit.dp(a, 24), dp14 = UiKit.dp(a, 14);
+            int dp24 = UiKit.dp(a, 20), dp14 = UiKit.dp(a, 12);
 
             for (int i = 0; i < labels.length; i++) {
                 final int idx = i;
@@ -87,7 +93,7 @@ public final class QuickMenuDialog {
                     View sep = new View(a);
                     sep.setBackgroundColor(UiKit.C_1E2838);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, UiKit.dp(a, 1)));
-                    lp.leftMargin = UiKit.dp(a, 16); lp.rightMargin = UiKit.dp(a, 16);
+                    lp.leftMargin = UiKit.dp(a, 13); lp.rightMargin = UiKit.dp(a, 13);
                     box.addView(sep, lp);
                 }
             }
@@ -112,7 +118,8 @@ public final class QuickMenuDialog {
             });
 
             int w = a.getResources().getDisplayMetrics().widthPixels;
-            int width = Math.min((int) (w * 0.78f), UiKit.dp(a, 310));
+            // 1.0.28：宽度收到 0.64 屏 / 252dp，配合行高压缩，不再「沾满屏幕」
+            int width = Math.min((int) (w * 0.64f), UiKit.dp(a, 252));
             try { pw.setWidth(width); } catch (Throwable ignored) {}
 
             int xOff = anchor == null ? -UiKit.dp(a, 12) : -UiKit.dp(a, 6);

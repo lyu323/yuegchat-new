@@ -99,7 +99,7 @@ public final class UiKit {
     public static int C_FFFFFF = 0xFFFFFFFF;
 
     /** 按主题色档位刷新主色，设置中心切换后调用（随后 recreate 当前页） */
-    public static final int ACCENT_COUNT = 6;
+    public static final int ACCENT_COUNT = 10;
     public static final int RADIUS_COUNT = 4;
 
     public static void applyTheme(Context c) {
@@ -174,11 +174,18 @@ public final class UiKit {
             C_2200E5FF = 0x2269F0AE;
             C_7C4DFF = 0xFF00B0FF;
             C_6600E5FF = 0x6669F0AE;
-        } else if (a == 3 || a == 4 || a == 5) {
-            int main, bright, dim, grad;
-            if (a == 3) { main = 0xFFFF80AB; bright = 0xFFFFB2C6; dim = 0xFFFF4081; grad = 0xFFFF9100; } // 樱粉
-            else if (a == 4) { main = 0xFFFFB74D; bright = 0xFFFFD54F; dim = 0xFFFF9100; grad = 0xFFFF5252; } // 琥珀橙
-            else { main = 0xFF40C4FF; bright = 0xFF80D8FF; dim = 0xFF00B0FF; grad = 0xFF7C4DFF; } // 冰蓝
+        } else if (a >= 3) {
+            // 1.0.28：色板数据化，新增 4 套配色无需再堆 if/else
+            int[] mains = {0xFFFF80AB, 0xFFFFB74D, 0xFF40C4FF, 0xFFDCE775,
+                           0xFFF48FB1, 0xFF9575CD, 0xFFFF8A80};
+            int[] brights = {0xFFFFB2C6, 0xFFFFD54F, 0xFF80D8FF, 0xFFF0F4C3,
+                             0xFFFFCDD2, 0xFFD1C4E9, 0xFFFFCDD2};
+            int[] dims = {0xFFFF4081, 0xFFFF9100, 0xFF00B0FF, 0xFFCDDC39,
+                          0xFFEC407A, 0xFF7E57C2, 0xFFFF5252};
+            int[] grads = {0xFFFF9100, 0xFFFF5252, 0xFF7C4DFF, 0xFF7C4DFF,
+                           0xFFFF9100, 0xFF40C4FF, 0xFFFF9100};
+            int k = Math.min(a - 3, mains.length - 1);
+            int main = mains[k], bright = brights[k], dim = dims[k], grad = grads[k];
             C_00E5FF = main; C_00F0FF = bright; C_00D8C6 = dim;
             C_3300E5FF = (0x33000000) | (main & 0xFFFFFF);
             C_1A00E5FF = (0x1A000000) | (main & 0xFFFFFF);
@@ -188,7 +195,7 @@ public final class UiKit {
             C_7C4DFF = grad;
         }
         CYAN = C_00D8C6; CYAN_BRIGHT = C_00E5FF; PURPLE = C_7C4DFF;
-        BLUE = (a == 1) ? 0xFFFF9100 : (a == 3 ? 0xFFFF5252 : 0xFF297BFF);
+        BLUE = (a == 1) ? 0xFFFF9100 : ((a == 3 || a == 9) ? 0xFFFF5252 : 0xFF297BFF);
         try { Icons.clearCache(); } catch (Throwable ignored) {}
         // 1.0.26：主题/强调色/动效变更后，所有现存玻璃叠层同步换色与重绘
         try { GlassKit.onThemeChanged(c); } catch (Throwable ignored) {}
@@ -226,6 +233,10 @@ public final class UiKit {
             case 3: return 0xFFFF4081;
             case 4: return 0xFFFF9100;
             case 5: return 0xFF00B0FF;
+            case 6: return 0xFFCDDC39;
+            case 7: return 0xFFF48FB1;
+            case 8: return 0xFF7E57C2;
+            case 9: return 0xFFFF5252;
             default: return 0xFF00D8C6;
         }
     }
@@ -238,6 +249,10 @@ public final class UiKit {
             case 3: return 0xFFFF80AB;
             case 4: return 0xFFFFB74D;
             case 5: return 0xFF40C4FF;
+            case 6: return 0xFFE6EE9C;
+            case 7: return 0xFFFFCDD2;
+            case 8: return 0xFFB39DDB;
+            case 9: return 0xFFFF8A80;
             default: return CYAN_BRIGHT;
         }
     }
@@ -250,6 +265,10 @@ public final class UiKit {
             case 3: return "樱花粉";
             case 4: return "琥珀橙";
             case 5: return "冰川蓝";
+            case 6: return "青柠黄";
+            case 7: return "玫瑰金";
+            case 8: return "深空紫";
+            case 9: return "烈焰红";
             default: return "赛博青蓝";
         }
     }
@@ -294,20 +313,45 @@ public final class UiKit {
         } catch (Throwable ignored) {}
     }
 
-    /** 递归把字号档位应用到整棵视图树 */
+    /**
+     * 递归把字号档位应用到整棵视图树（1.0.28 幂等重写）。
+     *
+     * 旧实现 t.setTextSize(t.getTextSize() * s) 是累乘：全局外观引擎每 220ms 布局回调
+     * 调一次就再乘一次，点几下字号指数级放大到占满屏幕；且 s==1.0 时直接 return，
+     * 调回「小/标准」也恢复不了，只能杀进程重开 —— 就是用户反馈的那个问题。
+     *
+     * 现在用 tag 保存「原始字号 + 上次应用值」，每次基于原始值计算目标值，
+     * 只在偏差超过阈值时才 setTextSize（避免无谓触发 layout 形成正反馈）；
+     * 标准档 s=1.0 会把字号恢复到原始值。外部代码主动改字号时自动重设基准。
+     */
     public static void applyTextScale(Context c, View root) {
+        if (root == null) return;
         float s = textScale(c);
-        if (s == 1.0f || root == null) return;
-        try {
-            if (root instanceof TextView) {
-                TextView t = (TextView) root;
-                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, t.getTextSize() * s);
+        try { scaleTree(root, s, new int[]{0}); } catch (Throwable ignored) {}
+    }
+
+    private static void scaleTree(View v, float s, int[] budget) {
+        if (v == null || budget[0]++ > 1600) return;
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            float cur = t.getTextSize();
+            float base = cur, last = cur;
+            Object tag = t.getTag(R.id.uiengine_tag);
+            if (tag instanceof float[]) { base = ((float[]) tag)[0]; last = ((float[]) tag)[1]; }
+            // 页面代码自己改过字号（非本引擎所为）→ 以当前值反推新基准
+            if (Math.abs(cur - last) > 1.5f) base = cur / (s == 0f ? 1f : s);
+            float target = base * s;
+            if (Math.abs(cur - target) > 0.5f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, target);
+            // 只有基准/目标变化时才写 tag，避免每次 220ms 扫描为整树 TextView 造新数组
+            if (!(tag instanceof float[])
+                    || ((float[]) tag)[0] != base || ((float[]) tag)[1] != target) {
+                t.setTag(R.id.uiengine_tag, new float[]{base, target});
             }
-            if (root instanceof ViewGroup) {
-                ViewGroup g = (ViewGroup) root;
-                for (int i = 0; i < g.getChildCount(); i++) applyTextScale(c, g.getChildAt(i));
-            }
-        } catch (Throwable ignored) {}
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) scaleTree(g.getChildAt(i), s, budget);
+        }
     }
 
     public static GradientDrawable round(int color, int radiusDp, Context c) {
