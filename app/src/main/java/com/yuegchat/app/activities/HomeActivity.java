@@ -75,6 +75,16 @@ public class HomeActivity extends BaseActivity {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         UiKit.applyImmersive(this);
+        // 点击通知直达对应会话（避免只回消息页还要再点一次）
+        try {
+            String openPeer = getIntent().getStringExtra("open_peer");
+            if (openPeer != null && !openPeer.isEmpty()) {
+                getIntent().removeExtra("open_peer");
+                Intent chat = new Intent(this, ChatActivity.class);
+                chat.putExtra(DatabaseHelper.COL_FRIEND_ID, openPeer);
+                com.yuegchat.app.core.Router.start(this, chat);
+            }
+        } catch (Throwable ignored) {}
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
@@ -181,6 +191,8 @@ public class HomeActivity extends BaseActivity {
     @Override // androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onResume() {
         super.onResume();
+        // 1.0.23：首页真正起来 → 启动阶段结束、失败计数清零、关闭降级
+        try { com.yuegchat.app.core.StartupGuard.markReady(this); } catch (Throwable ignored) {}
         try { UiKit.applyTheme(this); } catch (Throwable ignored) {}
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();

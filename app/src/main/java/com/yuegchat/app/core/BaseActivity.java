@@ -15,6 +15,10 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // 应用锁启用后防截屏 / 最近任务缩略图泄露（钱包、密钥、聊天均受益）
+        try { if (com.yuegchat.app.utils.AppLock.secureFlag(this))
+                getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                        android.view.WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable ignored) {}
         try { UiKit.applyImmersive(this); } catch (Throwable t) { AppLog.e("BaseActivity.immersive", t); }
         try { UiKit.applyTheme(this); } catch (Throwable t) { AppLog.e("BaseActivity.theme", t); }
         RefreshBus.register(this);

@@ -1,0 +1,104 @@
+package com.yuegchat.app.utils;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Base64;
+
+import com.yuegchat.app.core.RustCore;
+
+import java.security.SecureRandom;
+
+/**
+ * X25519 密钥协商（1.0.23）：双方只交换「公钥」，各自用私钥算同一共享密钥，
+ * 再经 HKDF-SHA256 与规范化会话上下文派生会话密钥，交给 SECURE3 认证密文使用。
+ *
+ * 相比旧版「二维码直接传会话密钥」：
+ *   · 传输中不再出现密钥本身，截获公钥无法推导共享密钥
+ *   · 双方 SAS 短认证串人工比对，防中间人替换公钥
+ *   · 私钥仅在本机，以设备主密钥 YG2 加密落盘
+ *   · 仍可配合 SecureSession.rotate() 做 HKDF 密钥链前向保密
+ */
+public final class YuegKeyExchange {
+
+    public static final String PREFIX = "YUEGXPK:";
+    private static final String PREF = "yuegchat_x25519";
+    private static final String K_SK = "sk_sealed";
+    private static final String K_PK = "pk_hex";
+    private static final String INFO = "yuegchat/x25519/v4";
+
+    private YuegKeyExchange() {}
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
+
+    /** 32 字节私钥 hex（解密后）；首次调用自动生成并加密落盘 */
+    public static String secretHex(Context c) {
+        String sealed = prefs(c).getString(K_SK, "");
+        if (sealed != null && sealed.startsWith(CryptoUtils.PREFIX)) {
+            try { return CryptoUtils.decrypt(sealed); } catch (Throwable ignored) {}
+        }
+        if (sealed != null && sealed.length() == 64) return sealed;   // 极旧数据兼容
+        byte[] b = new byte[32];
+        new SecureRandom().nextBytes(b);
+        StringBuilder h = new StringBuilder(64);
+        for (byte x : b) h.append(String.format("%02x", x & 0xff));
+        String hex = h.toString();
+        try { sealed = CryptoUtils.encrypt(hex); } catch (Throwable t) { sealed = hex; }
+        prefs(c).edit().putString(K_SK, sealed).commit();
+        return hex;
+    }
+
+    /** 本机公钥 hex（64 位） */
+    public static String publicHex(Context c) {
+        String pk = prefs(c).getString(K_PK, "");
+        if (pk != null && pk.length() == 64 && isHex(pk)) return pk;
+        pk = RustCore.x25519Public(secretHex(c));
+        if (pk.length() == 64) prefs(c).edit().putString(K_PK, pk).commit();
+        return pk;
+    }
+
+    /** 交换载荷：YUEGXPK:账号:公钥hex（可二维码/复制，不含密钥） */
+    public static String payload(Context c, String account) {
+        return PREFIX + (account == null ? "" : account) + ":" + publicHex(c);
+    }
+
+    public static class Result {
+        public String peer = "", sessionKey = "", sas = "", fingerprint = "", error = "";
+        public boolean valid() { return error.isEmpty() && !peer.isEmpty() && !sessionKey.isEmpty(); }
+    }
+
+    /** 导入对端公钥并派生会话密钥；任何字段异常都返回 error，不抛异常 */
+    public static Result agree(Context c, String me, String payload) {
+        Result r = new Result();
+        if (payload == null || !payload.startsWith(PREFIX)) { r.error = "不是 YUEGXPK 公钥码"; return r; }
+        String[] a = payload.split(":", 3);
+        if (a.length < 3 || a[1].isEmpty() || a[2].length() != 64 || !isHex(a[2])) {
+            r.error = "公钥码格式不正确"; return r;
+        }
+        r.peer = a[1];
+        if (r.peer.equals(me)) { r.error = "不能与自己协商"; return r; }
+        String shared = RustCore.x25519Shared(secretHex(c), a[2]);
+        if (shared.length() != 64) { r.error = "Rust 核心不可用或未加载"; return r; }
+        try {
+            byte[] salt = RustCore.canonical(me, r.peer).getBytes("UTF-8");
+            byte[] k = CryptoUtils.deriveKey(shared, salt, INFO);
+            r.sessionKey = Base64.encodeToString(k, Base64.URL_SAFE | Base64.NO_WRAP);
+            r.fingerprint = SecureSession.fingerprint(r.sessionKey);
+            String sasHex = RustCore.sha256Hex(shared + "|" + RustCore.canonical(me, r.peer));
+            long v = sasHex.length() >= 8 ? Long.parseLong(sasHex.substring(0, 8), 16) % 1000000L : 0;
+            r.sas = String.format(java.util.Locale.US, "%06d", v);
+            // 与手工导入同一存储口径：会话密钥由设备主密钥加密落盘
+            SecureSession.importKeyEx(c, r.peer, r.sessionKey);
+        } catch (Throwable t) { r.error = "派生会话密钥失败"; }
+        return r;
+    }
+
+    private static boolean isHex(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+        }
+        return true;
+    }
+}

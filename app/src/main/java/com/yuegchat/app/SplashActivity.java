@@ -48,7 +48,9 @@ public class SplashActivity extends AppCompatActivity {
         getWindow().getDecorView().setSystemUiVisibility(1028);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
 
-        boolean anim = UiKit.animation(this);
+        // 1.0.23：启动阶段降级（看门狗发现主线程阻塞 / 连续启动失败安全模式）时跳过重动画
+        boolean degraded = com.yuegchat.app.core.StartupGuard.degraded();
+        boolean anim = UiKit.animation(this) && !degraded;
         int accent = UiKit.accent(this);
 
         rootLayout = new FrameLayout(this);
@@ -56,7 +58,7 @@ public class SplashActivity extends AppCompatActivity {
                 new int[]{UiKit.C_080A14, UiKit.C_0F1A2B, UiKit.C_0A0E17});
         rootLayout.setBackground(bg);
 
-        cyber = new Cyber3DView(this, accent, anim);
+        cyber = new Cyber3DView(this, accent, anim, degraded);
         rootLayout.addView(cyber, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout center = new LinearLayout(this);
@@ -120,13 +122,22 @@ public class SplashActivity extends AppCompatActivity {
         center.addView(bar, bp);
 
         setContentView(rootLayout);
+        // 点击任意处可立即跳过，不必等满动画；低端机/降级时只留 700ms
+        rootLayout.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { goHome(); }
+        });
         goRunnable = new Runnable() {
             @Override public void run() { goHome(); }
         };
-        handler.postDelayed(goRunnable, 3000L);
+        handler.postDelayed(goRunnable, degraded ? 700L : 1800L);
     }
 
+    private boolean gone = false;
+
     private void goHome() {
+        if (gone || isFinishing()) return;   // 幂等：点击跳过与定时任务不会重复 startActivity
+        gone = true;
+        try { handler.removeCallbacks(goRunnable); } catch (Throwable ignored) {}
         Intent intent;
         if (SessionManager.getInstance(this).isLoggedIn()) intent = new Intent(this, HomeActivity.class);
         else intent = new Intent(this, LoginActivity.class);
@@ -159,12 +170,14 @@ public class SplashActivity extends AppCompatActivity {
         private float phase = 0f;
         private ValueAnimator animator;
         private float[][] stars;
-        private static final int STAR_COUNT = 46;
+        private static int STAR_COUNT = 46;
 
-        Cyber3DView(Context c, int accent, boolean animate) {
+        Cyber3DView(Context c, int accent, boolean animate, boolean lite) {
             super(c);
             this.accent = accent;
             this.animate = animate;
+            int count = lite ? 18 : 46;   // 降级时减少粒子与网格开销
+            STAR_COUNT = count;
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(2.2f);
             dot.setStyle(Paint.Style.FILL);
@@ -253,7 +266,7 @@ public class SplashActivity extends AppCompatActivity {
             int c = accent & 0x00FFFFFF | 0x2A000000;
             line.setColor(c);
             line.setStrokeWidth(1.0f);
-            float span = w * 1.5f, step = dp(42);
+            float span = w * 1.5f, step = dp(STAR_COUNT <= 20 ? 64 : 42);
             for (float x = -span; x <= span; x += step) {
                 canvas.drawLine(cx + x, baseY - span, cx + x, baseY + span, line);
             }

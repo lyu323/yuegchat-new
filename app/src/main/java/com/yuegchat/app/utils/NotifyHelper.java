@@ -38,6 +38,7 @@ public final class NotifyHelper {
             int id = (from == null ? "lan" : from).hashCode() & 0x7fffffff;
             Intent i = new Intent(c, HomeActivity.class);
             i.putExtra("tab", 0);
+            i.putExtra("open_peer", from == null ? "" : from);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;

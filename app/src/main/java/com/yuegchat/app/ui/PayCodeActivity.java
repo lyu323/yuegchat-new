@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import com.yuegchat.app.utils.ProfileStore;
 import com.yuegchat.app.utils.QRCodeGenerator;
+import com.yuegchat.app.utils.WalletStore;
 import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.core.BaseActivity;
 
@@ -37,7 +38,7 @@ public class PayCodeActivity extends BaseActivity {
         setContentView(sv);
 
         box.addView(UiKit.header(this, "收付款",
-                "离线收款信息码 · 只编码文本，不联网、不结算",
+                "YUEGPAY2 签名收款码 · 10 分钟有效 · 不联网、不结算",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PayCodeActivity.this); } }));
 
         box.addView(UiKit.iconRow(this, "生成收款码", "填写金额与备注，生成标准 QR 码", "生成",
@@ -73,7 +74,8 @@ public class PayCodeActivity extends BaseActivity {
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 收款码内容为 YUEGPAY:账号:金额:备注:时间戳，任意扫码器可读\n"
+                "· 收款码为 YUEGPAY2:账号:金额:备注:时间戳:过期:nonce:HMAC，HMAC 防篡改\n"
+              + "· 10 分钟有效，过期或改金额都会验签失败；旧 YUEGPAY 码仍兼容\n"
               + "· 本地版没有支付与结算后端，不会产生真实资金往来\n"
               + "· 想跨设备传递文本请用「联网服务」或「近场通信」", 11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
@@ -108,7 +110,9 @@ public class PayCodeActivity extends BaseActivity {
     }
 
     private void show(String amount, String note) {
-        current = "YUEGPAY:" + account + ":" + amount + ":" + note + ":" + System.currentTimeMillis();
+        long fen = WalletStore.parseYuan(amount);
+        current = fen > 0 ? WalletStore.payCode2(account, fen, note)
+                : WalletStore.payCode2(account, 0, note);
         qrBox.removeAllViews();
         try {
             int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
@@ -121,7 +125,8 @@ public class PayCodeActivity extends BaseActivity {
         } catch (Throwable t) {
             qrBox.addView(UiKit.text(this, "生成失败：" + t, 12, UiKit.DANGER));
         }
-        caption.setText(ProfileStore.displayName(this, account) + " 收款 ¥" + amount + " · " + note);
+        caption.setText(ProfileStore.displayName(this, account) + " 收款 ¥" + amount + " · " + note
+                + "\n· 签名码 · 10 分钟内有效");
         contentView.setText(current);
     }
 

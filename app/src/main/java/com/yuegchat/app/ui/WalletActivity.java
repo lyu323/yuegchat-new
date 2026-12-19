@@ -24,6 +24,8 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
     private LinearLayout box, billBox;
     private TextView tvBalance, tvPoints, tvIn, tvOut, tvCount;
     private WalletStore ws;
+    private String filterKind = "全部";
+    private TextView tvFilter;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,6 +35,7 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 "本机记账 · 充值/转账为离线信息交换，不产生真实资金往来");
         box = s.box;
         RefreshBus.register(this);
+        com.yuegchat.app.utils.AppLock.guard(this);
         build();
     }
 
@@ -83,14 +86,49 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 } }));
         box.addView(UiKit.iconRow(this, "奖励入账", "本地奖励 1.00 元 + 10 积分（演示流水）", "领取",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    if (ws.transact(WalletStore.KIND_GIFT, 100, "", "每日奖励", "本地奖励", null)
-                            && ws.addPoints(10)) { UiKit.toast(WalletActivity.this, "奖励已入账"); }
-                    else UiKit.toast(WalletActivity.this, "领取失败");
+                    com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, 0,
+                            "领取奖励", new Runnable() { @Override public void run() {
+                        if (ws.transact(WalletStore.KIND_GIFT, 100, "", "每日奖励", "本地奖励", null)
+                                && ws.addPoints(10)) UiKit.toast(WalletActivity.this, "奖励已入账");
+                        else UiKit.toast(WalletActivity.this, "领取失败");
+                        refresh();
+                    }});
                 } }));
+
+        box.addView(UiKit.section(this, "钱包安全"));
+        box.addView(UiKit.iconRow(this, "支付口令与限额", "PBKDF2 口令 · 单笔 / 日累计限额 · 错误冷却",
+                com.yuegchat.app.utils.WalletSecurity.pinEnabled(this) ? "已启用" : "未启用",
+                new View.OnClickListener() { @Override public void onClick(View v) { securityDialog(); } }));
+        box.addView(UiKit.iconRow(this, "导出账单", "最近 200 笔 JSON 复制到剪贴板", "导出",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.copy(WalletActivity.this, "钱包账单", ws.exportBillsJson());
+                } }));
+        box.addView(UiKit.iconRow(this, "红冲最近一笔", "生成反向流水冲正，原账单保留可追溯", "红冲",
+                new View.OnClickListener() { @Override public void onClick(View v) { reverseLast(); } }));
 
         box.addView(UiKit.section(this, "账单明细"));
         tvCount = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
         box.addView(tvCount);
+        tvFilter = UiKit.text(this, "", 11, UiKit.C_00E5FF);
+        box.addView(tvFilter);
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        String[] ks = {"全部", "充值", "转账", "消费", "收款"};
+        for (final String k : ks) {
+            TextView t = UiKit.text(this, k, 11, UiKit.C_00E5FF);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(UiKit.round(UiKit.C_1C2333, 8, this));
+            t.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 8), UiKit.dp(this, 4), UiKit.dp(this, 8));
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(0, -2, 1f);
+            flp.setMargins(UiKit.dp(this, 2), UiKit.dp(this, 8), UiKit.dp(this, 2), UiKit.dp(this, 4));
+            t.setLayoutParams(flp);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { filterKind = k; refresh(); }
+            });
+            UiKit.press(t);
+            filters.addView(t);
+        }
+        box.addView(filters);
         billBox = new LinearLayout(this);
         billBox.setOrientation(LinearLayout.VERTICAL);
         box.addView(billBox);
@@ -128,9 +166,11 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         tvPoints.setText("积分 " + ws.points());
         tvIn.setText("累计收入\n¥" + WalletStore.yuan(ws.totalIn()));
         tvOut.setText("累计支出\n¥" + WalletStore.yuan(ws.totalOut()));
-        tvCount.setText("共 " + ws.billCount() + " 笔 · 最近 20 笔");
+        tvCount.setText("共 " + ws.billCount() + " 笔 · 当前筛选「" + filterKind + "」");
+        if (tvFilter != null) tvFilter.setText(ws.statsText()
+                + " · 单笔限额 ¥" + WalletStore.yuan(com.yuegchat.app.utils.WalletSecurity.singleLimit(this)));
         billBox.removeAllViews();
-        Cursor c = ws.bills(20);
+        Cursor c = ws.bills(filterKind, 0, 0, 20);
         if (c != null) {
             try {
                 SimpleDateFormat f = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
@@ -186,6 +226,65 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         return l;
     }
 
+    private void reverseLast() {
+        Cursor c = null;
+        long id = -1;
+        try {
+            c = ws.bills(1);
+            if (c != null && c.moveToFirst()) id = c.getLong(c.getColumnIndex("bill_id"));
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        if (id < 0) { UiKit.toast(this, "暂无可红冲账单"); return; }
+        final long billId = id;
+        com.yuegchat.app.utils.WalletSecurity.authorize(this, 0, "红冲确认", new Runnable() {
+            @Override public void run() {
+                UiKit.toast(WalletActivity.this, ws.reverse(billId) ? "已红冲并生成反向流水" : "该账单不可重复红冲");
+                refresh();
+            }
+        });
+    }
+
+    /** 支付口令 + 限额设置 */
+    private void securityDialog() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 12), UiKit.dp(this, 20), 0);
+        final EditText pin = new EditText(this);
+        pin.setHint("设置 6 位支付口令（留空不改）");
+        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setTextColor(UiKit.TEXT); pin.setHintTextColor(UiKit.TEXT_MUTED);
+        l.addView(pin);
+        final EditText single = new EditText(this);
+        single.setHint("单笔限额（元），默认 5000");
+        single.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        single.setText(String.valueOf(WalletStore.yuan(com.yuegchat.app.utils.WalletSecurity.singleLimit(this))));
+        single.setTextColor(UiKit.TEXT); single.setHintTextColor(UiKit.TEXT_MUTED);
+        l.addView(single);
+        final EditText daily = new EditText(this);
+        daily.setHint("日累计限额（元），默认 20000");
+        daily.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        daily.setText(String.valueOf(WalletStore.yuan(com.yuegchat.app.utils.WalletSecurity.dailyLimit(this))));
+        daily.setTextColor(UiKit.TEXT); daily.setHintTextColor(UiKit.TEXT_MUTED);
+        l.addView(daily);
+        new CyberBuilder(this).setTitle("钱包安全")
+                .setMessage("口令由 PBKDF2-HMAC-SHA256 保护，只存哈希；5 次错误锁定 60 秒。")
+                .setView(l)
+                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        String p = pin.getText().toString().trim();
+                        if (!p.isEmpty() && !com.yuegchat.app.utils.WalletSecurity.setupPin(WalletActivity.this, p)) {
+                            UiKit.toast(WalletActivity.this, "口令必须是 6 位数字"); return;
+                        }
+                        long s = WalletStore.parseYuan(single.getText().toString());
+                        long dd = WalletStore.parseYuan(daily.getText().toString());
+                        if (s > 0 && dd > 0) com.yuegchat.app.utils.WalletSecurity.setLimits(WalletActivity.this, s, dd);
+                        UiKit.toast(WalletActivity.this, "钱包安全设置已保存");
+                        recreate();
+                    }
+                })
+                .setNegativeButton("取消", null).show();
+    }
+
     private void askRecharge() {
         final EditText a = amountEdit("充值金额（元）");
         final EditText ch = textEdit("渠道备注（如：兑换码 / 本地记账）");
@@ -194,11 +293,15 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 .setView(form(a, ch))
                 .setPositiveButton("确认充值", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        long fen = WalletStore.parseYuan(a.getText().toString());
+                        final long fen = WalletStore.parseYuan(a.getText().toString());
                         if (fen < 0) { UiKit.toast(WalletActivity.this, "金额无效"); return; }
-                        String c = ch.getText().toString().trim();
-                        UiKit.toast(WalletActivity.this, ws.recharge(fen, c.isEmpty() ? "本地充值" : c)
-                                ? "已入账 ¥" + WalletStore.yuan(fen) : "充值失败");
+                        final String c = ch.getText().toString().trim();
+                        com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, fen,
+                                "充值确认", new Runnable() { @Override public void run() {
+                            UiKit.toast(WalletActivity.this, ws.recharge(fen, c.isEmpty() ? "本地充值" : c)
+                                    ? "已入账 ¥" + WalletStore.yuan(fen) : "充值失败");
+                            refresh();
+                        }});
                     }
                 }).setNegativeButton("取消", null).show();
     }
@@ -211,16 +314,21 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 .setView(form(p, a, n))
                 .setPositiveButton("确认转账", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        long fen = WalletStore.parseYuan(a.getText().toString());
+                        final long fen = WalletStore.parseYuan(a.getText().toString());
                         String peer = p.getText().toString().trim();
                         if (fen < 0 || peer.isEmpty()) { UiKit.toast(WalletActivity.this, "请填写完整"); return; }
                         if (peer.equals(ws.account())) { UiKit.toast(WalletActivity.this, "不能转给自己"); return; }
-                        boolean ok = ws.transfer(peer, fen, n.getText().toString().trim());
-                        UiKit.toast(WalletActivity.this, ok ? "已转账 ¥" + WalletStore.yuan(fen) : "余额不足或账号无效");
-                        if (ok) {
-                            String code = WalletStore.payCode(peer, fen, n.getText().toString().trim(), WalletStore.newTradeNo());
-                            UiKit.copy(WalletActivity.this, "转账信息码", code);
-                        }
+                        final String note = n.getText().toString().trim();
+                        final String to = peer;
+                        com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, fen,
+                                "转账确认", new Runnable() { @Override public void run() {
+                            boolean ok = ws.transfer(to, fen, note);
+                            UiKit.toast(WalletActivity.this, ok ? "已转账 ¥" + WalletStore.yuan(fen)
+                                    : "余额不足或账号无效");
+                            if (ok) UiKit.copy(WalletActivity.this, "转账信息码",
+                                    WalletStore.payCode2(to, fen, note));
+                            refresh();
+                        }});
                     }
                 }).setNegativeButton("取消", null).show();
     }
@@ -234,8 +342,14 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                         WalletStore.PayInfo p = WalletStore.parsePayCode(code.getText().toString().trim());
                         if (!p.valid()) { UiKit.toast(WalletActivity.this, p.error.isEmpty() ? "收款码无效" : p.error); return; }
                         if (p.account.equals(ws.account())) { UiKit.toast(WalletActivity.this, "不能向自己收款"); return; }
-                        boolean ok = ws.receive(p.account, p.fen, p.note, p.tradeNo);
-                        UiKit.toast(WalletActivity.this, ok ? "已记收入 ¥" + WalletStore.yuan(p.fen) : "重复单号或收款失败");
+                        final WalletStore.PayInfo pi = p;
+                        com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, 0,
+                                "收款确认", new Runnable() { @Override public void run() {
+                            boolean ok = ws.receive(pi.account, pi.fen, pi.note, pi.tradeNo);
+                            UiKit.toast(WalletActivity.this, ok ? "已记收入 ¥" + WalletStore.yuan(pi.fen)
+                                    : "重复单号或收款失败");
+                            refresh();
+                        }});
                     }
                 }).setNegativeButton("取消", null).show();
     }

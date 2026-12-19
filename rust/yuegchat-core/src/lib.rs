@@ -22,13 +22,14 @@ pub mod index;
 pub mod jni_bridge;
 pub mod metrics;
 pub mod seal;
+pub mod x25519;
 pub mod palette;
 pub mod qr;
 pub mod route;
 
 pub const CORE_VERSION: &str = "yuegchat-core/1.1.0-rust";
 
-/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 26）
+/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 28）
 pub fn self_check() -> i32 {
     let mut n = 0;
     let add = qr::readable_add("ygFA10ECCF241A", "林囚宇");
@@ -77,6 +78,15 @@ pub fn self_check() -> i32 {
     let k = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
     if seal::ratchet(k).len() == 64
             && seal::canonical("b", "a") == seal::canonical("a", "b") { n += 1; }
+    let a = "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a";
+    let b = "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb";
+    if x25519::public_key_hex(a).len() == 64
+            && x25519::shared_hex(a, &x25519::public_key_hex(b))
+               == x25519::shared_hex(b, &x25519::public_key_hex(a)) { n += 1; }
+    if x25519::shared_hex(
+            "a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4",
+            "e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")
+            == "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552" { n += 1; }
     n
 }
 
@@ -119,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn core_self_check_all_pass() { assert_eq!(self_check(), 26); }
+    fn core_self_check_all_pass() { assert_eq!(self_check(), 28); }
     #[test]
     fn metrics_ewma_smoothing() {
         let mut m = metrics::Metrics::new();

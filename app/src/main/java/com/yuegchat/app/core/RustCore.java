@@ -99,6 +99,7 @@ public final class RustCore {
                 || s.equals("开通会员")) return 8;
         if (s.equals("云端数据") || s.equals("云同步") || s.equals("云端备份")) return 25;
         if (s.equals("安全与诊断") || s.equals("安全中心") || s.equals("安全诊断")) return 26;
+        if (s.equals("密钥协商") || s.equals("X25519")) return 27;
         if (s.equals("设置中心") || s.equals("设置") || s.equals("系统设置")) return 9;
         if (s.equals("账号安全") || s.equals("安全设置")) return 10;
         if (s.equals("加密通话") || s.equals("加密会话密钥")) return 11;
@@ -171,6 +172,21 @@ public final class RustCore {
                     if (v != null) return v; } catch (Throwable ignored) {} }
         String x = a == null ? "" : a, y = b == null ? "" : b;
         return x.compareTo(y) <= 0 ? x + "|" + y : y + "|" + x;
+    }
+
+    /** X25519：由 32 字节私钥 hex 求公钥 hex（RFC 7748，纯 Rust 实现） */
+    public static String x25519Public(String skHex) {
+        if (ready) { try { String v = x25519PublicNative(skHex == null ? "" : skHex);
+                    return v == null ? "" : v; } catch (Throwable ignored) {} }
+        return "";
+    }
+
+    /** X25519：本机私钥 + 对端公钥 → 共享密钥 hex（两端结果一致） */
+    public static String x25519Shared(String skHex, String peerHex) {
+        if (ready) { try { String v = x25519SharedNative(skHex == null ? "" : skHex,
+                    peerHex == null ? "" : peerHex); return v == null ? "" : v; }
+            catch (Throwable ignored) {} }
+        return "";
     }
 
     public static int cacheSize() {
@@ -258,4 +274,6 @@ public final class RustCore {
     private static native int sealRejectedNative();
     private static native String sealRatchetNative(String keyHex);
     private static native String sealCanonicalNative(String a, String b);
+    private static native String x25519PublicNative(String skHex);
+    private static native String x25519SharedNative(String skHex, String peerHex);
 }

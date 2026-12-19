@@ -27,6 +27,7 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
                 "加密状态 · 密钥链 · 防重放 · 异常拦截与日志");
         box = s.box;
         RefreshBus.register(this);
+        com.yuegchat.app.utils.AppLock.guard(this);
         build();
     }
 
@@ -42,6 +43,11 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
 
         box.addView(UiKit.iconRow(this, "设备主密钥", "随机 32 字节，仅存本机；HKDF-SHA256 每消息派生",
                 fingerprint(), null));
+        box.addView(UiKit.iconRow(this, "X25519 密钥协商", "只交换公钥 · ECDH + HKDF 派生会话密钥 · SAS 比对",
+                com.yuegchat.app.utils.YuegKeyExchange.publicHex(this).length() == 64 ? "已就绪" : "核心未加载",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    com.yuegchat.app.core.Nav.go(SecurityCenterActivity.this, "密钥协商");
+                } }));
         box.addView(UiKit.iconRow(this, "端到端会话", "SECURE3 上下文绑定 + 5 分钟防重放窗口",
                 SecureSession.count(this) + " 个会话", null));
         box.addView(UiKit.iconRow(this, "轮换会话密钥", "HKDF 密钥链推进；双方各点一次后密钥一致",
@@ -55,6 +61,11 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
         tvSeal = UiKit.text(this, "", 12, UiKit.TEXT_SUB);
         seal.addView(tvSeal);
         box.addView(seal);
+
+        box.addView(UiKit.section(this, "应用锁"));
+        box.addView(UiKit.iconRow(this, "应用锁口令", "PBKDF2 保护钱包/密钥/备份页，FLAG_SECURE 防截屏",
+                com.yuegchat.app.utils.AppLock.enabled(this) ? "已启用" : "未启用",
+                new View.OnClickListener() { @Override public void onClick(View v) { lockDialog(); } }));
 
         box.addView(UiKit.section(this, "异常与日志"));
         LinearLayout crash = UiKit.card(this);
@@ -163,23 +174,54 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
                 });
     }
 
+    private void lockDialog() {
+        final android.widget.EditText pin = new android.widget.EditText(this);
+        pin.setHint("4~12 位数字口令");
+        pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setTextColor(UiKit.TEXT); pin.setHintTextColor(UiKit.TEXT_MUTED);
+        pin.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+        pin.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 10), UiKit.dp(this, 12), UiKit.dp(this, 10));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 12), UiKit.dp(this, 20), 0);
+        l.addView(pin);
+        final boolean on = com.yuegchat.app.utils.AppLock.enabled(this);
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle(on ? "关闭应用锁" : "启用应用锁")
+                .setMessage(on ? "输入当前口令以关闭" : "设置 4~12 位数字口令；启用后全 App 防截屏")
+                .setView(l)
+                .setPositiveButton(on ? "关闭" : "启用", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        String p = pin.getText().toString().trim();
+                        boolean ok = on ? com.yuegchat.app.utils.AppLock.disable(SecurityCenterActivity.this, p)
+                                : com.yuegchat.app.utils.AppLock.setup(SecurityCenterActivity.this, p);
+                        UiKit.toast(SecurityCenterActivity.this, ok ? (on ? "应用锁已关闭" : "应用锁已启用") : "口令无效或格式错误");
+                        recreate();
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
     private void refresh() {
         if (isFinishing()) return;
         int check = RustCore.coreCheck();
         tvCore.setText("· 本地存储：AES-256-GCM + HKDF-SHA256（YG2）\n"
                 + "· 端到端：SECURE3（AAD 绑定双方与时间 + 5 分钟防重放）\n"
                 + "· 兼容：SECURE2 / SECURE1 / 旧 CBC / 明文自动识别\n"
+                + "· X25519 ECDH：RFC 7748 纯 Rust 实现，公钥交换 + SAS 防中间人\n"
                 + "· Rust 核心：" + (RustCore.available() ? "已加载" : "未加载（Java 兜底）")
-                + " · 自检 " + check + "/26");
+                + " · 自检 " + check + "/28");
         tvSeal.setText("· 主线程循环守卫：" + (MainLooperGuard.installed() ? "已启用" : "未启用")
                 + " · 已拦截异常 " + MainLooperGuard.intercepted() + " 次\n"
                 + "· 防重放窗口：256 槽 · 已拒绝 " + RustCore.sealRejected() + " 个包\n"
                 + "· 后台线程异常：隔离记录，不结束进程\n"
-                + "· 投递统计：" + RustCore.deliverySummary());
+                + "· 投递统计：" + RustCore.deliverySummary() + "\n"
+                + "· " + com.yuegchat.app.core.StartupGuard.describe().replace("\n", " · "));
         tvCrash.setText("· 异常记录：" + CrashLog.count(this) + " 条 · " + CrashLog.summary(this) + "\n"
                 + "· 日志文件：yueg_crash.txt（本机 files 目录，不上传）");
         String me = SessionManager.getInstance(this).getAccountId();
-        tvKeys.setText("· 本机账号 " + me + " · 会话密钥 " + SecureSession.count(this) + " 把");
+        tvKeys.setText("· 本机账号 " + me + " · 会话密钥 " + SecureSession.count(this) + " 把\n"
+                + "· 本机 X25519 公钥 " + (com.yuegchat.app.utils.YuegKeyExchange.publicHex(this).length() >= 12
+                    ? com.yuegchat.app.utils.YuegKeyExchange.publicHex(this).substring(0, 12) + "…" : "—")
+                + " · 应用锁 " + (com.yuegchat.app.utils.AppLock.enabled(this) ? "已启用" : "未启用"));
     }
 
     @Override public void onRefresh(int type) { if (type == RefreshBus.ALL) refresh(); }

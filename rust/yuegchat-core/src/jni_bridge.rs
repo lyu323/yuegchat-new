@@ -5,7 +5,7 @@ use jni_sys::{jboolean, jclass, jint, jlong, jstring, JNIEnv, JNINativeInterface
 use std::ffi::{CStr, CString};
 use std::sync::{Mutex, OnceLock};
 
-use crate::{cache, crypto, dedupe, identity, index, metrics, palette, qr, route, seal, self_check, CORE_VERSION};
+use crate::{cache, crypto, dedupe, identity, index, metrics, palette, qr, route, seal, self_check, x25519, CORE_VERSION};
 
 fn global_seal() -> &'static Mutex<seal::ReplayGuard> {
     static M: OnceLock<Mutex<seal::ReplayGuard>> = OnceLock::new();
@@ -222,4 +222,19 @@ pub extern "C" fn Java_com_yuegchat_app_core_RustCore_sealCanonicalNative(
     let x = unsafe { from_jstring(env, a) };
     let y = unsafe { from_jstring(env, b) };
     unsafe { to_jstring(env, &seal::canonical(&x, &y)) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_x25519PublicNative(
+    env: Env, _c: jclass, sk: jstring) -> jstring {
+    let s = unsafe { from_jstring(env, sk) };
+    unsafe { to_jstring(env, &x25519::public_key_hex(&s)) }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_x25519SharedNative(
+    env: Env, _c: jclass, sk: jstring, pk: jstring) -> jstring {
+    let a = unsafe { from_jstring(env, sk) };
+    let b = unsafe { from_jstring(env, pk) };
+    unsafe { to_jstring(env, &x25519::shared_hex(&a, &b)) }
 }

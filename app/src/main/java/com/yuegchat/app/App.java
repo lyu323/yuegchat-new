@@ -19,20 +19,28 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         AppHolder.app = this;
-        // 最早生成安装级唯一账号：所有页面拿到的都不是共享的 teg00000000
-        try { com.yuegchat.app.utils.SessionManager.ensureUniqueAccount(this); }
-        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureUniqueAccount", t); }
-        // 1.0.13：升级为设备级稳定账号（卸载重装不换号），旧账号数据自动迁移
-        try { com.yuegchat.app.core.Identity.ensureStable(this); }
-        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureStable", t); }
+        // 1.0.23：最早装启动守卫（看门狗 / 安全模式判定），后续初始化按「必需 → 可延迟」分级
+        try { com.yuegchat.app.core.StartupGuard.install(this); } catch (Throwable ignored) {}
         try { installCrashHandler(); } catch (Throwable ignored) {}
         // 1.0.22：主线程 Looper 守卫，点击/刷新回调抛异常不再导致进程被杀
         try { com.yuegchat.app.core.MainLooperGuard.install(this); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
-        try { com.yuegchat.app.core.AppLog.d("RustCore " + com.yuegchat.app.core.RustCore.version()); } catch (Throwable ignored) {}
-        // 启动即拉起局域网 / 本机服务 / 蓝牙，用户不必先去工具页手动点「启动」
-        try { com.yuegchat.app.net.TransportHub.init(this); } catch (Throwable ignored) {}
+        try { com.yuegchat.app.ui.UiKit.prefs(this); } catch (Throwable ignored) {}
+        // 账号身份是页面依赖的必需项，保留同步但每个入口独立 try，失败不阻断启动
+        try { com.yuegchat.app.utils.SessionManager.ensureUniqueAccount(this); }
+        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureUniqueAccount", t); }
+        try { com.yuegchat.app.core.Identity.ensureStable(this); }
+        catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureStable", t); }
         try { installUiHooks(); } catch (Throwable ignored) {}
+        // 可选重活一律延后到首屏之后：局域网 / 蓝牙 / Rust 版本探测
+        com.yuegchat.app.core.AppExecutors.mainDelayed(new Runnable() {
+            @Override public void run() {
+                try { com.yuegchat.app.core.AppLog.d("RustCore " + com.yuegchat.app.core.RustCore.version()); }
+                catch (Throwable ignored) {}
+                if (com.yuegchat.app.core.StartupGuard.safeMode()) return;   // 安全模式先保主界面
+                try { com.yuegchat.app.net.TransportHub.init(App.this); } catch (Throwable ignored) {}
+            }
+        }, com.yuegchat.app.core.StartupGuard.degraded() ? 4000L : 1800L);
     }
 
     @Override
@@ -48,11 +56,13 @@ public class App extends Application {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
                 try { UiKit.applyTheme(a); UiKit.applyImmersive(a);
                       UiKit.applyTextScale(a, a.getWindow().getDecorView());
-                      com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
+                      if (!com.yuegchat.app.core.StartupGuard.safeMode())
+                          com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
-                try { com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
+                try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
+                        com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityPaused(android.app.Activity a) {}
             @Override public void onActivityStopped(android.app.Activity a) {}
@@ -95,7 +105,8 @@ public class App extends Application {
             }
 
             // 主线程兜底：guard 已安装时不会走到这里；万一走到，尝试恢复主页但绝不 killProcess
-            if (app != null && !crashLoop(app)) {
+            if (app != null && !crashLoop(app)
+                    && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
                 try {
                     android.content.Intent i = new android.content.Intent(app,
                             com.yuegchat.app.activities.HomeActivity.class);

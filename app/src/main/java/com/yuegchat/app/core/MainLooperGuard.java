@@ -42,7 +42,11 @@ public final class MainLooperGuard {
                     while (true) {
                         try {
                             Looper.loop();   // 阻塞消费主线程消息队列（嵌套于 framework 的 loop 之内）
-                            return;          // 正常退出（实际不会）
+                            // loop 正常返回只可能是队列已 quit（进程即将结束）：
+                            // 绝不再次调用 loop()，避免空转忙循环把 CPU 打满导致「卡一下退桌面」
+                            try { AppLog.e("MainLooperGuard", new IllegalStateException("主线程队列已退出")); }
+                            catch (Throwable ignored) {}
+                            return;
                         } catch (Throwable t) {
                             handle(app, t);
                         }
@@ -70,10 +74,8 @@ public final class MainLooperGuard {
         lastSig = sig; lastSigAt = now;
 
         // 生命周期类异常：framework 状态机可能已损坏，尝试回主页但不结束进程
-        if (lifecycleCrash(t)) {
-            try {
-                Router.home(c, null);
-            } catch (Throwable ignored) {}
+        if (lifecycleCrash(t) && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
+            try { Router.home(c, null); } catch (Throwable ignored) {}
         }
         if (!same && now - lastToastAt > 3000L && c != null) {
             lastToastAt = now;

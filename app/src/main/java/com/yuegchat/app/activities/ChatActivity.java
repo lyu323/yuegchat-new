@@ -50,6 +50,7 @@ public class ChatActivity extends BaseActivity {
     private int friendTextColor = -1;
     private com.yuegchat.app.utils.ChatStore chat;
     private String pendingQuote = "";
+    private String searchKey = "";
     private TextView replyHint;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
@@ -315,6 +316,7 @@ public class ChatActivity extends BaseActivity {
                 boolean recalled = rowId >= 0 && chat.recalled(rowId);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
                 String text = recalled ? "消息已撤回" : hub.decode(stored, friendId);
+                if (!searchKey.isEmpty() && !text.contains(searchKey)) continue;
                 if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
                 else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
                 else addBubble(mine, text, ts, rowId, recalled);
@@ -518,6 +520,33 @@ public class ChatActivity extends BaseActivity {
         }
     }
 
+    /** 会话内关键字搜索：只过滤当前渲染，不改数据库 */
+    private void askSearch() {
+        if (!searchKey.isEmpty()) {
+            searchKey = ""; loadMessages();
+            UiKit.toast(ChatActivity.this, "已退出搜索"); return;
+        }
+        final android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint("输入消息关键字");
+        e.setTextColor(UiKit.TEXT); e.setHintTextColor(UiKit.TEXT_MUTED);
+        e.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(20), dp(12), dp(20), 0);
+        l.addView(e);
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("搜索本会话")
+                .setView(l)
+                .setPositiveButton("搜索", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        searchKey = e.getText().toString().trim();
+                        loadMessages();
+                        UiKit.toast(ChatActivity.this, searchKey.isEmpty() ? "已退出搜索"
+                                : "正在显示含「" + searchKey + "」的消息，菜单可清除");
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
     /** 清除引用回复状态 */
     private void clearQuote() {
         pendingQuote = "";
@@ -572,6 +601,7 @@ public class ChatActivity extends BaseActivity {
         new com.yuegchat.app.ui.CyberBuilder(this).setTitle("会话管理")
                 .setItems(new String[]{"📌 " + (chat.pinned(friendId) ? "取消置顶" : "置顶会话"),
                                        "🔕 " + (chat.muted(friendId) ? "关闭免打扰" : "消息免打扰"),
+                                       "🔍 搜索本会话消息" + (searchKey.isEmpty() ? "" : "（清除）"),
                                        "🧹 清空当前会话", "👤 查看对方资料", "☁ 云端数据"},
                         new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) {
@@ -579,8 +609,9 @@ public class ChatActivity extends BaseActivity {
                                     UiKit.toast(ChatActivity.this, chat.pinned(friendId) ? "已置顶" : "已取消置顶"); }
                                 else if (w == 1) { chat.setMuted(friendId, !chat.muted(friendId));
                                     UiKit.toast(ChatActivity.this, chat.muted(friendId) ? "已开启免打扰" : "已关闭免打扰"); }
-                                else if (w == 2) confirmClear();
-                                else if (w == 3) showFriendProfile();
+                                else if (w == 2) askSearch();
+                                else if (w == 3) confirmClear();
+                                else if (w == 4) showFriendProfile();
                                 else com.yuegchat.app.core.Nav.go(ChatActivity.this, "云端数据");
                             }
                         }).setNegativeButton("取消", null).show();

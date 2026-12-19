@@ -28,6 +28,7 @@ pub const GROUP_CHAT: i32 = 23;
 pub const LOGOUT: i32 = 24;
 pub const CLOUD: i32 = 25;
 pub const SECURITY: i32 = 26;
+pub const KEY_EXCHANGE: i32 = 27;
 
 pub fn route_of(label: &str) -> i32 {
     let s = label.trim();
@@ -43,6 +44,7 @@ pub fn route_of(label: &str) -> i32 {
             | "云端装扮" | "开通会员" => MEMBER,
         "云端数据" | "云同步" | "云端备份" => CLOUD,
         "安全与诊断" | "安全中心" | "安全诊断" | "加密状态" => SECURITY,
+        "密钥协商" | "X25519" | "公钥交换" => KEY_EXCHANGE,
         "设置中心" | "设置" | "系统设置" => SETTINGS,
         "账号安全" | "安全设置" => ACCOUNT_SETTINGS,
         "加密通话" | "加密会话密钥" => SECURE,
@@ -79,6 +81,7 @@ mod tests {
         assert_eq!(route_of("云端数据"), CLOUD);
         assert_eq!(route_of("账单明细"), PAY);
         assert_eq!(route_of("安全与诊断"), SECURITY);
+        assert_eq!(route_of("密钥协商"), KEY_EXCHANGE);
     }
 
     #[test]

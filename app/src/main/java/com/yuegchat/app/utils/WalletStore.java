@@ -5,6 +5,9 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
 import com.yuegchat.app.core.RefreshBus;
 import com.yuegchat.app.database.DatabaseHelper;
 
@@ -241,6 +244,135 @@ public final class WalletStore {
         finally { try { c.close(); } catch (Throwable ignored) {} }
     }
 
+    // ---------------- 1.0.23 钱包增强 ----------------
+
+    /** 按类型/时间筛选账单；kind 为空表示全部，白名单校验防注入 */
+    public Cursor bills(String kind, long from, long to, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM wallet_bills WHERE (account=? OR peer=?)");
+        java.util.List<String> args = new java.util.ArrayList<String>();
+        args.add(account); args.add(account);
+        if (kind != null && !kind.isEmpty() && !"全部".equals(kind)) {
+            String[] ok = {KIND_RECHARGE, KIND_TRANSFER_OUT, KIND_TRANSFER_IN,
+                    KIND_REDPACKET, KIND_CONSUME, KIND_REFUND, KIND_GIFT};
+            boolean good = false; for (String k : ok) if (k.equals(kind)) good = true;
+            if (!good) return bills(limit);
+            sql.append(" AND kind=?"); args.add(kind);
+        }
+        if (from > 0) { sql.append(" AND ts>=?"); args.add(String.valueOf(from)); }
+        if (to > 0) { sql.append(" AND ts<=?"); args.add(String.valueOf(to)); }
+        sql.append(" ORDER BY ts DESC LIMIT ?");
+        args.add(String.valueOf(Math.max(1, Math.min(limit, 500))));
+        try { return r().rawQuery(sql.toString(), args.toArray(new String[0])); }
+        catch (Throwable t) { return null; }
+    }
+
+    /** 红冲：对指定账单生成反向流水（原单号 + -REV 幂等），不改变历史记录 */
+    public boolean reverse(long billId) {
+        Cursor c = null;
+        try {
+            c = r().rawQuery("SELECT trade_no,kind,amount,peer,note FROM wallet_bills "
+                    + "WHERE bill_id=? AND account=?", new String[]{String.valueOf(billId), account});
+            if (!c.moveToFirst()) return false;
+            String no = c.getString(0), kind = c.getString(1);
+            long amt = c.getLong(2);
+            String peer = c.getString(3), note = c.getString(4);
+            if (KIND_REFUND.equals(kind) || amt == 0 || no == null || no.isEmpty()) return false;
+            Cursor dup = r().rawQuery("SELECT 1 FROM wallet_bills WHERE trade_no=?", new String[]{no + "-REV"});
+            boolean done = false;
+            try { done = dup.moveToFirst(); } finally { try { dup.close(); } catch (Throwable ignored) {} }
+            if (done) return false;
+            return transact(KIND_REFUND, -amt, peer, "红冲 #" + billId + " " + (note == null ? "" : note),
+                    "本地红冲", no + "-REV");
+        } catch (Throwable t) { return false; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+    }
+
+    /** 账单导出：最近 200 笔 JSON（不含密钥，可复制/云端同步） */
+    public String exportBillsJson() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        Cursor c = bills(200);
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("tradeNo", c.getString(c.getColumnIndex("trade_no")));
+                    o.put("kind", c.getString(c.getColumnIndex("kind")));
+                    o.put("amount", c.getLong(c.getColumnIndex("amount")));
+                    o.put("peer", c.getString(c.getColumnIndex("peer")));
+                    o.put("note", c.getString(c.getColumnIndex("note")));
+                    o.put("ts", c.getLong(c.getColumnIndex("ts")));
+                    a.put(o);
+                }
+            } catch (Throwable ignored) {}
+            finally { try { c.close(); } catch (Throwable ignored) {} }
+        }
+        return a.toString();
+    }
+
+    public String statsText() {
+        return "累计收入 ¥" + yuan(totalIn()) + " · 累计支出 ¥" + yuan(totalOut())
+                + "\n今日支出 ¥" + yuan(WalletSecurity.todayOut(ctx)) + " · 共 " + billCount() + " 笔账单";
+    }
+
+    // ---------------- 签名收款码 YUEGPAY2 ----------------
+
+    /** 由设备主密钥 HKDF 派生的收款码签名密钥（HMAC-SHA256） */
+    private static byte[] macKey() {
+        try { return CryptoUtils.deriveKey(CryptoUtils.getMasterKey(),
+                "yuegchat-paycode-salt".getBytes("UTF-8"), "yuegchat/paycode/v2"); }
+        catch (Throwable t) { return new byte[32]; }
+    }
+
+    private static String hmacHex(String body) {
+        try {
+            Mac m = Mac.getInstance("HmacSHA256");
+            m.init(new SecretKeySpec(macKey(), "HmacSHA256"));
+            byte[] out = m.doFinal(body.getBytes("UTF-8"));
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < 8; i++) s.append(String.format("%02x", out[i] & 0xff));
+            return s.toString();   // 64bit MAC，足够本地防伪
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 签名收款码：含过期时间与 nonce，HMAC 防伪造/篡改；旧 YUEGPAY 仍兼容 */
+    public static String payCode2(String account, long fen, String note) {
+        String n = (note == null ? "" : note).replaceAll("[:\n]", " ");
+        long ts = System.currentTimeMillis();
+        long expire = ts + 600000L;   // 10 分钟有效
+        String nonce = Long.toHexString(new java.security.SecureRandom().nextLong()).substring(0, 8);
+        String body = "YUEGPAY2:" + account + ":" + (fen / 100.0) + ":" + n + ":"
+                + ts + ":" + expire + ":" + nonce;
+        return body + ":" + hmacHex(body);
+    }
+
+    /** 严格校验签名收款码：字段、金额、时效、HMAC 常数时间比较 */
+    public static PayInfo parsePayCode2(String raw) {
+        PayInfo p = new PayInfo();
+        p.signed = true;
+        if (raw == null || !raw.startsWith("YUEGPAY2:")) { p.error = "不是 YUEGPAY2 签名收款码"; return p; }
+        String[] a = raw.split(":", 8);
+        if (a.length < 8) { p.error = "签名码字段不完整"; return p; }
+        p.account = a[1];
+        p.fen = parseYuan(a[2]);
+        if (p.fen < 0) { p.error = "金额无效"; return p; }
+        p.note = a[3];
+        try {
+            p.ts = Long.parseLong(a[4]);
+            p.expires = Long.parseLong(a[5]);
+        } catch (Throwable t) { p.error = "时间戳无效"; return p; }
+        long now = System.currentTimeMillis();
+        if (p.expires <= p.ts || p.expires - p.ts > 600000L || now > p.expires || now < p.ts - 60000L) {
+            p.error = "收款码已过期或时间异常"; return p;
+        }
+        String body = raw.substring(0, raw.lastIndexOf(':'));
+        String want = hmacHex(body);
+        if (want.isEmpty() || !com.yuegchat.app.core.RustCore.ctEq(want, a[7])) {
+            p.error = "签名校验失败，收款码可能被篡改"; return p;
+        }
+        p.tradeNo = "YGP2-" + a[6] + "-" + a[4];
+        return p;
+    }
+
     /** 收款码 / 付款码内容：YUEGPAY:账号:金额:备注:时间戳[:单号] */
     public static String payCode(String account, long fen, String note, String tradeNo) {
         String n = (note == null ? "" : note).replaceAll("[:\n]", " ");
@@ -250,12 +382,14 @@ public final class WalletStore {
 
     public static class PayInfo {
         public String account = "", note = "", tradeNo = "", error = "";
-        public long fen = 0;
+        public long fen = 0, ts = 0, expires = 0;
+        public boolean signed = false;
         public boolean valid() { return error.isEmpty() && !account.isEmpty(); }
     }
 
     /** 严格解析收款码，任何字段异常都返回 error，不抛异常 */
     public static PayInfo parsePayCode(String raw) {
+        if (raw != null && raw.startsWith("YUEGPAY2:")) return parsePayCode2(raw);
         PayInfo p = new PayInfo();
         if (raw == null || !raw.startsWith("YUEGPAY:")) { p.error = "不是 YUEGPAY 收款码"; return p; }
         String[] a = raw.split(":", 6);
