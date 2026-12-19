@@ -296,7 +296,8 @@ fn status_json(st: &Shared) -> String {
 
 fn peers_json(st: &Shared) -> String {
     let g = st.lock().unwrap();
-    let mut live = Vec::new(), known = Vec::new();
+    let mut live: Vec<String> = Vec::new();
+    let mut known: Vec<String> = Vec::new();
     for (id, (name, ip, seen)) in &g.peers {
         let o = format!("{{\"id\":\"{}\",\"name\":\"{}\",\"ip\":\"{}\",\"last_seen\":{}}}",
             json_escape(id), json_escape(name), json_escape(ip), seen);
@@ -372,8 +373,10 @@ fn http_client(mut stream: TcpStream, st: Shared) {
                 &format!("{{\"ok\":true,\"messages\":[{}]}}", arr.join(",")))
         }
         ("POST", "/api/message") => {
-            let frm = field(&body, "from"), name = field(&body, "name");
-            let text = field(&body, "text"), to = field(&body, "to");
+            let frm = field(&body, "from");
+            let name = field(&body, "name");
+            let text = field(&body, "text");
+            let to = field(&body, "to");
             if text.is_empty() {
                 return respond(&mut stream, 400, "application/json", "{\"ok\":false,\"error\":\"text 不能为空\"}");
             }
