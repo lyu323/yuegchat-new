@@ -25,7 +25,8 @@ public class FileTransferActivity extends Activity {
     private LinearLayout box, listBox;
     private EditText hostInput;
     private DatabaseHelper db;
-    private String lastFile = "", lastSize = 0L;
+    private String lastFile = "";
+    private long lastSize = 0L;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);

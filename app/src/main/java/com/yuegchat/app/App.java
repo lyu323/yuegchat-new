@@ -19,9 +19,9 @@ public class App extends Application {
     public static final String CHANNEL_NAME = "消息通知";
     public static final String CRASH_FILE = "yueg_crash.txt";
 
-    @Override
     public static android.app.Application app() { return AppHolder.app; }
 
+    @Override
     public void onCreate() {
         super.onCreate();
         AppHolder.app = this;
