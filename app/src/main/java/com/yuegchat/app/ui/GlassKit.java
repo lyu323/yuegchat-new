@@ -143,7 +143,51 @@ public final class GlassKit {
         synchronized (LIVE) {
             for (WeakReference<FrostDrawable> w : LIVE) if (w.get() != null) n++;
         }
-        return modeName(c) + " · 叠层 " + n + " 处 · 动效 " + (animated(c) ? "30fps" : "静态/关闭");
+        return modeName(c) + " · 全局叠层 " + n + " 处 · 动效 " + (animated(c) ? "30fps" : "静态/关闭");
+    }
+
+    /** 已实际叠层的 View 数（自检页/设置页展示，用来证明「全局生效」而非只改了几个容器） */
+    public static int overlayCount() {
+        int n = 0;
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) if (w.get() != null) n++;
+        }
+        return n;
+    }
+
+    /**
+     * 全局叠加核心：保留 View 原有背景作为底层，把玻璃层作为 LayerDrawable 上层叠上去。
+     * 这样 44 个页面里直接 setBackgroundColor / GradientDrawable 画的卡片也全部吃到主题，
+     * 且不会破坏原背景色层级、点击事件、按压反馈与 XML 行结构。
+     * 已叠加过的 View 只做重新着色，不重复套娃。
+     */
+    public static boolean overlay(View v, Context c) {
+        if (v == null || c == null || !enabled(c)) return false;
+        try {
+            Object tag = v.getTag(com.yuegchat.app.R.id.glass_tag);
+            if (tag instanceof FrostDrawable) {
+                ((FrostDrawable) tag).configure(c, mode(c), animated(c));
+                return false;
+            }
+            android.graphics.drawable.Drawable old = v.getBackground();
+            FrostDrawable glass = new FrostDrawable(c, mode(c), 16, animated(c));
+            android.graphics.drawable.LayerDrawable layer;
+            if (old != null) layer = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{old, glass});
+            else layer = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{glass});
+            // 不手动 setBounds：View.setBackground 会按自身尺寸 (0,0,w,h) 设置，
+            // 传父坐标系的 left/top 会让玻璃层整体偏移，看起来像「没生效」
+            v.setBackground(layer);
+            v.setTag(com.yuegchat.app.R.id.glass_tag, glass);
+            register(glass);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    /** 切主题后让所有现存叠层立即重新着色，无需 recreate 页面 */
+    public static void reconfigureAll(Context c) {
+        onThemeChanged(c);
     }
 
     /** 自绘玻璃 Drawable：渐变底 + 高光边 + 流动光斑 + 可选光带 */
@@ -156,6 +200,7 @@ public final class GlassKit {
         private final Path clip = new Path();
         private int mode = FROST;
         private int accent = 0xFF00D8C6;
+        private float strength = 1f;
         private float radius = 24f, phase = 0f;
         private boolean animate = false, released = false;
         private ValueAnimator animator;
@@ -175,6 +220,7 @@ public final class GlassKit {
         void configure(Context c, int m, boolean anim) {
             this.mode = m;
             this.accent = UiKit.accent(c);
+            this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : 1.45f);
             if (anim && !released) start(); else stop();
             invalidateSelf();
         }
@@ -183,7 +229,7 @@ public final class GlassKit {
             if (animator != null) return;
             animate = true;
             animator = ValueAnimator.ofFloat(0f, 1f);
-            animator.setDuration(mode == DYNAMIC ? 5200L : 7600L);
+            animator.setDuration(mode == DYNAMIC ? 3600L : 5600L);
             animator.setRepeatCount(ValueAnimator.INFINITE);
             animator.setInterpolator(new LinearInterpolator());
             animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
@@ -225,8 +271,11 @@ public final class GlassKit {
             // 底层：半透明暗色渐变（毛玻璃"雾化"感）
             int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
             int base = mode == FROST ? 0xE2141A26 : 0xD6121A2E;
+            // 强度越高雾化越明显：从「淡淡一层」到「明显半透明玻璃」
+            int mist = (int) (0x38 + 0x30 * strength);
             fill.setShader(new LinearGradient(0, 0, w, h,
-                    Color.argb(0xF0, 0x16, 0x1D, 0x2E), base, Shader.TileMode.CLAMP));
+                    Color.argb(Math.min(0xC8, mist + 0x40), 0x16, 0x1D, 0x2E),
+                    base, Shader.TileMode.CLAMP));
             canvas.drawRect(rect, fill);
             fill.setShader(null);
 
@@ -238,7 +287,7 @@ public final class GlassKit {
                     float py = h * (0.5f + 0.42f * (float) Math.sin(t * (i == 1 ? 1.3f : 0.8f) + i));
                     float rad = Math.max(w, h) * (0.34f + 0.06f * (float) Math.sin(t + i));
                     blob.setShader(new RadialGradient(px, py, rad,
-                            Color.argb(i == 0 ? 58 : 34, ar, ag, ab),
+                            Color.argb((int) ((i == 0 ? 58 : 34) * strength), ar, ag, ab),
                             Color.TRANSPARENT, Shader.TileMode.CLAMP));
                     canvas.drawRect(rect, blob);
                 }
@@ -248,7 +297,8 @@ public final class GlassKit {
                 // 流动光带 + 扫描线（叠加而非重绘整屏）
                 float y = h * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t)));
                 band.setShader(new LinearGradient(0, y - h * 0.12f, 0, y + h * 0.12f,
-                        Color.TRANSPARENT, Color.argb(26, ar, ag, ab), Shader.TileMode.CLAMP));
+                        Color.TRANSPARENT, Color.argb((int) (26 * strength), ar, ag, ab),
+                        Shader.TileMode.CLAMP));
                 canvas.drawRect(rect, band);
                 band.setShader(null);
                 band.setColor(Color.argb(18, 0xFF, 0xFF, 0xFF));

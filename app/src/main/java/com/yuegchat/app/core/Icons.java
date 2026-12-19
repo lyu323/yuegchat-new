@@ -148,6 +148,8 @@ public final class Icons {
         if (s.contains("群") || s.contains("成员")) return GROUP;
         if (s.contains("插件")) return PLUGIN;
         if (s.contains("装扮") && s.contains("云")) return CLOUD;
+        if (s.contains("液态") || s.contains("毛玻璃") || s.contains("玻璃与特效")) return LIQUID;
+        if (s.contains("动态特效") || s.contains("特效")) return EFFECT;
         if (s.contains("装扮") || s.contains("主题") || s.contains("外观")) return DRESS;
         if (s.contains("会员") || s.contains("vip") || s.contains("钱包") || s.contains("收付款") || s.contains("付款")) return VIP;
         if (s.contains("备份") || s.contains("恢复")) return BACKUP;

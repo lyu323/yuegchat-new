@@ -243,7 +243,6 @@ public class HomeActivity extends BaseActivity {
         View accent = new View(this);
         accent.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.PURPLE, 0, this));
         outer.addView(accent, new LinearLayout.LayoutParams(-1, UiKit.dp(this, 2)));
-        try { com.yuegchat.app.ui.GlassKit.decorate(outer, this, 0); } catch (Throwable ignored) {}
         return outer;
     }
 
@@ -299,7 +298,6 @@ public class HomeActivity extends BaseActivity {
         frameBg.setCornerRadii(new float[]{0, 0, dp(28), dp(28), dp(28), dp(28), 0, 0});
         frameBg.setStroke(dp(2), accent);
         frame.setBackground(frameBg);
-        try { com.yuegchat.app.ui.GlassKit.decorate(frame, this, 20); } catch (Throwable ignored) {}
 
         LinearLayout stack = new LinearLayout(this);
         stack.setOrientation(LinearLayout.VERTICAL);
@@ -799,7 +797,6 @@ public class HomeActivity extends BaseActivity {
         LinearLayout tabRow = XmlUi.v(outer, R.id.tab_row);
         this.tabIcons = new String[]{Icons.CHAT, Icons.CONTACTS, Icons.COMMUNITY, Icons.MOMENTS, Icons.PROFILE};
         this.tabViews = new View[]{makeCyberTab(Icons.CHAT, "消息", 0, tabRow), makeCyberTab(Icons.CONTACTS, "联系人", 1, tabRow), makeCyberTab(Icons.COMMUNITY, "社区", 2, tabRow), makeCyberTab(Icons.MOMENTS, "动态", 3, tabRow), makeCyberTab(Icons.PROFILE, "我的", 4, tabRow)};
-        try { com.yuegchat.app.ui.GlassKit.decorate(outer, this, 0); } catch (Throwable ignored) {}
         return outer;
     }
 

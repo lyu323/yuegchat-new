@@ -335,9 +335,8 @@ public final class UiKit {
     /** 统一卡片容器：布局由 res/layout/view_card.xml 定义 */
     public static LinearLayout card(Context c) {
         LinearLayout l = (LinearLayout) XmlUi.card(c);
-        // 1.0.26 玻璃主题：卡片底换成半透明液态叠层，经典模式仍是实色卡片
-        if (GlassKit.enabled(c)) GlassKit.decorate(l, c, 16);
-        else l.setBackground(round(CARD_2, 16, c));
+        // 1.0.27：保留原底色，玻璃层由 UiEngine 全树统一叠加（避免两套规则并存）
+        l.setBackground(round(CARD_2, 16, c));
         l.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
         return l;
     }
@@ -481,7 +480,6 @@ public final class UiKit {
             hi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
                     c.getResources(), Icons.bitmap(ic, accent(c), dp(c, 22))));
         else hi.setVisibility(View.GONE);
-        try { GlassKit.decorate(h, c, 14); } catch (Throwable ignored) {}
         if (back != null) { backBox.setOnClickListener(back); press(backBox); }
         return h;
     }
@@ -500,8 +498,6 @@ public final class UiKit {
             @Override public void onClick(View v) { Router.back(a); }
         }));
         a.setContentView(s.scroll);
-        // 整页底层光带/雾面（上层卡片仍由 card() 各自绘制）
-        try { GlassKit.decorate(a.getWindow().getDecorView(), a, 0); } catch (Throwable ignored) {}
         return s;
     }
 

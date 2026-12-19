@@ -33,8 +33,8 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
         RefreshBus.unregister(this);
         // 1.0.25：下拉菜单是 PopupWindow，页面销毁时必须主动收掉，避免窗口泄漏
         try { com.yuegchat.app.ui.QuickMenuDialog.dismiss(this); } catch (Throwable ignored) {}
-        // 1.0.26：释放本页玻璃叠层的 animator，避免后台线程继续跑
-        try { com.yuegchat.app.ui.GlassKit.detach(this); } catch (Throwable ignored) {}
+        // 1.0.27：由全局外观引擎统一收尾（animator / 监听 / 菜单）
+        try { com.yuegchat.app.core.UiEngine.detach(this); } catch (Throwable ignored) {}
         super.onDestroy();
     }
 

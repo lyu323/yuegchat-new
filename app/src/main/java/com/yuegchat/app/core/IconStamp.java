@@ -91,6 +91,8 @@ public final class IconStamp {
             if (symbol.equals("›") || symbol.equals("▸")) icon = Icons.CHEVRON;
             else if (symbol.equals("☰")) icon = Icons.MENU;
             else if (symbol.equals("✕") || symbol.equals("×")) icon = Icons.CLOSE;
+            else if (symbol.equals("＋") || symbol.equals("+")) icon = Icons.ADD;
+            else if (symbol.equals("🔍") || symbol.equals("⌕")) icon = Icons.SEARCH;
             else if (symbol.equals("♛") || symbol.equals("👑")) icon = Icons.VIP;
             else if (symbol.equals("⚙") || symbol.equals("⚙️")) icon = Icons.SETTINGS;
             else if (symbol.equals("✎") || symbol.equals("📝")) icon = Icons.EDIT;
@@ -177,6 +179,8 @@ public final class IconStamp {
         if (c >= 0x2190 && c <= 0x2BFF) return true;              // 箭头/几何/装饰/杂项符号
         if (c >= 0x2600 && c <= 0x27BF) return true;              // 杂项符号/dingbat
         if (c == 0xFE0F || c == 0x20E3) return true;
+        if (c == 0xFF0B || c == 0xFF0B) return true;              // 全角 ＋（顶栏入口）
+        if (c >= 0x2300 && c <= 0x23FF) return true;              // ⌕ 等技术符号
         return false;
     }
 }

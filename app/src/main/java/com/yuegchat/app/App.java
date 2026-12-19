@@ -57,27 +57,25 @@ public class App extends Application {
         UiKit.applyTheme(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
-                try { UiKit.applyTheme(a); UiKit.applyImmersive(a);
-                      UiKit.applyTextScale(a, a.getWindow().getDecorView());
-                      if (!com.yuegchat.app.core.StartupGuard.safeMode())
-                          com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
+                // 1.0.27：全局外观唯一入口（主题/图标/字号/玻璃叠层/视图树监听）
+                try { UiKit.applyImmersive(a); } catch (Throwable ignored) {}
+                try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
+                        com.yuegchat.app.core.UiEngine.attach(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
-                try { com.yuegchat.app.ui.GlassKit.resumeAll(a); } catch (Throwable ignored) {}
-                try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
-                        com.yuegchat.app.core.IconStamp.watch(a); } catch (Throwable ignored) {}
+                try { com.yuegchat.app.core.UiEngine.resume(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityPaused(android.app.Activity a) {
                 if (foreground == a) foreground = null;
-                try { com.yuegchat.app.ui.GlassKit.pauseAll(); } catch (Throwable ignored) {}
+                try { com.yuegchat.app.core.UiEngine.pause(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStopped(android.app.Activity a) {}
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
             @Override public void onActivityDestroyed(android.app.Activity a) {
                 if (foreground == a) foreground = null;
-                try { com.yuegchat.app.ui.GlassKit.detach(a); } catch (Throwable ignored) {}
+                try { com.yuegchat.app.core.UiEngine.detach(a); } catch (Throwable ignored) {}
             }
         });
     }

@@ -89,14 +89,16 @@ jobs:
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
                     b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
                     b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
-                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.26-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.27-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
                     b'Lcom/yuegchat/app/core/ProtocolPolicy;', b'Lcom/yuegchat/app/net/OfflineQueue;',
                     b'Lcom/yuegchat/app/net/PeerDirectory;', b'Lcom/yuegchat/app/net/RelayRouter;',
                     b'Lcom/yuegchat/app/utils/RatchetSession;', b'Lcom/yuegchat/app/utils/GroupEpoch;',
                     b'Lcom/yuegchat/app/cap/CapabilityPolicy;', b'ratchetStepNative', b'groupEpochKeyNative',
                     b'Lcom/yuegchat/app/ui/GlassKit;', b'Lcom/yuegchat/app/ui/GlassKit$FrostDrawable;',
                     b'popup_menu_bg', b'popup_top_line', b'view_quick_menu_item',
-                    '玻璃与特效主题'.encode(), '液态动态玻璃'.encode(), '动态特效'.encode(), '我的资料'.encode(), '系统设置'.encode()]:
+                    '玻璃与特效主题（全局）'.encode(), '全局叠层'.encode(), '重绘全部外观'.encode(),
+                    '液态动态玻璃'.encode(), '动态特效'.encode(), b'Lcom/yuegchat/app/core/UiEngine;',
+                    b'glassWalk', b'reconfigureAll', b'overlayCount', b'R$id', '我的资料'.encode(), '系统设置'.encode()]:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',

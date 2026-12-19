@@ -367,3 +367,22 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **玻璃与动态特效**：纯 Canvas（半透明渐变 + 顶部高光 + 细描边 + 流动光斑 + 光带/扫描线），30fps 节流、遵守界面动效开关、启动降级自动静态化、页面暂停/销毁统一 pause/release。
 - **3D 启动界面**：曲面渐隐网格、三层 Camera 旋转椭圆光环、液态光斑、近景粒子拖尾，保持 30fps 节流与生命周期清理。
 - **莫名退出**：快捷菜单由「单个静态 PopupWindow」改为按 Activity 弱引用绑定，显示前校验 window token / isAttachedToWindow，销毁只收自己那一个；玻璃 animator 生命周期收口，clipPath 不支持的 ROM 降级矩形裁剪。
+
+## 1.0.27-ui · 玻璃主题真正全局生效 + 外观引擎收口
+**上一版为什么「优化和没优化一样」**：`GlassKit` 只装饰了 `UiKit.card/header/screen` 与 Home 少数容器，
+而 44 个页面里上百处卡片是各 Activity 直接 `setBackgroundColor` / `GradientDrawable` 画的，
+切换主题后绝大多数界面没有任何变化。这版推倒重来：
+
+- 新增 `core/UiEngine`——全 App **唯一**外观入口：注册 `OnGlobalLayout` 监听 + 首帧 post，
+  遍历 decorView 整棵视图树，对卡片型 View 用 `LayerDrawable` **保留原背景再叠玻璃层**，
+  动态新增的列表项/气泡/弹窗内容也持续覆盖；同一次遍历完成图标标准化、字号与按压反馈。
+- `GlassKit.overlay()` 用 tag 防重复叠加；`reconfigureAll()` 切主题即时重着色，无需 recreate；
+  删掉散落在 UiKit/Home 的 6 处 `decorate`，规则只剩一套；PopupWindow 卡片单独手动装饰。
+- 三档效果强度分级（0.75 / 1.15 / 1.45），液态光斑幅度、雾化浓度、光带速度与时长差异化，
+  不再「三档看起来一个样」；修正 `LayerDrawable` 手动 setBounds 用父坐标导致玻璃层偏移的 bug。
+- `IconStamp` 补全角 ＋ / 🔍 / ⌕ 与技术符号识别；`Icons.matchStrict` 补液态/特效语义；
+  UiEngine 每次扫描都 apply，动态列表图标不再漏网。
+- 移除了 scan 里的 `applyTheme`（每 220ms 清图标缓存会闪烁并触发 RefreshBus 递归）；
+  预算 1600 节点 + 220ms 节流 + 弱引用表，避免全树遍历拖慢启动。
+- 设置中心新增「重绘全部外观」入口并显示实际叠层数；切换主题即时全局生效且 toast 报出叠层数量；
+  自检页改为校验 `overlayCount() > 4`，能直接看到「全局生效」而非只改了几个容器。

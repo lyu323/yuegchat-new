@@ -91,10 +91,23 @@ public class SettingsActivity extends BaseActivity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         com.yuegchat.app.ui.GlassKit.cycle(SettingsActivity.this);
+                        // 1.0.27：不 recreate，直接对整棵视图树重新叠加 → 全局即时生效
+                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
                         setRowValue(v, com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this));
                         UiKit.toast(SettingsActivity.this,
-                                "已切换为「" + com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this) + "」");
-                        recreate();
+                                "已切换为「" + com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this)
+                                + "」· 全局叠层 " + com.yuegchat.app.ui.GlassKit.overlayCount() + " 处");
+                    }
+                }));
+        box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.SPARKLE,
+                "重绘全部外观", "立即对当前页面整棵视图树重新应用主题、图标与玻璃叠层",
+                com.yuegchat.app.ui.GlassKit.overlayCount() + " 处",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
+                        setRowValue(v, com.yuegchat.app.ui.GlassKit.overlayCount() + " 处");
+                        UiKit.toast(SettingsActivity.this,
+                                "已全局重绘 " + com.yuegchat.app.ui.GlassKit.overlayCount() + " 处玻璃叠层");
                     }
                 }));
         addGap();
