@@ -103,7 +103,7 @@ jobs:
                     '液态动态玻璃'.encode(), '动态特效'.encode(), b'Lcom/yuegchat/app/core/UiEngine;',
                     b'glassWalk', b'reconfigureAll', b'overlayCount', b'R$id', '我的资料'.encode(), '系统设置'.encode(),
                     b'applyThemeIfNeeded', b'lastAccent', '类型切换'.encode(), '二维码预览'.encode(),
-                    b'qrChip', b'scanLine', b'torchOn', '扫码与登录'.encode(), '手电筒'.encode()]:
+                    b'qrChip', b'startScanLine', b'torchOn', '扫码与登录'.encode(), '手电筒'.encode()]:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',
