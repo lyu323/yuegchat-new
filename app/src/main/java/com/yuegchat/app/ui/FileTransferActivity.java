@@ -43,7 +43,7 @@ public class FileTransferActivity extends Activity {
 
         box.addView(UiKit.header(this, "传文件",
                 "本机选文件 · 私有目录留存 · 文件信息经联网服务投递",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(FileTransferActivity.this); } }));
         box.addView(UiKit.row(this, "选择文件", "从系统文件/相册选择，复制进 App 私有目录", "选择",
                 new View.OnClickListener() { @Override public void onClick(View v) { pick(); } }));
         box.addView(UiKit.row(this, "去联网服务", "启动本机服务或连接远端", "打开",
@@ -153,4 +153,8 @@ public class FileTransferActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

@@ -40,7 +40,7 @@ public class CommunityTopicActivity extends Activity {
 
         box.addView(UiKit.header(this, "社区话题",
                 "创建 / 浏览本地话题，内容只存本机",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(CommunityTopicActivity.this); } }));
         box.addView(UiKit.row(this, "创建新话题", "填写标题与正文，立即出现在社区列表", "创建",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCreate(); } }));
         box.addView(UiKit.row(this, "发布个人动态", "想发朋友圈请走这里（与话题区分）", "打开",
@@ -118,4 +118,8 @@ public class CommunityTopicActivity extends Activity {
                     }
                 }).setNegativeButton("取消", null).show();
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

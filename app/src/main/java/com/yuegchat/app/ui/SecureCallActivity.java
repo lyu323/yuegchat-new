@@ -57,7 +57,7 @@ public class SecureCallActivity extends Activity {
 
         box.addView(UiKit.header(this, "加密通话",
                 "会话密钥 · 指纹比对 · 端到端加密消息（AES-256）",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(SecureCallActivity.this); } }));
 
         box.addView(UiKit.section(this, "会话状态"));
         LinearLayout card = UiKit.card(this);
@@ -102,6 +102,8 @@ public class SecureCallActivity extends Activity {
         box.addView(hostInput, new LinearLayout.LayoutParams(-1, -2));
         box.addView(UiKit.row(this, "发送加密消息", "用会话密钥加密后落库，并可选经联网服务投递", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { sendSecure(); } }));
+        box.addView(UiKit.row(this, "经近场通信发送密文", "用局域网/蓝牙通道投递密文（不经过服务器）", "发送",
+                new View.OnClickListener() { @Override public void onClick(View v) { sendNearby(); } }));
         box.addView(UiKit.row(this, "打开聊天页", "消息在聊天页以 🔐 前缀直接解密显示", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) { openChat(); } }));
 
@@ -257,6 +259,27 @@ public class SecureCallActivity extends Activity {
         } catch (Throwable t) { UiKit.toast(this, "加密失败：" + t.getClass().getSimpleName()); }
     }
 
+    /** 密文经近场通道投递：对端 LanHub/BtHub 收到后原样落库，用同一会话密钥解密 */
+    private void sendNearby() {
+        if (!checkPeer()) return;
+        String k = SecureSession.key(this, peer);
+        if (k.isEmpty()) { UiKit.toast(this, "请先生成或导入会话密钥"); return; }
+        String plain = input.getText().toString().trim();
+        if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
+        try {
+            String cipher = TAG + CryptoUtils.encryptMessage(plain, k);
+            db.insertMessage(account, peer, cipher, System.currentTimeMillis(), 1);
+            com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(this);
+            com.yuegchat.app.nearby.BtHub bt = com.yuegchat.app.nearby.BtHub.get(this);
+            int n = 0;
+            if (lan.isRunning()) { lan.announce(); for (String ip : lan.snapshot().keySet()) if (lan.send(ip, cipher)) n++; }
+            if (bt.isServing()) n += bt.send(cipher);
+            input.setText("");
+            UiKit.toast(this, n > 0 ? "密文已投递 " + n + " 个近场目标，并已存本机" : "密文已存本机（近场未启动，可去近场通信页开启）");
+            loadMessages();
+        } catch (Throwable t) { UiKit.toast(this, "加密失败：" + t.getClass().getSimpleName()); }
+    }
+
     private void openChat() {
         if (!checkPeer()) return;
         Intent i = new Intent(this, com.yuegchat.app.activities.ChatActivity.class);
@@ -296,4 +319,8 @@ public class SecureCallActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

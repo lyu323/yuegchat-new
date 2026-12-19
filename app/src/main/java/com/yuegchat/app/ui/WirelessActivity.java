@@ -58,7 +58,7 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
 
         box.addView(UiKit.header(this, "内置无线调试",
                 "通知栏输 6 位配对码 · 不需要电脑 · 可选 Shizuku binder",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(WirelessActivity.this); } }));
 
         box.addView(UiKit.section(this, "连接状态（每 3 秒刷新）"));
         LinearLayout card = UiKit.card(this);
@@ -240,6 +240,9 @@ public class WirelessActivity extends Activity implements WirelessAdb.Log {
 
     @Override protected void onResume() { super.onResume(); h.post(refresh); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
     @Override protected void onDestroy() {
         super.onDestroy();
         try { h.removeCallbacksAndMessages(null); } catch (Throwable ignored) {}

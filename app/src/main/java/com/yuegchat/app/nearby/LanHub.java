@@ -35,6 +35,9 @@ public final class LanHub {
     private DatagramSocket socket;
     private WifiManager.MulticastLock lock;
     private String account, name;
+    /** 每次启动生成实例 ID：本地版所有设备默认账号都是 teg00000000，
+     *  旧版用 id.equals(account) 自过滤会把对方设备全过滤掉 → 局域网发现永不生效 */
+    private String uid = "";
     // 接收线程会 put/remove，UI 线程会遍历；用同步 Map + 快照避免 ConcurrentModificationException 闪退
     private final Map<String, String> peers =
             java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>()); // ip -> name
@@ -73,10 +76,12 @@ public final class LanHub {
     public synchronized boolean start(String account, String name) {
         if (running) return true;
         this.account = account; this.name = name;
+        uid = java.util.UUID.randomUUID().toString().substring(0, 12);
         try {
-            socket = new DatagramSocket(PORT);
-            socket.setBroadcast(true);
+            socket = new DatagramSocket(null);   // 先 setReuseAddress 再 bind，避免端口占用导致启动失败
             socket.setReuseAddress(true);
+            socket.setBroadcast(true);
+            socket.bind(new java.net.InetSocketAddress(PORT));
             try {
                 WifiManager wm = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
                 lock = wm.createMulticastLock("YUegChatLan");
@@ -85,8 +90,16 @@ public final class LanHub {
             } catch (Throwable ignored) {}
             running = true;
             new Thread(new Runnable() { @Override public void run() { receiveLoop(); } }, "lan-recv").start();
-            log("局域网监听已启动：0.0.0.0:" + PORT);
+            log("局域网监听已启动：0.0.0.0:" + PORT + " · 实例 " + uid);
             announce();
+            // 周期广播：对方晚开机也能被发现，不再只依赖启动那一次
+            new Thread(new Runnable() { @Override public void run() {
+                while (running) {
+                    try { Thread.sleep(15000L); } catch (Throwable ignored) { break; }
+                    if (!running) break;
+                    announce();
+                }
+            } }, "lan-announce").start();
             return true;
         } catch (Throwable t) {
             log("启动失败：" + t);
@@ -121,7 +134,7 @@ public final class LanHub {
     private String packet(String type, String text) {
         try {
             return new JSONObject().put("t", type).put("id", account)
-                    .put("name", name).put("text", text)
+                    .put("uid", uid).put("name", name).put("text", text)
                     .put("ts", System.currentTimeMillis()).toString();
         } catch (Throwable t) { return "{}"; }
     }
@@ -151,14 +164,19 @@ public final class LanHub {
                 String s = new String(p.getData(), p.getOffset(), p.getLength(), "UTF-8");
                 JSONObject j = new JSONObject(s);
                 String t = j.optString("t", ""), id = j.optString("id", ""),
+                        who = j.optString("uid", ""),
                         nm = j.optString("name", "局域网用户"), text = j.optString("text", "");
-                if (id.equals(account)) continue;
+                // 只过滤"本机实例"，不再按账号过滤（本地版账号可能全部相同）
+                if (!who.isEmpty() && who.equals(uid)) continue;
+                if (who.isEmpty() && ip.equals(localIp())) continue;
                 if ("hello".equals(t)) {
                     boolean fresh = !peers.containsKey(ip);
                     peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
                     if (fresh) { log("发现设备 " + nm + " (" + ip + ")"); changed(); sendRaw(ip, packet("hello", "")); }
                 } else if ("msg".equals(t)) {
                     peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
+                    // 始终落库 + 通知，页面返回/销毁后消息也不丢（旧版只回调 listener，返回即静默丢失）
+                    persist(ip, nm, text);
                     msg(ip, nm, text); changed();
                 }
                 // 清理 90 秒未见的设备
@@ -179,6 +197,24 @@ public final class LanHub {
             } catch (Throwable ignored) {
                 if (!running) break;
             }
+        }
+    }
+
+    /** 近场消息落进本机聊天库，返回页面后仍可在消息/聊天页看到 */
+    private void persist(String ip, String nm, String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        try {
+            com.yuegchat.app.database.DatabaseHelper db =
+                    com.yuegchat.app.database.DatabaseHelper.getInstance(ctx);
+            if (!db.accountExists(ip)) db.insertUser(ip, ip + "@lan.invalid", nm, "");
+            if (!db.friendExists(account, ip)) db.addFriendRequest(account, ip, nm, name);
+            String store = text.startsWith("SECURE1:") ? text
+                    : com.yuegchat.app.utils.MessageCodec.encode(text);
+            db.insertMessage(ip, account, store, System.currentTimeMillis(), 1);
+            com.yuegchat.app.utils.NotifyHelper.message(ctx, ip, nm,
+                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "LanHub.persist", t);
         }
     }
 

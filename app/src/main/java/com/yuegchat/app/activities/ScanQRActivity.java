@@ -118,7 +118,7 @@ public class ScanQRActivity extends AppCompatActivity {
         this.mainLayout.addView(gallery);
         addSpace(8);
         TextView textView3 = new TextView(this);
-        textView3.setText("内置相机解码（任意标准 QR 码）· 支持相册识别 · 格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号\n• YUEGCHAT:账号:票据 → 扫码登录\n• YUEGSEC:账号:密钥 → 导入加密会话\n• 或直接输入账号 ID");
+        textView3.setText("内置相机解码（任意标准 QR 码）· 支持相册识别 · 格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号 → 添加好友\n• yuegchat://group?gid=群号 → 加入群聊\n• YUEGCHAT:账号:票据 → 扫码登录\n• YUEGSEC:账号:密钥 → 导入加密会话\n• 或直接输入账号 ID");
         textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(8), 0, 0);
@@ -276,6 +276,22 @@ public class ScanQRActivity extends AppCompatActivity {
                 dlg.setPositiveButton("知道了", null);
             }
             dlg.show();
+            return;
+        }
+        // 群邀请码：yuegchat://group?gid=群号 → 直接加入并打开群聊中心
+        if (str.startsWith("yuegchat://group?gid=")) {
+            final String gid = str.substring("yuegchat://group?gid=".length()).trim();
+            DatabaseHelper dh = DatabaseHelper.getInstance(this);
+            boolean ok = dh.joinGroup(gid, SessionManager.getInstance(this).getAccountId());
+            new AlertDialog.Builder(this).setTitle("群邀请")
+                    .setMessage(ok ? "已加入群 " + gid + "，可进入群聊收发消息。" : "群号无效，加入失败。")
+                    .setPositiveButton(ok ? "去群聊" : "知道了", ok ? new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) {
+                            startActivity(new Intent(ScanQRActivity.this,
+                                    com.yuegchat.app.ui.GroupCenterActivity.class));
+                        }
+                    } : null)
+                    .setNegativeButton(ok ? "留在扫码" : null, null).show();
             return;
         }
         String account = null;

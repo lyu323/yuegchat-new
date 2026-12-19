@@ -42,7 +42,7 @@ public class QRCenterActivity extends Activity {
 
         box.addView(UiKit.header(this, "二维码中心",
                 "加好友 · 扫码登录 · 付款码 · 自定义内容，全部本地生成",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(QRCenterActivity.this); } }));
 
         box.addView(UiKit.section(this, "我的二维码"));
         LinearLayout card = UiKit.card(this);
@@ -212,4 +212,8 @@ public class QRCenterActivity extends Activity {
                     }
                 }).setNegativeButton("取消", null).show();
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

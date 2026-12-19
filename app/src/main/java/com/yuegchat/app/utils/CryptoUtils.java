@@ -22,11 +22,14 @@ public class CryptoUtils {
         return masterKey;
     }
 
-    public static String encrypt(String str) throws Exception {
+    public static String encrypt(String str) throws Exception { return encryptWith(str, masterKey); }
+
+    /** 密钥作为参数传入，不再改全局 masterKey：旧版并发调用会互相覆盖密钥导致解密失败 */
+    private static String encryptWith(String str, String key) throws Exception {
         byte[] bArr = new byte[16];
         new SecureRandom().nextBytes(bArr);
         IvParameterSpec ivParameterSpec = new IvParameterSpec(bArr);
-        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(masterKey, 32), AES_KEY_ALGORITHM);
+        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(key, 32), AES_KEY_ALGORITHM);
         Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
         cipher.init(1, secretKeySpec, ivParameterSpec);
         byte[] doFinal = cipher.doFinal(str.getBytes("UTF-8"));
@@ -36,14 +39,17 @@ public class CryptoUtils {
         return Base64.encodeToString(bArr2, 2);
     }
 
-    public static String decrypt(String str) throws Exception {
+    public static String decrypt(String str) throws Exception { return decryptWith(str, masterKey); }
+
+    private static String decryptWith(String str, String key) throws Exception {
         byte[] decode = Base64.decode(str, 2);
+        if (decode.length < 17) throw new Exception("cipher too short");
         byte[] bArr = new byte[16];
         int length = decode.length - 16;
         byte[] bArr2 = new byte[length];
         System.arraycopy(decode, 0, bArr, 0, 16);
         System.arraycopy(decode, 16, bArr2, 0, length);
-        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(masterKey, 32), AES_KEY_ALGORITHM);
+        SecretKeySpec secretKeySpec = new SecretKeySpec(deriveKey(key, 32), AES_KEY_ALGORITHM);
         IvParameterSpec ivParameterSpec = new IvParameterSpec(bArr);
         Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
         cipher.init(2, secretKeySpec, ivParameterSpec);
@@ -67,20 +73,12 @@ public class CryptoUtils {
         }
     }
 
-    public static String encryptMessage(String str, String str2) throws Exception {
-        String str3 = masterKey;
-        masterKey = str2;
-        String encrypt = encrypt(str);
-        masterKey = str3;
-        return encrypt;
+    public static String encryptMessage(String str, String key) throws Exception {
+        return encryptWith(str, key);
     }
 
-    public static String decryptMessage(String str, String str2) throws Exception {
-        String str3 = masterKey;
-        masterKey = str2;
-        String decrypt = decrypt(str);
-        masterKey = str3;
-        return decrypt;
+    public static String decryptMessage(String str, String key) throws Exception {
+        return decryptWith(str, key);
     }
 
     private static byte[] deriveKey(String str, int i) throws Exception {

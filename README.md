@@ -180,3 +180,31 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
   Shizuku 终端支持 new_session 清屏新建会话；仍无 su 通道 / 测试 shell / 系统状态改写命令。
 - **其他**：本地相册与收藏页（图片缩略图、文字收藏增删）、工具箱/我的页/抽屉补新入口、
   版本号 1.0.9-ui / versionCode 11。
+
+## 1.0.10-ui 通信专项：局域网/蓝牙/群聊/返回键
+- **局域网通信无效的真根因**：本地免注册版所有设备默认账号都是 `teg00000000`，
+  `LanHub.receiveLoop` 用 `id.equals(account)` 自过滤，两台设备互相把对方广播当"自己"忽略
+  → 发现/消息全废。改为每次启动生成随机实例 `uid`，报文带 uid，只过滤本机实例；
+  `DatagramSocket` 改为先 `setReuseAddress` 再 `bind`（旧版顺序反了，端口占用会启动失败）；
+  新增 15 秒周期广播，对方晚开机也能被发现。
+- **"一返回就关闭"**：15 个二级页的顶栏返回与系统返回键统一走 `UiKit.back()`；
+  当页面是 task 根（通知 / NEW_TASK 启动）时显式把 HomeActivity 拉回栈顶再 finish，
+  不再直接退桌面。主页仍是"再按一次返回键退出"。
+- **返回后通信静默丢失**：旧版近场消息只回调 listener，页面销毁后 `setListener(null)`，
+  收到的消息既不落库也不通知。LanHub / BtHub 现在收到消息就落本机聊天库
+  （占位用户 + 好友关系 + MessageCodec 统一加密）并发本地通知，返回主页即可看到。
+- **蓝牙**：BtHub 增加 `BLUETOOTH_CONNECT` 检查（Android 12+ 无权限时旧版异常被吞，表现为用不了）；
+  NearbyActivity 新增 `onRequestPermissionsResult`，授权后自动补启动服务；
+  状态栏明确提示缺权限；断开可点击设备重连。
+- **无法加入群聊**：`joinGroup` 旧版只查本机 chat_groups，群号由别的设备创建时永远返回
+  "未找到该群号"。现在合法群号不存在时创建同名镜像群，保证总能加入并进入会话；
+  新增群邀请码 `yuegchat://group?gid=`（扫一扫直接加入 / 群中心长按生成二维码）、
+  复制群号、删除本机群记录；消息页顶部加"本地群聊"入口（显示群数）。
+- **加密实质修复**：`CryptoUtils.encryptMessage/decryptMessage` 旧版临时改全局静态
+  `masterKey`，并发调用会互相覆盖密钥导致解密失败。改为密钥参数化的 `encryptWith/decryptWith`，
+  不再改全局状态；`decrypt` 增加短密文长度校验避免 `NegativeArraySizeException`。
+  服务端对 `SECURE1:` 密文原样落库、原样转发（保证对端能解密），日志/通知/UI 只显示
+  "[加密通话消息]"；加密会话新增"经近场通信发送密文"（局域网/蓝牙投递密文）。
+- **其他功能**：新增"通信中心"页（局域网/蓝牙/联网服务/加密会话/本地群/通知状态每 2 秒刷新，
+  6 个通道统一入口），工具箱/抽屉/我的页补入口；群聊页改左右气泡 UI（与单聊一致）。
+- 版本号 1.0.10-ui / versionCode 12。

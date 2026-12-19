@@ -39,13 +39,21 @@ public class GroupCenterActivity extends Activity {
 
         box.addView(UiKit.header(this, "本地群聊",
                 "创建群 / 按群号加入 · 群消息存本机，不依赖任何后端",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(GroupCenterActivity.this); } }));
 
         box.addView(UiKit.row(this, "创建新群", "输入群名并勾选好友作为成员", "创建",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCreate(); } }));
         gap();
         box.addView(UiKit.row(this, "按群号加入", "输入对方分享的群号加入本地群", "加入",
                 new View.OnClickListener() { @Override public void onClick(View v) { askJoin(); } }));
+        gap();
+        box.addView(UiKit.row(this, "扫群邀请码", "扫描 yuegchat://group 邀请码直接加入", "扫码",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    android.content.Intent i = new android.content.Intent(GroupCenterActivity.this,
+                            com.yuegchat.app.activities.ScanQRActivity.class);
+                    i.putExtra("auto_scan", true);
+                    startActivity(i);
+                } }));
         gap();
         box.addView(UiKit.row(this, "添加好友", "好友是建群时的可选成员", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -98,6 +106,9 @@ public class GroupCenterActivity extends Activity {
                 t.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { openGroup(gid, name); }
                 });
+                t.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override public boolean onLongClick(View v) { groupMenu(gid, name); return true; }
+                });
                 UiKit.press(t);
                 listBox.addView(t);
             } while (c.moveToNext());
@@ -112,6 +123,66 @@ public class GroupCenterActivity extends Activity {
         i.putExtra("group_name", name);
         try { startActivity(i); }
         catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "打开群聊失败"); }
+    }
+
+    /** 群操作：复制群号 / 生成邀请二维码 / 进入会话 */
+    private void groupMenu(final String gid, final String name) {
+        new android.app.AlertDialog.Builder(this).setTitle(name)
+                .setItems(new String[]{"▸ 进入群聊", "⧉ 复制群号", "▣ 群邀请二维码", "🧹 删除本机群记录"},
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                if (w == 0) { openGroup(gid, name); return; }
+                                if (w == 1) { UiKit.copy(GroupCenterActivity.this, "群号", gid); return; }
+                                if (w == 2) { showGroupQr(gid, name); return; }
+                                confirmDelete(gid, name);
+                            }
+                        }).setNegativeButton("取消", null).show();
+    }
+
+    private void showGroupQr(String gid, String name) {
+        String link = "yuegchat://group?gid=" + gid;
+        try {
+            int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
+            android.graphics.Bitmap bmp = com.yuegchat.app.utils.QRCodeGenerator.generateQRCode(link, size);
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(bmp);
+            iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
+            iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
+            LinearLayout l = new LinearLayout(this);
+            l.setOrientation(LinearLayout.VERTICAL);
+            l.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            l.setPadding(0, UiKit.dp(this, 16), 0, 0);
+            l.addView(iv);
+            TextView t = UiKit.text(this, name + "  (" + gid + ")\n对方用「扫一扫」识别后直接加入",
+                    12, UiKit.TEXT_SUB);
+            t.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            t.setPadding(0, UiKit.dp(this, 12), 0, 0);
+            l.addView(t);
+            new android.app.AlertDialog.Builder(this).setTitle("群邀请二维码").setView(l)
+                    .setPositiveButton("复制邀请链接", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            UiKit.copy(GroupCenterActivity.this, "群邀请链接", link);
+                        }
+                    }).setNegativeButton("关闭", null).show();
+        } catch (Throwable t) { UiKit.toast(this, "二维码生成失败"); }
+    }
+
+    private void confirmDelete(final String gid, String name) {
+        new android.app.AlertDialog.Builder(this).setTitle("删除本机群记录")
+                .setMessage("只删除本机的「" + name + "」及群消息，不影响其他设备。")
+                .setPositiveButton("删除", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            android.database.sqlite.SQLiteDatabase db = DatabaseHelper.getInstance(
+                                    GroupCenterActivity.this).getWritableDatabase();
+                            db.delete("group_messages", "group_id=?", new String[]{gid});
+                            db.delete("group_members", "group_id=?", new String[]{gid});
+                            db.delete(DatabaseHelper.TABLE_GROUPS, "group_id=?", new String[]{gid});
+                            UiKit.toast(GroupCenterActivity.this, "已删除");
+                            refresh();
+                        } catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "删除失败"); }
+                    }
+                }).setNegativeButton("取消", null).show();
     }
 
     private void askCreate() {
@@ -190,4 +261,8 @@ public class GroupCenterActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

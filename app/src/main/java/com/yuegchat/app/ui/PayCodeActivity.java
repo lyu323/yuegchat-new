@@ -37,7 +37,7 @@ public class PayCodeActivity extends Activity {
 
         box.addView(UiKit.header(this, "收付款",
                 "离线收款信息码 · 只编码文本，不联网、不结算",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PayCodeActivity.this); } }));
 
         box.addView(UiKit.row(this, "生成收款码", "填写金额与备注，生成标准 QR 码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { ask(); } }));
@@ -123,4 +123,8 @@ public class PayCodeActivity extends Activity {
         caption.setText(ProfileStore.displayName(this, account) + " 收款 ¥" + amount + " · " + note);
         contentView.setText(current);
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

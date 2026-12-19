@@ -440,6 +440,12 @@ public class HomeActivity extends AppCompatActivity {
         layoutParams4.setMargins(0, dp(12), 0, dp(8));
         view3.setLayoutParams(layoutParams4);
         linearLayout.addView(view3);
+        addDrawerItem(linearLayout, "通信中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this,
+                        com.yuegchat.app.ui.CommunicationHubActivity.class));
+            }
+        });
         addDrawerItem(linearLayout, "插件快捷动作", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
@@ -1018,6 +1024,12 @@ public class HomeActivity extends AppCompatActivity {
             }
         });
         addProfileRow(this.profileLayout, "🔐 安全设置", new HomeActivity$$ExternalSyntheticLambda21(this));
+        addProfileRow(this.profileLayout, "📡 通信中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(HomeActivity.this,
+                        com.yuegchat.app.ui.CommunicationHubActivity.class));
+            }
+        });
         addProfileRow(this.profileLayout, "🔐 加密通话", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
@@ -1341,6 +1353,46 @@ public class HomeActivity extends AppCompatActivity {
         Cursor lastMessages = null;
         try {
             this.chatListLayout.removeAllViews();
+            // 本地群聊统一入口：群消息在 group_messages 表，这里给消息页一个可见入口
+            LinearLayout groupEntry = new LinearLayout(this);
+            groupEntry.setOrientation(LinearLayout.HORIZONTAL);
+            groupEntry.setGravity(16);
+            groupEntry.setBackgroundColor(UiKit.C_141A26);
+            groupEntry.setPadding(dp(16), dp(14), dp(16), dp(14));
+            TextView gi = new TextView(this);
+            gi.setText("👥");
+            gi.setTextSize(20.0f);
+            gi.setPadding(0, 0, dp(12), 0);
+            groupEntry.addView(gi);
+            LinearLayout gt = new LinearLayout(this);
+            gt.setOrientation(1);
+            TextView gn = new TextView(this);
+            gn.setText("本地群聊");
+            gn.setTextColor(-1);
+            gn.setTextSize(15.0f);
+            gt.addView(gn);
+            TextView gs = new TextView(this);
+            int gc = 0;
+            try { gc = DatabaseHelper.getInstance(this).getGroupCount(this.currentAccount); }
+            catch (Throwable ignored) {}
+            gs.setText(gc > 0 ? "已有 " + gc + " 个群 · 点击查看/创建/加入" : "创建群或按群号加入");
+            gs.setTextColor(UiKit.C_7887A3);
+            gs.setTextSize(12.0f);
+            gt.addView(gs);
+            groupEntry.addView(gt, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView ga = new TextView(this);
+            ga.setText("›");
+            ga.setTextColor(UiKit.accent(this));
+            ga.setTextSize(20.0f);
+            groupEntry.addView(ga);
+            groupEntry.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(new Intent(HomeActivity.this,
+                            com.yuegchat.app.ui.GroupCenterActivity.class));
+                }
+            });
+            UiKit.press(groupEntry);
+            this.chatListLayout.addView(groupEntry);
             lastMessages = DatabaseHelper.getInstance(this).getLastMessages(this.currentAccount);
             if (lastMessages.getCount() == 0) {
                 this.chatListLayout.addView(makeEmptyView("暂无聊天记录\n去添加好友开始聊天吧"));

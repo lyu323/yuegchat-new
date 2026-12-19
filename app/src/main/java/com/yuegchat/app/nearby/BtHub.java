@@ -40,13 +40,21 @@ public final class BtHub {
     private final List<SocketEntry> sockets = new ArrayList<SocketEntry>();
 
     private static class SocketEntry {
-        BluetoothSocket socket; OutputStream out; String peer;
+        BluetoothSocket socket; OutputStream out; String peer, id;
     }
 
     public static synchronized BtHub get(Context c) {
         if (instance == null) instance = new BtHub();
         instance.ctx = c.getApplicationContext();
         return instance;
+    }
+
+    /** Android 12+ 蓝牙任何操作都要 BLUETOOTH_CONNECT；旧版无检查，安全异常被 catch 吞掉 → 表现为「蓝牙用不了」 */
+    public boolean hasConnectPermission() {
+        if (Build.VERSION.SDK_INT < 31 || ctx == null) return true;
+        try { return ctx.checkSelfPermission("android.permission.BLUETOOTH_CONNECT")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+        catch (Throwable t) { return false; }
     }
 
     public void setListener(Listener l) { listener = l; }
@@ -64,6 +72,7 @@ public final class BtHub {
         BluetoothAdapter a = adapter();
         if (a == null) return "本机不支持蓝牙";
         if (!a.isEnabled()) return "蓝牙未开启（请到系统设置打开）";
+        if (!hasConnectPermission()) return "蓝牙已开启 / 缺 BLUETOOTH_CONNECT 权限（点上方开启授权）";
         return "蓝牙已开启 / 已配对 " + bonded().size() + " 台 / 连接 " + connectionCount() + " 个";
     }
 
@@ -79,6 +88,10 @@ public final class BtHub {
     }
 
     public boolean startServer(String account, String name) {
+        if (!hasConnectPermission()) {
+            log("缺少 BLUETOOTH_CONNECT 权限（Android 12+），请先点「开启蓝牙服务 / 权限」授权");
+            return false;
+        }
         BluetoothAdapter a = adapter();
         if (a == null || !a.isEnabled()) { log("蓝牙未开启"); return false; }
         this.account = account; this.name = name;
@@ -112,8 +125,13 @@ public final class BtHub {
     }
 
     public void connect(final BluetoothDevice device) {
+        if (device == null) return;
+        if (!hasConnectPermission()) {
+            log("缺少 BLUETOOTH_CONNECT 权限，无法连接蓝牙设备");
+            return;
+        }
         final BluetoothAdapter a = adapter();
-        if (a == null || device == null) return;
+        if (a == null) return;
         try { a.cancelDiscovery(); } catch (Throwable ignored) {}
         new Thread(new Runnable() {
             @Override public void run() {
@@ -134,7 +152,14 @@ public final class BtHub {
     private void attach(final BluetoothSocket s) {
         final SocketEntry e = new SocketEntry();
         e.socket = s;
-        e.peer = peerName(s.getRemoteDevice());
+        try {
+            BluetoothDevice d = s.getRemoteDevice();
+            e.peer = peerName(d);
+            e.id = "bt:" + (d == null ? e.peer : d.getAddress());
+        } catch (Throwable t) {
+            e.peer = "蓝牙设备";
+            e.id = "bt:" + System.currentTimeMillis();
+        }
         try { e.out = s.getOutputStream(); } catch (Throwable t) { e.out = null; }
         synchronized (sockets) { sockets.add(e); }
         changed();
@@ -146,8 +171,10 @@ public final class BtHub {
                     while ((line = r.readLine()) != null) {
                         try {
                             JSONObject j = new JSONObject(line);
-                            msg(e.peer, j.optString("text", ""));
-                        } catch (Throwable ignored) { msg(e.peer, line); }
+                            String text = j.optString("text", "");
+                            persist(e.id, e.peer, text);
+                            msg(e.peer, text);
+                        } catch (Throwable ignored) { persist(e.id, e.peer, line); msg(e.peer, line); }
                     }
                 } catch (Throwable ignored) {}
                 synchronized (sockets) { sockets.remove(e); }
@@ -192,6 +219,24 @@ public final class BtHub {
     private String peerName(BluetoothDevice d) {
         try { String n = d.getName(); return n == null || n.isEmpty() ? "蓝牙设备" : n; }
         catch (Throwable t) { return "蓝牙设备"; }
+    }
+
+    /** 蓝牙消息落进本机聊天库，页面返回后仍可见、不静默丢失 */
+    private void persist(String id, String nm, String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        try {
+            com.yuegchat.app.database.DatabaseHelper db =
+                    com.yuegchat.app.database.DatabaseHelper.getInstance(ctx);
+            if (!db.accountExists(id)) db.insertUser(id, id + "@bt.invalid", nm, "");
+            if (!db.friendExists(account, id)) db.addFriendRequest(account, id, nm, name);
+            String store = text.startsWith("SECURE1:") ? text
+                    : com.yuegchat.app.utils.MessageCodec.encode(text);
+            db.insertMessage(id, account, store, System.currentTimeMillis(), 1);
+            com.yuegchat.app.utils.NotifyHelper.message(ctx, id, nm,
+                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
+        } catch (Throwable t) {
+            android.util.Log.e("YUegChat", "BtHub.persist", t);
+        }
     }
 
     private void log(String s) { if (listener != null) listener.onLog(s); }

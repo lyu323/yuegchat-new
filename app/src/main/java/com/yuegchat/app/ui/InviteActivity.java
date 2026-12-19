@@ -37,7 +37,7 @@ public class InviteActivity extends Activity {
 
         box.addView(UiKit.header(this, "分享邀请",
                 "对方用「扫一扫」即可添加我为好友",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(InviteActivity.this); } }));
 
         LinearLayout card = UiKit.card(this);
         card.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 18));
@@ -101,4 +101,8 @@ public class InviteActivity extends Activity {
             startActivity(Intent.createChooser(i, "分享邀请"));
         } catch (Throwable t) { UiKit.toast(this, "分享失败"); }
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

@@ -374,7 +374,8 @@ public final class LocalNetworkServer {
             sendJson(c, j);
             n++;
         }
-        log("⇄ 转发给 " + n + " 个连接：" + text);
+        log("⇄ 转发给 " + n + " 个连接："
+                + (text != null && text.startsWith("SECURE1:") ? "[加密通话消息]" : text));
     }
 
     /** 收到外部发来的消息：落库 + 建好友 + 通知 UI + 转发给其他连接 */
@@ -388,10 +389,13 @@ public final class LocalNetworkServer {
             DatabaseHelper.getInstance(ctx).insertMessage(from, account,
                     store, System.currentTimeMillis(), 1);
         } catch (Throwable ignored) {}
-        log("◂ 收到 " + nm + " (" + from + ")：" + text);
-        try { com.yuegchat.app.utils.NotifyHelper.message(ctx, from, nm, text); }
+        boolean secure = text.startsWith("SECURE1:");
+        String shown = secure ? "[加密通话消息]" : text;
+        log("◂ 收到 " + nm + " (" + from + ")：" + shown);
+        try { com.yuegchat.app.utils.NotifyHelper.message(ctx, from, nm, shown); }
         catch (Throwable ignored) {}
-        if (listener != null) listener.onIncoming(from, nm, text);
+        if (listener != null) listener.onIncoming(from, nm, shown);
+        // 转发仍用原始密文，保证对端能用自己的会话密钥解密
         broadcast(from, nm, text, "", from);
         changed();
     }

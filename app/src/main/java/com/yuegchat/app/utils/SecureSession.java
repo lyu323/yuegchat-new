@@ -68,4 +68,13 @@ public final class SecureSession {
     }
 
     public static String payload(String k) { return "YUEGSEC:" + k; }
+
+    /** 已建立密钥的会话数（通信中心状态用） */
+    public static int count(Context c) {
+        int n = 0;
+        try {
+            for (String k : prefs(c).getAll().keySet()) if (k.startsWith(PREFIX)) n++;
+        } catch (Throwable ignored) {}
+        return n;
+    }
 }

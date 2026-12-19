@@ -30,7 +30,7 @@ public class MemberCenterActivity extends Activity {
 
         box.addView(UiKit.header(this, "会员中心",
                 "本地装扮 · 主题外观 · 权益状态，全部本机生效",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(MemberCenterActivity.this); } }));
 
         String account = SessionManager.getInstance(this).getAccountId();
         LinearLayout head = UiKit.card(this);
@@ -103,4 +103,8 @@ public class MemberCenterActivity extends Activity {
         if (valueStatus != null)
             valueStatus.setText("会员标识：VIP会员（本地展示）\n网络状态：离线，数据不出本机");
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

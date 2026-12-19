@@ -42,7 +42,7 @@ public class CollectionActivity extends Activity {
 
         box.addView(UiKit.header(this, "相册与收藏",
                 "本机保存的图片、文件与文字收藏",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(CollectionActivity.this); } }));
         box.addView(UiKit.row(this, "去传文件", "选择图片/文件保存到本机", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(CollectionActivity.this, FileTransferActivity.class);
@@ -161,4 +161,8 @@ public class CollectionActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

@@ -41,7 +41,7 @@ public class GroupChatActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(UiKit.BG);
         root.addView(UiKit.header(this, gname, "本地群 · " + gid,
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(GroupChatActivity.this); } }));
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
@@ -110,11 +110,27 @@ public class GroupChatActivity extends Activity {
                 String text = MessageCodec.decode(stored, "");
                 String who = sender.equals(account) ? "我" : ProfileStore.displayName(this, sender);
                 String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
-                TextView t = UiKit.text(this, "[" + time + "] " + who + "：" + text, 13,
-                        sender.equals(account) ? UiKit.accent(this) : UiKit.TEXT);
-                t.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
-                t.setTextIsSelectable(true);
-                msgBox.addView(t);
+                boolean mine = sender.equals(account);
+                // 与单聊一致的气泡 UI（旧版是纯文本行，风格割裂）
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(mine ? android.view.Gravity.END : android.view.Gravity.START);
+                LinearLayout bubble = new LinearLayout(this);
+                bubble.setOrientation(LinearLayout.VERTICAL);
+                bubble.setBackground(UiKit.round(mine ? UiKit.accent(this) : UiKit.CARD_3, 14, this));
+                bubble.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 8), UiKit.dp(this, 12), UiKit.dp(this, 8));
+                TextView who2 = UiKit.text(this, who, 11, mine ? UiKit.BG_DEEP : UiKit.accent(this));
+                bubble.addView(who2);
+                TextView body = UiKit.text(this, text, 14, mine ? UiKit.BG_DEEP : UiKit.TEXT);
+                body.setTextIsSelectable(true);
+                body.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.7));
+                bubble.addView(body);
+                TextView tm = UiKit.text(this, time, 10, mine ? UiKit.BG_DEEP : UiKit.TEXT_MUTED);
+                bubble.addView(tm);
+                row.addView(bubble);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                lp.bottomMargin = UiKit.dp(this, 8);
+                msgBox.addView(row, lp);
             } while (c.moveToNext());
         } catch (Throwable t) {
             msgBox.addView(UiKit.text(this, "消息加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
@@ -151,4 +167,8 @@ public class GroupChatActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); load(); }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

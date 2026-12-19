@@ -30,7 +30,7 @@ public class PluginHubActivity extends Activity {
 
         box.addView(UiKit.header(this, "插件快捷动作",
                 "聊天 / 我的 / 动态 / 二维码 / 终端，点一下立即生效",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PluginHubActivity.this); } }));
 
         box.addView(UiKit.row(this, "插件市场", "共 32 个内置插件，安装更多", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -93,4 +93,8 @@ public class PluginHubActivity extends Activity {
         out.setPadding(0, UiKit.dp(this, 8), 0, 0);
         resultBox.addView(out);
     }
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
+
+
 }

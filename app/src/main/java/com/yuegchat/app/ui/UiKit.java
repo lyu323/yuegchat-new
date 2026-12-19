@@ -466,6 +466,27 @@ public final class UiKit {
         } catch (Throwable t) { toast(c, "复制失败"); }
     }
 
+    /**
+     * 统一返回：无论从哪里进来（快捷菜单 / 通知 / 崩溃恢复），都回到主页而不是退出 App。
+     * 旧版二级页一律 finish()，当页面是 task 根（通知、NEW_TASK 启动）时按返回直接回桌面，
+     * 就是「一返回就关闭」。这里显式把 HomeActivity 拉回栈顶。
+     */
+    public static void back(Activity a) {
+        if (a == null || a.isFinishing()) return;
+        try {
+            if (a.isTaskRoot()) {
+                android.content.Intent i = new android.content.Intent(a,
+                        com.yuegchat.app.activities.HomeActivity.class);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                a.startActivity(i);
+            }
+            a.finish();
+        } catch (Throwable t) { try { a.finish(); } catch (Throwable ignored) {} }
+        try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
+        catch (Throwable ignored) {}
+    }
+
     /** 统一页面跳转：带动效偏好 */
     public static void go(Activity a, Class<?> cls) {
         try { a.startActivity(new android.content.Intent(a, cls)); } catch (Throwable t) { toast(a, "打开失败"); }

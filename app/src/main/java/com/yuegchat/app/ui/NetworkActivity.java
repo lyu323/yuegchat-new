@@ -50,7 +50,7 @@ public class NetworkActivity extends Activity
 
         box.addView(UiKit.header(this, "联网服务",
                 "本机即服务器 · HTTP API + TCP 长连接 · 消息进聊天列表",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(NetworkActivity.this); } }));
 
         box.addView(UiKit.section(this, "服务端（其他设备连我）"));
         LinearLayout card = UiKit.card(this);
@@ -226,6 +226,9 @@ public class NetworkActivity extends Activity
             }
         });
     }
+
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         super.onDestroy();

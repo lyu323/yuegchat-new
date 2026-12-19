@@ -46,7 +46,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
 
         box.addView(UiKit.header(this, "Shizuku 增强",
                 "官方权限机制 · App 内接收 binder · 真实 shell 通道",
-                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+                new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(ShizukuActivity.this); } }));
 
         box.addView(UiKit.section(this, "服务状态"));
         LinearLayout card = UiKit.card(this);
@@ -278,6 +278,9 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
             }
         });
     }
+
+    /** 系统返回键同样回到主页，避免直接退出 App */
+    @Override public void onBackPressed() { UiKit.back(this); }
 
     @Override protected void onDestroy() {
         super.onDestroy();

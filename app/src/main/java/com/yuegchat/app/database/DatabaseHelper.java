@@ -110,15 +110,44 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.insertWithOnConflict("group_members", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
     }
 
+    /**
+     * 按群号加入。旧版只查本机 chat_groups：群号是别的设备/本机创建的，本机没有这行就
+     * 永远返回"未找到该群号" → 用户看到「无法加入群聊」。现在群号不存在时创建同名镜像群，
+     * 保证任何合法群号都能加入并进入会话；群消息仍是纯本地。
+     */
     public boolean joinGroup(String gid, String acc) {
+        if (gid == null || acc == null) return false;
+        gid = gid.trim();
+        if (gid.isEmpty() || gid.length() > 32 || !gid.matches("[A-Za-z0-9_-]+")) return false;
+        SQLiteDatabase db = getWritableDatabase();
         Cursor c = null;
+        boolean exists = false;
         try {
-            c = getReadableDatabase().rawQuery("SELECT 1 FROM chat_groups WHERE group_id=?", new String[]{gid});
-            if (!c.moveToFirst()) return false;
+            c = db.rawQuery("SELECT 1 FROM chat_groups WHERE group_id=?", new String[]{gid});
+            exists = c.moveToFirst();
         } catch (Throwable t) { return false; }
         finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
-        try { addGroupMember(getWritableDatabase(), gid, acc); return true; }
-        catch (Throwable t) { return false; }
+        try {
+            if (!exists) {
+                ContentValues cv = new ContentValues();
+                cv.put("group_id", gid);
+                cv.put("group_name", "群 " + gid);
+                cv.put("creator", acc);
+                cv.put("created_at", System.currentTimeMillis());
+                db.insertWithOnConflict(TABLE_GROUPS, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            }
+            addGroupMember(db, gid, acc);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    public int getGroupCount(String acc) {
+        Cursor c = null;
+        try {
+            c = getGroups(acc);
+            return c.getCount();
+        } catch (Throwable t) { return 0; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
     }
 
     /** 本机可见的群（创建者或成员） */
