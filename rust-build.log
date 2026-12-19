@@ -4,9 +4,9 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
      Locking 7 packages to highest compatible versions
       Adding jni-sys v0.3.1 (available: v0.4.1)
  Downloading crates ...
-  Downloaded jni-sys v0.4.1
   Downloaded jni-sys-macros v0.4.1
   Downloaded jni-sys v0.3.1
+  Downloaded jni-sys v0.4.1
   Downloaded quote v1.0.47
   Downloaded unicode-ident v1.0.27
   Downloaded proc-macro2 v1.0.107
@@ -19,27 +19,27 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
    Compiling jni-sys-macros v0.4.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 10.73s
+    Finished `release` profile [optimized] target(s) in 11.55s
      Running unittests src/lib.rs (target/release/build/yuegchat-core/9d6354c6d32416b4/out/yuegchat_core-9d6354c6d32416b4)
 
 running 20 tests
-test crypto::tests::hkdf_stable ... ok
 test cache::tests::eviction_order ... ok
-test crypto::tests::hex_roundtrip ... ok
-test crypto::tests::pbkdf2_vector ... ok
-test crypto::tests::hmac_vector ... ok
-test crypto::tests::sha256_vectors ... ok
 test cache::tests::overwrite_keeps_capacity ... ok
+test crypto::tests::hex_roundtrip ... ok
+test crypto::tests::hkdf_stable ... ok
+test crypto::tests::hmac_vector ... ok
 test index::tests::index_ranks ... ok
+test crypto::tests::pbkdf2_vector ... ok
+test crypto::tests::sha256_vectors ... ok
 test index::tests::score_orders ... ok
+test metrics::tests::window_rate_and_latency ... ok
 test metrics::tests::empty_is_zero ... ok
 test metrics::tests::ring_wraps_at_64 ... ok
-test metrics::tests::window_rate_and_latency ... ok
 test route::tests::aliases_consistent ... ok
 test route::tests::no_false_positive ... ok
+test tests::dedupe_is_sticky ... ok
 test route::tests::profile_labels_all_mapped ... ok
 test tests::core_self_check_all_pass ... ok
-test tests::dedupe_is_sticky ... ok
 test tests::metrics_ewma_smoothing ... ok
 test tests::protocol_variants ... ok
 test tests::readable_codes_roundtrip ... ok
@@ -57,34 +57,34 @@ info: downloading 4 components
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 8.11s
+    Finished `release` profile [optimized] target(s) in 5.90s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 2.41s
+    Finished `release` profile [optimized] target(s) in 1.51s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.19s
+    Finished `release` profile [optimized] target(s) in 1.05s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.13s
+    Finished `release` profile [optimized] target(s) in 1.15s
 ../../app/src/main/jniLibs/arm64-v8a/:
 total 420
--rwxr-xr-x 1 runner runner 426680 Dec 19 10:40 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 426680 Dec 19 10:45 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/armeabi-v7a/:
 total 292
--rwxr-xr-x 1 runner runner 298828 Dec 19 10:40 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 298828 Dec 19 10:45 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86/:
 total 456
--rwxr-xr-x 1 runner runner 463036 Dec 19 10:40 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 463036 Dec 19 10:45 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86_64/:
 total 456
--rwxr-xr-x 1 runner runner 465176 Dec 19 10:40 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 465176 Dec 19 10:45 libyuegchat_core.so
 == 后端 Rust 单文件编译检查（含内嵌网站） ==
 backend/server.rs 编译通过
 == 后端网站与接口自检 ==
