@@ -439,7 +439,7 @@ public class ChatActivity extends BaseActivity {
     }
 
     private void sendImageOrFile() {
-        new AlertDialog.Builder(this).setTitle("发送").setItems(new String[]{"📷 发送图片", "📁 发送文件", "取消"}, new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("发送").setItems(new String[]{"📷 发送图片", "📁 发送文件", "取消"}, new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 ChatActivity.this.m48x2ebd78c(dialogInterface, i);
@@ -474,7 +474,7 @@ public class ChatActivity extends BaseActivity {
 
     /** 会话管理：清空当前会话 / 查看对方资料 */
     private void showChatMenu() {
-        new AlertDialog.Builder(this).setTitle("会话管理")
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("会话管理")
                 .setItems(new String[]{"🧹 清空当前会话", "👤 查看对方资料"},
                         new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) {
@@ -484,7 +484,7 @@ public class ChatActivity extends BaseActivity {
     }
 
     private void confirmClear() {
-        new AlertDialog.Builder(this).setTitle("清空当前会话")
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("清空当前会话")
                 .setMessage("只删除与 " + (friendName == null ? friendId : friendName)
                         + " 的本地聊天记录，不影响好友关系，不可恢复。")
                 .setPositiveButton("确认清空", new DialogInterface.OnClickListener() {
@@ -565,7 +565,7 @@ public class ChatActivity extends BaseActivity {
             linearLayout.addView(textView5);
         }
         final String finalStr2 = str2;
-        new AlertDialog.Builder(this).setView(linearLayout).setPositiveButton("发消息", (DialogInterface.OnClickListener) null).setNeutralButton("🗑 删除好友", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda3
+        new com.yuegchat.app.ui.CyberBuilder(this).setView(linearLayout).setPositiveButton("发消息", (DialogInterface.OnClickListener) null).setNeutralButton("🗑 删除好友", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda3
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 ChatActivity.this.m49x680a3bc2(finalStr2, dialogInterface, i);
@@ -580,7 +580,7 @@ public class ChatActivity extends BaseActivity {
 
     /* renamed from: lambda$showFriendProfile$10$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m49x680a3bc2(String str, DialogInterface dialogInterface, int i) {
-        new AlertDialog.Builder(this).setTitle("删除好友").setMessage("确定删除 " + str + " 吗？").setPositiveButton("删除", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda2
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("删除好友").setMessage("确定删除 " + str + " 吗？").setPositiveButton("删除", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda2
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface2, int i2) {
                 ChatActivity.this.m51xeeed126e(dialogInterface2, i2);

@@ -164,7 +164,7 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showChangeEmail(final String str) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new com.yuegchat.app.ui.CyberBuilder(this);
         builder.setTitle("更换绑定邮箱");
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
@@ -189,7 +189,7 @@ public class AccountSettingsActivity extends BaseActivity {
             }
         });
         builder.setNegativeButton("取消", (DialogInterface.OnClickListener) null);
-        AlertDialog create = builder.create();
+        com.yuegchat.app.ui.CyberBuilder.CyberAlert create = builder.create();
         create.show();
         create.getButton(-1).setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda1
             @Override // android.view.View.OnClickListener
@@ -387,7 +387,7 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showChangePassword() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        AlertDialog.Builder builder = new com.yuegchat.app.ui.CyberBuilder(this);
         builder.setTitle("修改密码");
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
@@ -438,7 +438,7 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showDeleteAccount() {
-        new AlertDialog.Builder(this).setTitle("🗑️ 注销账号").setMessage("确认注销账号吗？\n\n⚠️ 注销后：\n• 账号将永久删除\n• 所有数据将清除\n• 建议先导出数据备份\n\n此操作不可撤销！").setPositiveButton("确认注销", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("🗑️ 注销账号").setMessage("确认注销账号吗？\n\n⚠️ 注销后：\n• 账号将永久删除\n• 所有数据将清除\n• 建议先导出数据备份\n\n此操作不可撤销！").setPositiveButton("确认注销", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 AccountSettingsActivity.this.m22x54ab78cf(dialogInterface, i);

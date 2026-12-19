@@ -5,7 +5,12 @@ use jni_sys::{jboolean, jclass, jint, jstring, JNIEnv, JNINativeInterface_};
 use std::ffi::{CStr, CString};
 use std::sync::{Mutex, OnceLock};
 
-use crate::{cache, crypto, dedupe, identity, index, palette, qr, route, self_check, CORE_VERSION};
+use crate::{cache, crypto, dedupe, identity, index, metrics, palette, qr, route, self_check, CORE_VERSION};
+
+fn global_metrics() -> &'static Mutex<metrics::Metrics> {
+    static M: OnceLock<Mutex<metrics::Metrics>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(metrics::Metrics::new()))
+}
 
 fn global_cache() -> &'static Mutex<cache::LruCache> {
     static C: OnceLock<Mutex<cache::LruCache>> = OnceLock::new();
@@ -167,4 +172,18 @@ pub extern "C" fn Java_com_yuegchat_app_core_RustCore_cacheGetNative(env: Env, _
 #[no_mangle]
 pub extern "C" fn Java_com_yuegchat_app_core_RustCore_cacheSizeNative(_env: Env, _c: jclass) -> jint {
     global_cache().lock().map(|c| c.len() as jint).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_metricsRecordNative(
+    _env: Env, _c: jclass, ok: jboolean, latency_ms: jint) {
+    if let Ok(mut m) = global_metrics().lock() {
+        m.record(ok != 0, latency_ms.max(0) as u64);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_yuegchat_app_core_RustCore_metricsSummaryNative(env: Env, _c: jclass) -> jstring {
+    let out = global_metrics().lock().map(|m| m.summary()).unwrap_or_default();
+    unsafe { to_jstring(env, &out) }
 }

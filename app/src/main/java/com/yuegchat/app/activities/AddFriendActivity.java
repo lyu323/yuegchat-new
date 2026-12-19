@@ -140,7 +140,7 @@ public class AddFriendActivity extends BaseActivity {
         Cursor userByAccount = databaseHelper.getUserByAccount(trim);
         final String string = userByAccount.moveToFirst() ? userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME)) : trim;
         userByAccount.close();
-        new AlertDialog.Builder(this).setTitle("添加好友").setMessage("确定添加 " + string + " (" + trim + ") 吗？").setPositiveButton("确认", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("添加好友").setMessage("确定添加 " + string + " (" + trim + ") 吗？").setPositiveButton("确认", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AddFriendActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 AddFriendActivity.this.m32x537cc4ff(databaseHelper, accountId, trim, string, dialogInterface, i);
@@ -159,7 +159,7 @@ public class AddFriendActivity extends BaseActivity {
     }
 
     private void showMyQR() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        com.yuegchat.app.ui.CyberBuilder builder = new com.yuegchat.app.ui.CyberBuilder(this);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
         linearLayout.setGravity(17);

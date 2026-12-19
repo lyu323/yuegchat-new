@@ -286,7 +286,7 @@ public class MomentsActivity extends BaseActivity {
         editText.setPadding(dp(12), dp(12), dp(12), dp(12));
         editText.setSingleLine(true);
         linearLayout.addView(editText);
-        new AlertDialog.Builder(this).setTitle("💬 评论").setView(linearLayout).setPositiveButton("发送", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("💬 评论").setView(linearLayout).setPositiveButton("发送", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.MomentsActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 MomentsActivity.this.m97xcc32af55(editText, string, sharedPreferences, str, split, dialogInterface, i);

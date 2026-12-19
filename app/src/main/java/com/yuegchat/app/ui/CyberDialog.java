@@ -28,6 +28,15 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class CyberDialog {
 
+    /** Dialog → 三个按钮 View，供 CyberBuilder 兼容旧 builder.create().getButton(-1) 写法 */
+    private static final java.util.WeakHashMap<Dialog, View[]> BUTTONS =
+            new java.util.WeakHashMap<Dialog, View[]>();
+
+    public static View[] buttonsOf(Dialog d) {
+        if (d == null) return null;
+        synchronized (BUTTONS) { return BUTTONS.get(d); }
+    }
+
     private CyberDialog() {}
 
     public static Dialog show(Activity a, String icon, String title, String message) {
@@ -37,13 +46,42 @@ public final class CyberDialog {
     public static Dialog custom(Activity a, String icon, String title, View body,
                                 String positive, Runnable onPositive,
                                 String negative, Runnable onNegative) {
-        return build(a, icon, title, null, body, positive, onPositive, negative, onNegative);
+        return build(a, icon, title, null, body, positive, onPositive,
+                negative, onNegative, null, null);
+    }
+
+    /** 三按钮版本：中性按钮（如「删除好友」）与正/负按钮同排 */
+    public static Dialog custom3(Activity a, String icon, String title, View body,
+                                 String positive, Runnable onPositive,
+                                 String neutral, Runnable onNeutral,
+                                 String negative, Runnable onNegative) {
+        return build(a, icon, title, null, body, positive, onPositive,
+                negative, onNegative, neutral, onNeutral);
+    }
+
+    /** 消息 + 表单体组合：旧 Builder 允许 setMessage + setView 同时出现 */
+    public static Dialog form(Activity a, String icon, String title, String message, View body,
+                              String positive, Runnable onPositive,
+                              String neutral, Runnable onNeutral,
+                              String negative, Runnable onNegative) {
+        LinearLayout wrap = new LinearLayout(a);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        if (message != null && !message.isEmpty()) {
+            TextView tip = UiKit.text(a, message, 12, UiKit.TEXT_SUB);
+            tip.setLineSpacing(UiKit.dp(a, 3), 1f);
+            tip.setPadding(0, 0, 0, UiKit.dp(a, 10));
+            wrap.addView(tip);
+        }
+        if (body != null) wrap.addView(body);
+        return custom3(a, icon, title, wrap, positive, onPositive, neutral, onNeutral,
+                negative, onNegative);
     }
 
     public static Dialog show(Activity a, String icon, String title, String message,
                               String positive, Runnable onPositive,
                               String negative, Runnable onNegative) {
-        return build(a, icon, title, message, null, positive, onPositive, negative, onNegative);
+        return build(a, icon, title, message, null, positive, onPositive,
+                negative, onNegative, null, null);
     }
 
     /** 逐项回调版本：每个条目独立 Runnable，避免 idx 与条目错位 */
@@ -54,7 +92,10 @@ public final class CyberDialog {
         final Dialog[] holder = new Dialog[1];
         for (int i = 0; i < items.length; i++) {
             final Runnable act = (actions != null && i < actions.length) ? actions[i] : null;
-            TextView row = UiKit.text(a, "▸  " + items[i], 15, UiKit.TEXT);
+            String label = items[i] == null ? "" : items[i].toString();
+            char c0 = label.isEmpty() ? '\0' : label.charAt(0);
+            boolean plain = Character.isLetterOrDigit(c0) || (c0 >= 0x4E00 && c0 <= 0x9FFF);
+            TextView row = UiKit.text(a, (plain ? "▸  " : "") + label, 15, UiKit.TEXT);
             row.setPadding(UiKit.dp(a, 14), UiKit.dp(a, 13), UiKit.dp(a, 14), UiKit.dp(a, 13));
             row.setBackground(UiKit.round(UiKit.C_1C2333, 12, a));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -75,7 +116,8 @@ public final class CyberDialog {
 
     private static Dialog build(final Activity a, String icon, String title, String message,
                                 View body, String positive, final Runnable onPositive,
-                                String negative, final Runnable onNegative) {
+                                String negative, final Runnable onNegative,
+                                String neutral, final Runnable onNeutral) {
         final Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         int accent = RustCore.accent();
@@ -134,23 +176,31 @@ public final class CyberDialog {
         }
 
         // 按钮行
+        View[] btnRefs = new View[3];   // 0=positive 1=negative 2=neutral
         LinearLayout btns = new LinearLayout(a);
         btns.setOrientation(LinearLayout.HORIZONTAL);
         btns.setGravity(Gravity.END);
         btns.setPadding(UiKit.dp(a, 18), UiKit.dp(a, 6), UiKit.dp(a, 18), UiKit.dp(a, 18));
-        if (negative != null) btns.addView(button(a, negative, false, new View.OnClickListener() {
+        if (neutral != null) { btnRefs[2] = button(a, neutral, false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { d.dismiss(); } catch (Throwable ignored) {}
+                if (onNeutral != null) onNeutral.run();
+            }
+        }); btns.addView(btnRefs[2]); }
+        if (negative != null) { btnRefs[1] = button(a, negative, false, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try { d.dismiss(); } catch (Throwable ignored) {}
                 if (onNegative != null) onNegative.run();
             }
-        }));
-        if (positive != null) btns.addView(button(a, positive, true, new View.OnClickListener() {
+        }); btns.addView(btnRefs[1]); }
+        if (positive != null) { btnRefs[0] = button(a, positive, true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try { d.dismiss(); } catch (Throwable ignored) {}
                 if (onPositive != null) onPositive.run();
             }
-        }));
+        }); btns.addView(btnRefs[0]); }
         card.addView(btns, new LinearLayout.LayoutParams(-1, -2));
+        synchronized (BUTTONS) { BUTTONS.put(d, btnRefs); }
 
         d.setContentView(card);
         Window w = d.getWindow();
@@ -160,7 +210,13 @@ public final class CyberDialog {
             int width = (int) (a.getResources().getDisplayMetrics().widthPixels * 0.88);
             w.setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT);
         }
-        try { d.show(); } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("CyberDialog", t); }
+        // 生命周期守卫：页面已结束/销毁时 show() 会抛 BadTokenException，是旧版偶发闪退来源
+        if (a.isFinishing()) return d;
+        if (android.os.Build.VERSION.SDK_INT >= 17 && a.isDestroyed()) return d;
+        try {
+            d.setCanceledOnTouchOutside(false);
+            d.show();
+        } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("CyberDialog", t); }
         return d;
     }
 

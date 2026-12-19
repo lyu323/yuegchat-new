@@ -20,13 +20,14 @@ pub mod dedupe;
 pub mod identity;
 pub mod index;
 pub mod jni_bridge;
+pub mod metrics;
 pub mod palette;
 pub mod qr;
 pub mod route;
 
 pub const CORE_VERSION: &str = "yuegchat-core/1.1.0-rust";
 
-/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 22）
+/// 核心层自检：返回通过项数（Java 自检页直接展示，满分 24）
 pub fn self_check() -> i32 {
     let mut n = 0;
     let add = qr::readable_add("ygFA10ECCF241A", "林囚宇");
@@ -62,6 +63,11 @@ pub fn self_check() -> i32 {
     ix.add("林囚宇"); ix.add("张三丰");
     if ix.search("林囚", 2).first().copied() == Some(0) { n += 1; }
     if index::score("林囚", "林囚宇") > index::score("林囚", "张三丰") { n += 1; }
+    let mut m = metrics::Metrics::new();
+    m.record(true, 100); m.record(false, 200);
+    if m.total_ok() == 1 && m.total_fail() == 1
+            && m.window_avg_latency() == 150.0 { n += 1; }
+    if metrics::Metrics::new().summary() == "0,0,0.000,0.0,0.0" { n += 1; }
     n
 }
 
@@ -104,5 +110,11 @@ mod tests {
     }
 
     #[test]
-    fn core_self_check_all_pass() { assert_eq!(self_check(), 22); }
+    fn core_self_check_all_pass() { assert_eq!(self_check(), 24); }
+    #[test]
+    fn metrics_ewma_smoothing() {
+        let mut m = metrics::Metrics::new();
+        m.record(true, 0); m.record(true, 800);
+        assert!(m.ewma_latency() > 0.0 && m.ewma_latency() < 800.0);
+    }
 }

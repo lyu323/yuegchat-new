@@ -179,7 +179,7 @@ public class ScanQRActivity extends BaseActivity {
         try {
             startActivityForResult(new Intent(this, CameraScanActivity.class), SCAN_REQUEST);
         } catch (Throwable t) {
-            new AlertDialog.Builder(this).setTitle("相机扫码不可用")
+            new com.yuegchat.app.ui.CyberBuilder(this).setTitle("相机扫码不可用")
                     .setMessage("无法打开内置相机：" + t.getClass().getSimpleName()
                             + "\n可使用下方「手动输入扫描结果」。")
                     .setPositiveButton("知道了", null).show();
@@ -269,7 +269,7 @@ public class ScanQRActivity extends BaseActivity {
         Cursor userByAccount = databaseHelper.getUserByAccount(str);
         final String string = userByAccount.moveToFirst() ? userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_USERNAME)) : str;
         userByAccount.close();
-        new AlertDialog.Builder(this).setTitle("添加好友").setMessage("确定添加 " + string + " (" + str + ") 为好友吗？").setPositiveButton("确认", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ScanQRActivity$$ExternalSyntheticLambda1
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("添加好友").setMessage("确定添加 " + string + " (" + str + ") 为好友吗？").setPositiveButton("确认", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ScanQRActivity$$ExternalSyntheticLambda1
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 ScanQRActivity.this.m111lambda$addFriend$4$comyuegchatappactivitiesScanQRActivity(databaseHelper, accountId, str, string, dialogInterface, i);

@@ -130,6 +130,18 @@ public final class RustCore {
         return "";
     }
 
+    /** 传输层统计：记录一次投递结果与耗时（Rust 滑动窗口 + EWMA） */
+    public static void recordDelivery(boolean ok, long latencyMs) {
+        if (ready) { try { metricsRecordNative(ok ? (byte) 1 : (byte) 0, (int) Math.min(latencyMs, Integer.MAX_VALUE)); }
+            catch (Throwable ignored) {} }
+    }
+
+    /** "成功数,失败数,窗口成功率,窗口均延迟,EWMA延迟" */
+    public static String deliverySummary() {
+        if (ready) { try { String s = metricsSummaryNative(); if (s != null) return s; } catch (Throwable ignored) {} }
+        return "0,0,0.000,0.0,0.0";
+    }
+
     public static int cacheSize() {
         if (ready) { try { return cacheSizeNative(); } catch (Throwable ignored) {} }
         return 0;
@@ -209,4 +221,6 @@ public final class RustCore {
     private static native void cachePutNative(String k, String v);
     private static native String cacheGetNative(String k);
     private static native int cacheSizeNative();
+    private static native void metricsRecordNative(byte ok, int latencyMs);
+    private static native String metricsSummaryNative();
 }

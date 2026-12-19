@@ -245,7 +245,7 @@ public class QRCenterActivity extends BaseActivity {
         note.setTextColor(UiKit.TEXT);
         note.setHintTextColor(UiKit.TEXT_MUTED);
         l.addView(note);
-        new android.app.AlertDialog.Builder(this).setTitle("付款码（离线信息码）").setView(l)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("付款码（离线信息码）").setView(l)
                 .setPositiveButton("生成", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String a = amount.getText().toString().trim();
@@ -264,7 +264,7 @@ public class QRCenterActivity extends BaseActivity {
         e.setTextColor(UiKit.TEXT);
         e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new android.app.AlertDialog.Builder(this).setTitle("自定义文本码").setView(e)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("自定义文本码").setView(e)
                 .setPositiveButton("生成", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String s = e.getText().toString().trim();

@@ -35,6 +35,11 @@ public final class DeliveryTracker {
     public static synchronized void mark(String msgId, int state) {
         if (msgId == null) return;
         STATE.put(msgId, state);
+        // Rust 去重可用时 SEEN 分支不再修剪，STATE 会无限增长导致内存膨胀：独立封顶
+        while (STATE.size() > MAX) {
+            String k = STATE.keySet().iterator().next();
+            STATE.remove(k);
+        }
     }
 
     public static synchronized int state(String msgId) {

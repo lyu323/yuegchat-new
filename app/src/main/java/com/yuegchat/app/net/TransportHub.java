@@ -64,6 +64,7 @@ public final class TransportHub {
         final Context ctx = c.getApplicationContext();
         final Envelope env = Envelope.routed(ctx, to, gid, text);
         final String raw = env.encode();
+        final long started = android.os.SystemClock.elapsedRealtime();
         AppExecutors.io(new Runnable() {
             @Override public void run() {
                 int n = 0;
@@ -93,6 +94,8 @@ public final class TransportHub {
                     if (!host.isEmpty()) { LocalNetworkServer.get(ctx).sendHttp(host, raw); n++; }
                 } catch (Throwable t) { AppLog.e("TransportHub.http", t); }
                 DeliveryTracker.mark(env.msgId, n > 0 ? DeliveryTracker.SENT : DeliveryTracker.FAILED);
+                com.yuegchat.app.core.RustCore.recordDelivery(n > 0,
+                        android.os.SystemClock.elapsedRealtime() - started);
                 if (n > 0) sentCount++;
                 lastStatus = n > 0
                         ? "已投递 " + n + " 个通道 · " + DeliveryTracker.reason(DeliveryTracker.SENT)
@@ -173,6 +176,7 @@ public final class TransportHub {
         sb.append("· 主动连接：").append(cli.isConnected() ? cli.host() : "未连接远端").append('\n');
         sb.append("· 远端投递：").append(prefs(c).getString("remote_host", "未设置")).append('\n');
         sb.append("· 发 / 收：").append(sentCount).append(" / ").append(recvCount).append('\n');
+        sb.append("· 投递统计：").append(com.yuegchat.app.core.RustCore.deliverySummary()).append('\n');
         sb.append("· 最近状态：").append(lastStatus);
         return sb.toString();
     }

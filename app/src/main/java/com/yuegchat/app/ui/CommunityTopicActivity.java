@@ -110,7 +110,7 @@ public class CommunityTopicActivity extends BaseActivity {
         body.setMinLines(3);
         body.setGravity(android.view.Gravity.TOP);
         l.addView(body);
-        new android.app.AlertDialog.Builder(this).setTitle("创建社区话题").setView(l)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("创建社区话题").setView(l)
                 .setPositiveButton("发布", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String t = title.getText().toString().trim();

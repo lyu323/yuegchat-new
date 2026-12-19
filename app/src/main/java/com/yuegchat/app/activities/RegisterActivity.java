@@ -269,7 +269,7 @@ public class RegisterActivity extends BaseActivity {
 
     /* renamed from: lambda$doRegister$6$com-yuegchat-app-activities-RegisterActivity, reason: not valid java name */
     public /* synthetic */ void m105lambda$doRegister$6$comyuegchatappactivitiesRegisterActivity() {
-        new AlertDialog.Builder(this).setTitle("注册成功 🎉").setMessage("您的专属账号是：\n\n" + this.pendingAccountId + "\n\n请务必记住您的账号，可用于登录。").setCancelable(false).setPositiveButton("去登录", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.RegisterActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("注册成功 🎉").setMessage("您的专属账号是：\n\n" + this.pendingAccountId + "\n\n请务必记住您的账号，可用于登录。").setCancelable(false).setPositiveButton("去登录", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.RegisterActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 RegisterActivity.this.m104lambda$doRegister$5$comyuegchatappactivitiesRegisterActivity(dialogInterface, i);

@@ -87,7 +87,7 @@ public class BackupRestoreActivity extends BaseActivity {
 
         /* renamed from: lambda$onSuccess$0$com-yuegchat-app-activities-BackupRestoreActivity$1, reason: not valid java name */
         public /* synthetic */ void m38xe2dc860e(String str) {
-            new AlertDialog.Builder(BackupRestoreActivity.this).setTitle("导出成功").setMessage("文件已保存到:\n" + str).setPositiveButton("确定", (DialogInterface.OnClickListener) null).show();
+            new com.yuegchat.app.ui.CyberBuilder(BackupRestoreActivity.this).setTitle("导出成功").setMessage("文件已保存到:\n" + str).setPositiveButton("确定", (DialogInterface.OnClickListener) null).show();
         }
 
         @Override // com.yuegchat.app.utils.BackupManager.BackupCallback
@@ -175,7 +175,7 @@ public class BackupRestoreActivity extends BaseActivity {
         for (int i = 0; i < fileArr.length; i++) {
             strArr[i] = fileArr[i].getName() + " (" + formatFileSize(fileArr[i].length()) + ")";
         }
-        new AlertDialog.Builder(this).setTitle("选择备份文件 (" + fileArr.length + "个)").setItems(strArr, new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.BackupRestoreActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("选择备份文件 (" + fileArr.length + "个)").setItems(strArr, new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.BackupRestoreActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i2) {
                 BackupRestoreActivity.this.m35x1de8bb77(fileArr, dialogInterface, i2);

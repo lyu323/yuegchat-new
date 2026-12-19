@@ -220,7 +220,7 @@ public class SecureCallActivity extends BaseActivity {
         finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
 
         CharSequence[] arr = names.toArray(new CharSequence[0]);
-        new android.app.AlertDialog.Builder(this).setTitle("选择会话对象")
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("选择会话对象")
                 .setItems(arr, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         if (w == 0) { askPeer(); return; }
@@ -236,7 +236,7 @@ public class SecureCallActivity extends BaseActivity {
         e.setText(peer);
         e.setTextColor(UiKit.TEXT); e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new android.app.AlertDialog.Builder(this).setTitle("直接发起加密会话")
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("直接发起加密会话")
                 .setMessage("本机账号：" + account + "\n把此账号复制给对方，或输入对方账号。无需先加好友。")
                 .setView(e)
                 .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
@@ -272,7 +272,7 @@ public class SecureCallActivity extends BaseActivity {
         e.setHint("粘贴 YUEGSEC:… 或纯密钥文本");
         e.setTextColor(UiKit.TEXT); e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new android.app.AlertDialog.Builder(this).setTitle("导入会话密钥").setView(e)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("导入会话密钥").setView(e)
                 .setPositiveButton("导入", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String got = hub.importKey(peer,

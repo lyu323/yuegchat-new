@@ -695,7 +695,7 @@ public class HomeActivity extends BaseActivity {
                 box.addView(row);
                 if (i != labels.length - 1) box.addView(UiKit.xmlDivider(this));
             }
-            holder[0] = new android.app.AlertDialog.Builder(this)
+            holder[0] = new com.yuegchat.app.ui.CyberBuilder(this)
                     .setTitle("快捷功能").setView(sv)
                     .setNegativeButton("取消", null).show();
         } catch (Throwable t) {
@@ -759,7 +759,7 @@ public class HomeActivity extends BaseActivity {
         e.setTextColor(0xFFFFFFFF);
         e.setHintTextColor(0xFF868FB8);
         e.setPadding(dp(20), dp(16), dp(20), dp(16));
-        new android.app.AlertDialog.Builder(this).setTitle("本地搜索").setView(e)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("本地搜索").setView(e)
                 .setPositiveButton("搜索", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         final String q = e.getText().toString().trim();
@@ -797,7 +797,7 @@ public class HomeActivity extends BaseActivity {
                         });
                         CharSequence[] items = new CharSequence[hits.size()];
                         for (int i = 0; i < hits.size(); i++) items[i] = hits.get(i)[1] + "  (" + hits.get(i)[0] + ")";
-                        new android.app.AlertDialog.Builder(HomeActivity.this).setTitle("搜索结果")
+                        new com.yuegchat.app.ui.CyberBuilder(HomeActivity.this).setTitle("搜索结果")
                                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                                     @Override public void onClick(android.content.DialogInterface x, int y) {
                                         Intent i = new Intent(HomeActivity.this, ChatActivity.class);
@@ -1468,7 +1468,7 @@ public class HomeActivity extends BaseActivity {
         editText.setTextColor(-1);
         editText.setSingleLine(true);
         linearLayout.addView(editText);
-        new AlertDialog.Builder(this).setTitle("💬 评论").setView(linearLayout).setPositiveButton("发送", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda0
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("💬 评论").setView(linearLayout).setPositiveButton("发送", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda0
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 HomeActivity.this.m80x9683a3f(editText, databaseHelper, j, dialogInterface, i);

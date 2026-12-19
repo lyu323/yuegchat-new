@@ -96,7 +96,7 @@ public class PayCodeActivity extends BaseActivity {
         note.setHint("备注（可选）");
         note.setTextColor(UiKit.TEXT); note.setHintTextColor(UiKit.TEXT_MUTED);
         l.addView(note);
-        new android.app.AlertDialog.Builder(this).setTitle("生成收款码").setView(l)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("生成收款码").setView(l)
                 .setPositiveButton("生成", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String a = amount.getText().toString().trim();

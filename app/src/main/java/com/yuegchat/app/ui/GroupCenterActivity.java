@@ -230,7 +230,7 @@ public class GroupCenterActivity extends BaseActivity {
         }
         ScrollView wrap = new ScrollView(this);
         wrap.addView(l);
-        new android.app.AlertDialog.Builder(this).setTitle("创建本地群").setView(wrap)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("创建本地群").setView(wrap)
                 .setPositiveButton("创建", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String n = e.getText().toString().trim();
@@ -252,7 +252,7 @@ public class GroupCenterActivity extends BaseActivity {
         e.setTextColor(UiKit.TEXT);
         e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new android.app.AlertDialog.Builder(this).setTitle("按群号加入").setView(e)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("按群号加入").setView(e)
                 .setPositiveButton("加入", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String gid = e.getText().toString().trim();

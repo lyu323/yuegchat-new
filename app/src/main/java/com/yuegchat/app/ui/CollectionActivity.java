@@ -86,7 +86,7 @@ public class CollectionActivity extends BaseActivity {
         e.setHint("输入要收藏的文字");
         e.setTextColor(UiKit.TEXT); e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new android.app.AlertDialog.Builder(this).setTitle("添加文字收藏").setView(e)
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("添加文字收藏").setView(e)
                 .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String s = e.getText().toString().trim();
