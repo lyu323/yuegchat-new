@@ -20,7 +20,8 @@ import com.yuegchat.app.utils.SessionManager;
 public class CommunicationHubActivity extends Activity {
 
     private final Handler h = new Handler(Looper.getMainLooper());
-    private LinearLayout statusBox, logHint;
+    private LinearLayout statusBox;
+    private TextView logHint;
     private String account;
     private boolean running;
 
