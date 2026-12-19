@@ -596,7 +596,10 @@ public class ChatActivity extends BaseActivity {
     }
 
     private void showAvatarFullScreen(String str) {
-        new AlertDialog.Builder(this).setView(makeAvatar(dp(ItemTouchHelper.Callback.DEFAULT_SWIPE_ANIMATION_DURATION), str)).setPositiveButton("关闭", (DialogInterface.OnClickListener) null).create().show();
+        com.yuegchat.app.ui.CyberDialog.custom(this,
+                com.yuegchat.app.core.Icons.PROFILE, "头像",
+                makeAvatar(dp(ItemTouchHelper.Callback.DEFAULT_SWIPE_ANIMATION_DURATION), str),
+                "关闭", null, null, null);
     }
 
     private View makeAvatar(int i, String str) {

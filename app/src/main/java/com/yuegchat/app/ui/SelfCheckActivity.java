@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.16-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.17-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -50,6 +50,13 @@ public class SelfCheckActivity extends BaseActivity {
     }
 
     private void run() {
+        safe("rust", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.core.RustCore.available()
+                    && com.yuegchat.app.core.RustCore.coreCheck() == 10;
+            check("Rust 核心层", ok, com.yuegchat.app.core.RustCore.version()
+                    + " · 纯 Rust 自检 " + com.yuegchat.app.core.RustCore.coreCheck() + "/10"
+                    + " · 去重表 " + com.yuegchat.app.core.RustCore.seenCount() + " 条");
+        }});
         safe("xml", new Runnable() { @Override public void run() {
             int n = 0;
             try { Field[] fs = com.yuegchat.app.R.layout.class.getFields(); n = fs.length; } catch (Throwable ignored) {}

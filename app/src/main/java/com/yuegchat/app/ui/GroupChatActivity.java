@@ -184,8 +184,9 @@ public class GroupChatActivity extends BaseActivity {
             if (n == 0) sb.append("（暂无成员记录）");
         } catch (Throwable t) { sb.append("读取失败：").append(t.getClass().getSimpleName()); }
         finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
-        new android.app.AlertDialog.Builder(this).setTitle("群成员 · " + gname)
-                .setMessage(sb.toString()).setPositiveButton("关闭", null).show();
+        com.yuegchat.app.ui.CyberDialog.show(this,
+                com.yuegchat.app.core.Icons.GROUP, "群成员 · " + gname,
+                sb.toString(), "关闭", null, null, null);
     }
 
     @Override protected void onResume() { super.onResume(); load(); }

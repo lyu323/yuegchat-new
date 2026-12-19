@@ -25,6 +25,28 @@ jobs:
           unzip -q /tmp/gradle.zip -d /opt
           echo "GRADLE=/opt/gradle-8.2/bin/gradle" >> $GITHUB_ENV
           /opt/gradle-8.2/bin/gradle --version | head -8
+      - name: 编译 Rust 核心层（宿主机自检 + 4 ABI 交叉编译）
+        run: |
+          set -e
+          rustc --version && cargo --version
+          cd rust/yuegchat-core
+          cargo test --release
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_HOME/ndk/26.3.11579264}"
+          echo "NDK=$NDK"
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android21-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$TC/armv7a-linux-androideabi21-clang"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$TC/x86_64-linux-android21-clang"
+          export CARGO_TARGET_I686_LINUX_ANDROID_LINKER="$TC/i686-linux-android21-clang"
+          for pair in aarch64-linux-android:arm64-v8a armv7-linux-androideabi:armeabi-v7a x86_64-linux-android:x86_64 i686-linux-android:x86; do
+            target="${pair%%:*}"; abi="${pair##*:}"
+            cargo build --release --target "$target"
+            mkdir -p "../../app/src/main/jniLibs/$abi"
+            cp "target/$target/release/libyuegchat_core.so" "../../app/src/main/jniLibs/$abi/"
+          done
+          ls -l ../../app/src/main/jniLibs/*/
+
       - name: 从源码编译全新 APK
         run: |
           set -e
@@ -47,17 +69,22 @@ jobs:
           d=z.read('classes.dex')
           for s in [b'yuegchat.huanyu1823.asia',b'smtp.qq.com',b'3013884522@qq.com',b'hhladujqovzvdfih']:
               assert s not in d, s
+          sos=[n for n in names if n.startswith('lib/') and n.endswith('libyuegchat_core.so')]
+          assert len(sos)==4, 'Rust .so ABI 缺失: %s'%sos
+          print('Rust .so',sos)
           print('dex',len(d),'bytes, 类条目数',len(names),'外发常量残留 0')
           for s in [b'Lcom/yuegchat/app/core/IconStamp;', b'chevron', b'matchStrict', b'account_stable_v2',
                     b'Lcom/yuegchat/app/net/TransportHub;', b'Lcom/yuegchat/app/utils/QRIntent;',
                     b'incomingGroup', b'readableAdd', b'bubble_peer', b'QRCodeWriter',
-                    b'ErrorCorrectionLevel', b'Lcom/yuegchat/app/utils/QRCodeGenerator;']:
+                    b'ErrorCorrectionLevel', b'Lcom/yuegchat/app/utils/QRCodeGenerator;',
+                    b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
+                    b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card']:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',
                        b'Lcom/yuegchat/app/utils/QRCode;']:
               assert gone not in d, gone
-          print('ZXing 二维码编码器在 dex 中；终端/Shizuku/插件/自研编码器已清除')
+          print('ZXing 二维码编码器 / Rust JNI 桥 / 统一弹窗 在 dex 中；终端/Shizuku/插件/自研编码器已清除')
           print('SHA256',hashlib.sha256(open(p,'rb').read()).hexdigest())
           PY
       - name: 提交 APK

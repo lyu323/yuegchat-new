@@ -300,3 +300,9 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **PNG 无损保存**、二维码尺寸/版本信息展示、内容与校验结论同屏。
 - **删除终端 / Shizuku / 插件功能**：移除 33 个相关源码文件（wireless 包、plugins 包、Toolbox、ShizukuTerminalActivity、Wireless/Shizuku 页、ShizukuManager/ApiHelper 等）、7 个 Activity 注册、WirelessAdbService、ShizukuClientProvider 与相关权限；Router 路由、Actions 动作表、抽屉/我页/动态页/聊天页入口、设置中心诊断全部清理；底部导航从 6 tab 收敛为微信式 5 tab（消息/联系人/社区/动态/我的）。
 - 设置中心的「通道诊断」改为统一传输层状态 + 失败归因；崩溃日志改为就地查看，不再依赖工具箱。
+
+## 1.0.17-ui · 统一弹窗 / 霓虹抽屉 / Rust 核心架构
+- **统一弹窗 UI**：`Theme.YUegChat.Dialog.Alert` 让全部 `AlertDialog.Builder` 一次继承霓虹暗色卡片（`dialog_bg.xml`：#141A26 圆角 20dp + 青色描边 + 顶部渐变细线 + 青色按钮），修掉图一白底方块/灰开关/emoji 标题；新增 `CyberDialog` 统一组件（矢量图标槽、17sp 标题、✕ 关闭、可选中正文、渐变主按钮 / 描边次按钮），迁移扫码结果、群邀请、密钥、隐私设置、异常登录、通道诊断、崩溃日志、群成员、头像、搜索无结果等典型弹窗；隐私设置开关改主题色 tint。
+- **抽屉改参考图风格**：霓虹外框（右侧圆角 + 描边 + 右缘发光带）、96dp 发光头像环、24sp 名字 + 渐变「专属」胶囊、「YuegChat账号」副标、20sp 大字签名 + 渐变编辑资料、6 枚发光徽章轮播 + 分页点 + 金框 VIP会员 + 红点、青色进度条；列表行改 34dp 发光图标槽 + 17sp 粗体 + 渐变分隔线 + chevron；退出登录红框 2dp 霓虹按钮。
+- **Rust 架构落地**：新增 `rust/yuegchat-core`（cdylib + rlib，零业务逻辑依赖，仅 `jni-sys` 类型定义），纯 Rust 模块 `qr / identity / dedupe / palette`；`jni_bridge.rs` 导出 9 个 JNI 函数；Java 侧 `core/RustCore.java` 做安全包装（so 缺失自动 Java 兜底）。真实链路接入：`QRIntent.parse` 主路径走 Rust、`readableAdd/readableGroup` 由 Rust 生成、`DeliveryTracker.firstSeen` 去重下沉 Rust、`Envelope.newMsgId` 由 Rust 生成、`CyberDialog` 与抽屉发光色取自 Rust palette；自检页新增「Rust 核心层」10 项检查。
+- CI 增加 `cargo test --release`（宿主机验证纯 Rust 逻辑）+ 4 个 Android ABI 交叉编译并产出 `libyuegchat_core.so` 到 jniLibs；自查断言 4 个 .so 与 JNI 类均存在。

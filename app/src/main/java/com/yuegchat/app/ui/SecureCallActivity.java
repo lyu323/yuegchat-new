@@ -313,8 +313,9 @@ public class SecureCallActivity extends BaseActivity {
             t.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             t.setPadding(0, UiKit.dp(this, 12), 0, 0);
             l.addView(t);
-            new android.app.AlertDialog.Builder(this).setTitle("会话密钥二维码").setView(l)
-                    .setPositiveButton("关闭", null).show();
+            com.yuegchat.app.ui.CyberDialog.custom(this,
+                    com.yuegchat.app.core.Icons.QR, "会话密钥二维码", l,
+                    "关闭", null, null, null);
         } catch (Throwable t) { UiKit.toast(this, "二维码生成失败"); }
     }
 

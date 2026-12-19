@@ -1,0 +1,154 @@
+package com.yuegchat.app.ui;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.yuegchat.app.R;
+import com.yuegchat.app.core.Icons;
+import com.yuegchat.app.core.RustCore;
+
+/**
+ * 全应用统一弹窗组件（1.0.17 起）。
+ *
+ * 取代散落各页面的 AlertDialog.Builder 白底方块 / emoji 标题 / 系统灰按钮：
+ *   · 霓虹暗色圆角卡片 + 顶部渐变细线（色值由 Rust 核心层 palette 提供）
+ *   · 矢量图标槽 + 17sp 标题 + ✕ 关闭
+ *   · 内容卡片、可选中正文、渐变分隔线
+ *   · 主按钮青蓝渐变 / 次按钮描边，统一按压反馈
+ * 系统弹窗主题同时由 Theme.YUegChat.Dialog.Alert 兜底，未迁移的 Builder 也统一观感。
+ */
+public final class CyberDialog {
+
+    private CyberDialog() {}
+
+    public static Dialog show(Activity a, String icon, String title, String message) {
+        return show(a, icon, title, message, "知道了", null, null, null);
+    }
+
+    public static Dialog custom(Activity a, String icon, String title, View body,
+                                String positive, Runnable onPositive,
+                                String negative, Runnable onNegative) {
+        return build(a, icon, title, null, body, positive, onPositive, negative, onNegative);
+    }
+
+    public static Dialog show(Activity a, String icon, String title, String message,
+                              String positive, Runnable onPositive,
+                              String negative, Runnable onNegative) {
+        return build(a, icon, title, message, null, positive, onPositive, negative, onNegative);
+    }
+
+    private static Dialog build(final Activity a, String icon, String title, String message,
+                                View body, String positive, final Runnable onPositive,
+                                String negative, final Runnable onNegative) {
+        final Dialog d = new Dialog(a);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        int accent = RustCore.accent();
+
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.dialog_card);
+
+        // 顶部渐变细线
+        View line = new View(a);
+        GradientDrawable lg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{accent, 0xFF7C4DFF});
+        lg.setCornerRadius(UiKit.dp(a, 2));
+        line.setBackground(lg);
+        card.addView(line, new LinearLayout.LayoutParams(-1, UiKit.dp(a, 3)));
+
+        // 标题行：矢量图标槽 + 标题 + 关闭
+        LinearLayout head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(UiKit.dp(a, 20), UiKit.dp(a, 16), UiKit.dp(a, 16), UiKit.dp(a, 12));
+        if (icon != null && Icons.has(icon)) head.addView(Icons.view(a, icon, 22, accent));
+        TextView tv = UiKit.text(a, title == null ? "" : title, 17, UiKit.TEXT);
+        tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        tlp.leftMargin = UiKit.dp(a, 10);
+        tv.setLayoutParams(tlp);
+        head.addView(tv);
+        TextView close = UiKit.text(a, "✕", 16, accent);
+        close.setPadding(UiKit.dp(a, 10), UiKit.dp(a, 4), UiKit.dp(a, 4), UiKit.dp(a, 4));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { try { d.dismiss(); } catch (Throwable ignored) {} }
+        });
+        UiKit.press(close);
+        head.addView(close);
+        card.addView(head);
+
+        View div = new View(a);
+        GradientDrawable dg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x0000E5FF, 0x6600E5FF, 0x0000E5FF});
+        div.setBackground(dg);
+        card.addView(div, new LinearLayout.LayoutParams(-1, UiKit.dp(a, 1)));
+
+        if (body != null) {
+            LinearLayout wrap = new LinearLayout(a);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            wrap.setPadding(UiKit.dp(a, 20), UiKit.dp(a, 16), UiKit.dp(a, 20), UiKit.dp(a, 8));
+            wrap.addView(body);
+            card.addView(wrap, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            TextView msg = UiKit.text(a, message == null ? "" : message, 14, UiKit.TEXT_SUB);
+            msg.setTextIsSelectable(true);
+            msg.setLineSpacing(UiKit.dp(a, 3), 1f);
+            msg.setPadding(UiKit.dp(a, 22), UiKit.dp(a, 18), UiKit.dp(a, 22), UiKit.dp(a, 18));
+            card.addView(msg, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        // 按钮行
+        LinearLayout btns = new LinearLayout(a);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setGravity(Gravity.END);
+        btns.setPadding(UiKit.dp(a, 18), UiKit.dp(a, 6), UiKit.dp(a, 18), UiKit.dp(a, 18));
+        if (negative != null) btns.addView(button(a, negative, false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { d.dismiss(); } catch (Throwable ignored) {}
+                if (onNegative != null) onNegative.run();
+            }
+        }));
+        if (positive != null) btns.addView(button(a, positive, true, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { d.dismiss(); } catch (Throwable ignored) {}
+                if (onPositive != null) onPositive.run();
+            }
+        }));
+        card.addView(btns, new LinearLayout.LayoutParams(-1, -2));
+
+        d.setContentView(card);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setDimAmount(0.72f);
+            int width = (int) (a.getResources().getDisplayMetrics().widthPixels * 0.88);
+            w.setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+        try { d.show(); } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("CyberDialog", t); }
+        return d;
+    }
+
+    private static TextView button(Activity a, String label, boolean primary, View.OnClickListener click) {
+        TextView b = UiKit.text(a, label, 14, primary ? 0xFF0A0E17 : UiKit.C_00E5FF);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(UiKit.dp(a, 22), UiKit.dp(a, 11), UiKit.dp(a, 22), UiKit.dp(a, 11));
+        if (primary) b.setBackground(UiKit.gradient(UiKit.C_00E5FF, UiKit.BLUE, 14, a));
+        else b.setBackgroundResource(R.drawable.dialog_btn_outline);
+        b.setOnClickListener(click);
+        UiKit.press(b);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = UiKit.dp(a, 8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+}

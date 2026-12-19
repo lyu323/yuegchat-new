@@ -289,7 +289,7 @@ public class AccountSettingsActivity extends BaseActivity {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(dp(40), dp(20), dp(40), dp(10));
         TextView textView = new TextView(this);
-        textView.setText("🔒 隐私设置");
+        textView.setText("隐私设置");
         textView.setTextColor(-1);
         textView.setTextSize(16.0f);
         textView.setTypeface(null, 1);
@@ -305,6 +305,12 @@ public class AccountSettingsActivity extends BaseActivity {
         linearLayout2.addView(textView2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         Switch r1 = new Switch(this);
         r1.setChecked(z);
+        // 主题色开关：替换系统默认灰
+        try {
+            int ac = com.yuegchat.app.core.RustCore.accent();
+            r1.setThumbTintList(android.content.res.ColorStateList.valueOf(ac));
+            r1.setTrackTintList(android.content.res.ColorStateList.valueOf(0x6600E5FF));
+        } catch (Throwable ignored) {}
         r1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda3
             @Override // android.widget.CompoundButton.OnCheckedChangeListener
             public final void onCheckedChanged(CompoundButton compoundButton, boolean z2) {
@@ -319,7 +325,9 @@ public class AccountSettingsActivity extends BaseActivity {
         textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         linearLayout.addView(textView3);
-        new AlertDialog.Builder(this).setView(linearLayout).setPositiveButton("关闭", (DialogInterface.OnClickListener) null).show();
+        com.yuegchat.app.ui.CyberDialog.custom(this,
+                com.yuegchat.app.core.Icons.SHIELD, "隐私设置", linearLayout,
+                "关闭", null, null, null);
     }
 
     /* renamed from: lambda$showPrivacySettings$9$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
@@ -329,12 +337,12 @@ public class AccountSettingsActivity extends BaseActivity {
     }
 
     private void showSecurityCheck() {
-        new AlertDialog.Builder(this).setTitle("🔐 异常登录检测").setMessage("YUegChat 会监控以下异常行为：\n\n• 异地IP登录\n• 新设备首次登录\n• 短时间内多次密码错误\n\n检测到异常时将发送邮件到您的绑定邮箱。\n当前绑定邮箱: " + SessionManager.getInstance(this).getEmail()).setPositiveButton("知道了", (DialogInterface.OnClickListener) null).setNegativeButton("测试发送安全邮件", new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.AccountSettingsActivity$$ExternalSyntheticLambda4
-            @Override // android.content.DialogInterface.OnClickListener
-            public final void onClick(DialogInterface dialogInterface, int i) {
-                AccountSettingsActivity.this.m24x3872e367(dialogInterface, i);
-            }
-        }).show();
+        com.yuegchat.app.ui.CyberDialog.show(this,
+                com.yuegchat.app.core.Icons.SHIELD, "异常登录检测",
+                "YUegChat 会监控以下异常行为：\n\n• 异地IP登录\n• 新设备首次登录\n• 短时间内多次密码错误\n\n检测到异常时将发送邮件到您的绑定邮箱。\n当前绑定邮箱: " + SessionManager.getInstance(this).getEmail(),
+                "知道了", null, "测试发送安全邮件", new Runnable() {
+                    @Override public void run() { m24x3872e367(null, 0); }
+                });
     }
 
     /* renamed from: lambda$showSecurityCheck$10$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */

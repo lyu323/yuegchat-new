@@ -154,7 +154,8 @@ public class SettingsActivity extends BaseActivity {
         TextView d = UiKit.text(this,
                 "由反编译取回的核心与 UI 源码重建的全新工程。\n" +
                 "聊天、朋友圈、联系人、二维码与近场通信功能完整保留；\n" +
-                "邮箱注册、验证码、远程后端与域名同步已关闭。", 12, UiKit.TEXT_SUB);
+                "邮箱注册、验证码、远程后端与域名同步已关闭。\n" +
+                "核心解析/去重/色板由 Rust cdylib 经 JNI 提供。", 12, UiKit.TEXT_SUB);
         d.setPadding(0, UiKit.dp(this, 8), 0, 0);
         about.addView(d);
         box.addView(about);
@@ -186,8 +187,9 @@ public class SettingsActivity extends BaseActivity {
         tv.setTextIsSelectable(true);
         tv.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 18), UiKit.dp(this, 16), UiKit.dp(this, 18));
         sv.addView(tv);
-        new android.app.AlertDialog.Builder(this).setTitle("通道诊断").setView(sv)
-                .setPositiveButton("关闭", null).show();
+        com.yuegchat.app.ui.CyberDialog.custom(this,
+                com.yuegchat.app.core.Icons.NETWORK, "通道诊断", sv,
+                "关闭", null, null, null);
     }
 
     private void setRowValue(View row, String value) {
@@ -271,15 +273,13 @@ public class SettingsActivity extends BaseActivity {
         tv.setTextIsSelectable(true);
         tv.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20));
         sv.addView(tv);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("崩溃日志")
-                .setView(sv)
-                .setPositiveButton("关闭", null)
-                .setNeutralButton("清空", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
+        com.yuegchat.app.ui.CyberDialog.custom(this,
+                com.yuegchat.app.core.Icons.HELP, "崩溃日志", sv,
+                "关闭", null, "清空", new Runnable() {
+                    @Override public void run() {
                         new File(getFilesDir(), "yueg_crash.txt").delete();
                         UiKit.toast(SettingsActivity.this, "已清空");
                     }
-                }).show();
+                });
     }
 }

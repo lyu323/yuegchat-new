@@ -146,17 +146,14 @@ public class HomeActivity extends BaseActivity {
         if (!getIntent().getBooleanExtra("crash_recover", false)) return;
         getIntent().removeExtra("crash_recover");
         String why = getIntent().getStringExtra("crash_summary");
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("已自动恢复")
-                .setMessage("上次运行时出现异常，已自动回到主页，聊天数据未丢失。\n\n"
+        com.yuegchat.app.ui.CyberDialog.show(this,
+                com.yuegchat.app.core.Icons.HELP, "已自动恢复",
+                "上次运行时出现异常，已自动回到主页，聊天数据未丢失。\n\n"
                         + (why == null ? "" : "原因：" + why + "\n\n")
-                        + "可在「设置中心 → 崩溃日志」查看完整堆栈。")
-                .setPositiveButton("知道了", null)
-                .setNegativeButton("查看日志", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        showCrashLogInline();
-                    }
-                }).show();
+                        + "可在「设置中心 → 崩溃日志」查看完整堆栈。",
+                "知道了", null, "查看日志", new Runnable() {
+                    @Override public void run() { showCrashLogInline(); }
+                });
     }
 
     /** 崩溃日志就地查看 */
@@ -174,8 +171,9 @@ public class HomeActivity extends BaseActivity {
             tv.setTextIsSelectable(true);
             tv.setPadding(dp(16), dp(16), dp(16), dp(16));
             sv.addView(tv);
-            new android.app.AlertDialog.Builder(this).setTitle("崩溃日志").setView(sv)
-                    .setPositiveButton("关闭", null).show();
+            com.yuegchat.app.ui.CyberDialog.custom(this,
+                    com.yuegchat.app.core.Icons.HELP, "崩溃日志", sv,
+                    "关闭", null, null, null);
         } catch (Throwable t) { UiKit.toast(this, "读取日志失败"); }
     }
 
@@ -274,220 +272,270 @@ public class HomeActivity extends BaseActivity {
         }
     }
 
+    /** 霓虹抽屉：发光外框 / 头像光环 / 徽章轮播 / 渐变行 / 红框退出（对齐参考图） */
     private LinearLayout buildDrawer() {
+        final int accent = com.yuegchat.app.core.RustCore.accent();
+        final int purple = 0xFF7C4DFF;
+
+        // ---- 发光外框（右侧圆角）+ 右缘霓虹光带 ----
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable frameBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF10243E, 0xFF0A0E17, 0xFF1A1230});
+        frameBg.setCornerRadii(new float[]{0, 0, dp(28), dp(28), dp(28), dp(28), 0, 0});
+        frameBg.setStroke(dp(2), accent);
+        frame.setBackground(frameBg);
+
+        LinearLayout stack = new LinearLayout(this);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        frame.addView(stack, new LinearLayout.LayoutParams(0, -1, 1f));
         ScrollView scrollView = new ScrollView(this);
-        GradientDrawable drawerBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{UiKit.C_0F1A2B, UiKit.C_0A0E17, UiKit.C_141A26});
-        scrollView.setBackground(drawerBg);
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        linearLayout.setPadding(dp(18), dp(44), dp(18), dp(24));
-        TextView textView = new TextView(this);
-        textView.setText("← 返回");
-        textView.setTextColor(UiKit.C_00F0FF);
-        textView.setTextSize(15.0f);
-        textView.setPadding(0, 0, 0, dp(18));
-        textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda16
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m64lambda$buildDrawer$3$comyuegchatappactivitiesHomeActivity(view);
-            }
+        stack.addView(scrollView, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(46), dp(20), dp(26));
+        scrollView.addView(box, new ScrollView.LayoutParams(-1, -2));
+
+        // ---- 返回行 ----
+        LinearLayout backRow = new LinearLayout(this);
+        backRow.setOrientation(LinearLayout.HORIZONTAL);
+        backRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        backRow.addView(Icons.view(this, Icons.BACK, 20, accent));
+        TextView back = UiKit.text(this, "返回", 15, accent);
+        back.setPadding(dp(8), 0, 0, 0);
+        backRow.addView(back);
+        backRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { m64lambda$buildDrawer$3$comyuegchatappactivitiesHomeActivity(v); }
         });
-        linearLayout.addView(textView);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(0);
-        linearLayout2.setPadding(0, dp(4), 0, dp(12));
-        linearLayout2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.HomeActivity$$ExternalSyntheticLambda17
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                HomeActivity.this.m65lambda$buildDrawer$4$comyuegchatappactivitiesHomeActivity(view);
-            }
-        });
-        int dp = dp(80);
-        FrameLayout frameLayout = new FrameLayout(this);
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setShape(1);
-        gradientDrawable.setStroke(dp(3), UiKit.C_00F0FF);
-        gradientDrawable.setColor(0);
-        View view = new View(this);
-        view.setLayoutParams(new FrameLayout.LayoutParams(dp + dp(16), dp + dp(16)));
-        view.setBackground(gradientDrawable);
-        frameLayout.addView(view);
-        View makeSimpleAvatar = makeSimpleAvatar(dp);
-        FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(dp, dp);
-        layoutParams.gravity = 17;
-        makeSimpleAvatar.setLayoutParams(layoutParams);
-        frameLayout.addView(makeSimpleAvatar);
-        this.drawerAvatarFrame = frameLayout;
-        linearLayout2.addView(frameLayout);
-        LinearLayout linearLayout3 = new LinearLayout(this);
-        linearLayout3.setOrientation(1);
-        linearLayout3.setPadding(dp(14), 0, 0, 0);
-        LinearLayout linearLayout4 = new LinearLayout(this);
-        linearLayout4.setOrientation(0);
-        linearLayout4.setGravity(16);
-        TextView textView2 = new TextView(this);
-        this.drawerName = textView2;
-        textView2.setText("加载中...");
-        this.drawerName.setTextColor(UiKit.C_FFFFFF);
-        this.drawerName.setTextSize(19.0f);
-        this.drawerName.setTypeface(null, 1);
+        UiKit.press(backRow);
+        box.addView(backRow, new LinearLayout.LayoutParams(-2, -2));
+        View topGap = new View(this);
+        box.addView(topGap, new LinearLayout.LayoutParams(-1, dp(22)));
+
+        // ---- 发光头像环 + 名字 ----
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int A = dp(96);
+        FrameLayout avatarFrame = new FrameLayout(this);
+        View glow = neonOval(A + dp(16), dp(7), 0x2200E5FF);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(A + dp(16), A + dp(16));
+        glp.gravity = android.view.Gravity.CENTER;
+        glow.setLayoutParams(glp);
+        avatarFrame.addView(glow);
+        View simple = makeSimpleAvatar(dp(88));
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(dp(88), dp(88));
+        alp.gravity = android.view.Gravity.CENTER;
+        simple.setLayoutParams(alp);
+        avatarFrame.addView(simple);                       // index 1：loadUserInfo 固定替换此位
+        View ring = neonOval(A, dp(2), accent);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(A, A);
+        rlp.gravity = android.view.Gravity.CENTER;
+        ring.setLayoutParams(rlp);
+        avatarFrame.addView(ring);
+        this.drawerAvatarFrame = avatarFrame;
+        head.addView(avatarFrame, new LinearLayout.LayoutParams(A + dp(16), A + dp(16)));
+
+        LinearLayout who = new LinearLayout(this);
+        who.setOrientation(LinearLayout.VERTICAL);
+        who.setPadding(dp(16), 0, 0, 0);
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        this.drawerName = UiKit.text(this, "加载中...", 24, UiKit.C_FFFFFF);
+        this.drawerName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         this.drawerName.setSingleLine(true);
         this.drawerName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        linearLayout4.addView(this.drawerName);
-        TextView textView3 = new TextView(this);
-        textView3.setText("专属");
-        textView3.setTextColor(UiKit.C_00F0FF);
-        textView3.setTextSize(9.0f);
-        textView3.setPadding(dp(6), dp(2), dp(6), dp(3));
-        GradientDrawable gradientDrawable2 = new GradientDrawable();
-        gradientDrawable2.setColor(0);
-        gradientDrawable2.setCornerRadius(dp(8));
-        gradientDrawable2.setStroke(1, UiKit.C_00F0FF);
-        textView3.setBackground(gradientDrawable2);
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams2.leftMargin = dp(6);
-        textView3.setLayoutParams(layoutParams2);
-        linearLayout4.addView(textView3);
-        linearLayout3.addView(linearLayout4);
-        TextView textView4 = new TextView(this);
-        this.drawerAccount = textView4;
-        textView4.setText("");
-        this.drawerAccount.setTextColor(UiKit.C_B0D8E0);
-        this.drawerAccount.setTextSize(12.0f);
-        this.drawerAccount.setSingleLine(true);
-        this.drawerAccount.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        linearLayout3.addView(this.drawerAccount);
-        TextView textView5 = new TextView(this);
-        this.drawerSig = textView5;
-        textView5.setText("");
-        this.drawerSig.setTextColor(UiKit.C_F0FDFF);
-        this.drawerSig.setTextSize(13.0f);
-        this.drawerSig.setMaxLines(2);
+        nameRow.addView(this.drawerName);
+        TextView vipTag = new TextView(this);
+        vipTag.setText("专属");
+        vipTag.setTextColor(0xFF061018);
+        vipTag.setTextSize(11f);
+        vipTag.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        vipTag.setPadding(dp(10), dp(4), dp(10), dp(4));
+        vipTag.setBackground(UiKit.gradient(accent, 0xFF00D8C6, 12, this));
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);
+        vlp.leftMargin = dp(8);
+        vipTag.setLayoutParams(vlp);
+        nameRow.addView(vipTag);
+        who.addView(nameRow);
+        TextView brand = UiKit.text(this, "YuegChat账号", 13, UiKit.TEXT_SUB);
+        brand.setPadding(0, dp(4), 0, 0);
+        who.addView(brand);
+        head.addView(who, new LinearLayout.LayoutParams(0, -2, 1f));
+        box.addView(head);
+
+        // ---- 个性签名（大字）+ 编辑资料 ----
+        LinearLayout sigRow = new LinearLayout(this);
+        sigRow.setOrientation(LinearLayout.HORIZONTAL);
+        sigRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        sigRow.setPadding(0, dp(18), 0, dp(14));
+        this.drawerSig = UiKit.text(this, "", 20, UiKit.C_FFFFFF);
+        this.drawerSig.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        this.drawerSig.setSingleLine(true);
         this.drawerSig.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        this.drawerSig.setPadding(0, dp(4), 0, 0);
-        linearLayout3.addView(this.drawerSig);
-        linearLayout2.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        TextView textView6 = new TextView(this);
-        textView6.setText("编辑资料");
-        textView6.setTextColor(UiKit.C_FFFFFF);
-        textView6.setTextSize(11.0f);
-        textView6.setPadding(dp(14), dp(7), dp(14), dp(7));
-        textView6.setBackground(makeNeonStroke());
-        textView6.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda18(this));
-        linearLayout2.addView(textView6);
-        linearLayout.addView(linearLayout2);
-        LinearLayout linearLayout5 = new LinearLayout(this);
-        linearLayout5.setOrientation(0);
-        linearLayout5.setGravity(16);
-        linearLayout5.setPadding(0, 0, 0, dp(8));
-        // QQ 式等级徽章：统一矢量形状 + 主题色板分色，替换彩色 emoji
-        String[] badgeIcons = {Icons.DIAMOND, Icons.DIAMOND, Icons.SPARKLE, Icons.HEX, Icons.BADGE};
-        int[] badgeColors = {UiKit.BLUE, UiKit.ORANGE, UiKit.accentBright(this),
-                UiKit.PURPLE, UiKit.DANGER};
-        for (int i = 0; i < 5; i++) {
-            ImageView bv = Icons.view(this, badgeIcons[i], 16, badgeColors[i]);
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                    UiKit.dp(this, 16), UiKit.dp(this, 16));
-            blp.rightMargin = UiKit.dp(this, 6);
-            bv.setLayoutParams(blp);
-            linearLayout5.addView(bv);
+        sigRow.addView(this.drawerSig, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView edit = new TextView(this);
+        edit.setText("编辑资料");
+        edit.setTextColor(0xFF061018);
+        edit.setTextSize(13f);
+        edit.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        edit.setPadding(dp(16), dp(9), dp(16), dp(9));
+        edit.setBackground(UiKit.gradient(accent, 0xFF00D8C6, 16, this));
+        edit.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda18(this));
+        UiKit.press(edit);
+        sigRow.addView(edit);
+        box.addView(sigRow);
+        this.drawerAccount = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
+        box.addView(this.drawerAccount);
+
+        View sigLine = new View(this);
+        GradientDrawable sl = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{accent, purple, 0x0000E5FF});
+        sigLine.setBackground(sl);
+        box.addView(sigLine, new LinearLayout.LayoutParams(-1, dp(2)));
+
+        // ---- 徽章轮播 + 分页点 + VIP 金框 ----
+        LinearLayout badges = new LinearLayout(this);
+        badges.setOrientation(LinearLayout.HORIZONTAL);
+        badges.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        badges.setPadding(0, dp(16), 0, dp(10));
+        String[] bi = {Icons.HEX, Icons.BADGE, Icons.HEX, Icons.HEX, Icons.CIRCLE, Icons.HEX};
+        int[] bc = {0xFFFF3C4D, accent, accent, accent, 0xFF00E676, purple};
+        for (int i = 0; i < bi.length; i++) {
+            FrameLayout slot = new FrameLayout(this);
+            GradientDrawable halo = new GradientDrawable();
+            halo.setShape(GradientDrawable.OVAL);
+            halo.setColor(0x1400E5FF);
+            halo.setStroke(dp(1), bc[i]);
+            slot.setBackground(halo);
+            ImageView iv = Icons.view(this, bi[i], 20, bc[i]);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(20), dp(20));
+            ilp.gravity = android.view.Gravity.CENTER;
+            iv.setLayoutParams(ilp);
+            slot.addView(iv);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(34), dp(34));
+            blp.rightMargin = dp(6);
+            badges.addView(slot, blp);
         }
-        TextView textView8 = new TextView(this);
-        textView8.setText("VIP会员");
-        textView8.setTextColor(UiKit.C_FFD700);
-        textView8.setTextSize(9.0f);
-        textView8.setPadding(dp(8), dp(3), dp(8), dp(3));
-        GradientDrawable gradientDrawable3 = new GradientDrawable();
-        gradientDrawable3.setColor(0);
-        gradientDrawable3.setCornerRadius(dp(8));
-        gradientDrawable3.setStroke(1, UiKit.C_FFD700);
-        textView8.setBackground(gradientDrawable3);
-        LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams3.leftMargin = dp(6);
-        textView8.setLayoutParams(layoutParams3);
-        linearLayout5.addView(textView8);
-        linearLayout.addView(linearLayout5);
-        View view2 = new View(this);
-        view2.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(3)));
-        GradientDrawable gradientDrawable4 = new GradientDrawable();
-        gradientDrawable4.setColors(new int[]{UiKit.C_00F0FF, UiKit.C_FFD700});
-        gradientDrawable4.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        gradientDrawable4.setCornerRadius(dp(2));
-        view2.setBackground(gradientDrawable4);
-        linearLayout.addView(view2);
-        View view3 = new View(this);
-        view3.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
-        view3.setBackgroundColor(UiKit.C_1E3355);
-        LinearLayout.LayoutParams layoutParams4 = new LinearLayout.LayoutParams(-1, dp(1));
-        layoutParams4.setMargins(0, dp(12), 0, dp(8));
-        view3.setLayoutParams(layoutParams4);
-        linearLayout.addView(view3);
-        addDrawerItem(linearLayout, "通信中心", new View.OnClickListener() {
+        for (int i = 0; i < 3; i++) {
+            View dot = new View(this);
+            GradientDrawable dg = new GradientDrawable();
+            dg.setShape(GradientDrawable.OVAL);
+            dg.setColor(i == 0 ? accent : 0xFF5C6684);
+            dot.setBackground(dg);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(5), dp(5));
+            dlp.rightMargin = dp(5);
+            badges.addView(dot, dlp);
+        }
+        TextView vip = new TextView(this);
+        vip.setText("VIP会员");
+        vip.setTextColor(0xFFFFD700);
+        vip.setTextSize(12f);
+        vip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        vip.setPadding(dp(16), dp(7), dp(16), dp(7));
+        vip.setBackground(UiKit.stroke(0xFFFFD700, 1, 16, this));
+        LinearLayout.LayoutParams vpl = new LinearLayout.LayoutParams(-2, -2);
+        vpl.leftMargin = dp(10);
+        vip.setLayoutParams(vpl);
+        badges.addView(vip);
+        TextView redDot = new TextView(this);
+        redDot.setText("2");
+        redDot.setTextColor(0xFFFFFFFF);
+        redDot.setTextSize(9f);
+        redDot.setGravity(android.view.Gravity.CENTER);
+        redDot.setBackground(UiKit.round(0xFFFF3C4D, 8, this));
+        LinearLayout.LayoutParams rdl = new LinearLayout.LayoutParams(dp(16), dp(16));
+        rdl.leftMargin = -dp(8);
+        redDot.setLayoutParams(rdl);
+        badges.addView(redDot);
+        box.addView(badges);
+
+        View progress = new View(this);
+        GradientDrawable pg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{accent, 0xFF00D8C6, purple});
+        pg.setCornerRadius(dp(2));
+        progress.setBackground(pg);
+        box.addView(progress, new LinearLayout.LayoutParams(dp(150), dp(3)));
+        View gap = new View(this);
+        box.addView(gap, new LinearLayout.LayoutParams(-1, dp(12)));
+
+        // ---- 功能行（统一霓虹行样式，见 addDrawerItem） ----
+        addDrawerItem(box, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
-        addDrawerItem(linearLayout, "联网服务", new View.OnClickListener() {
+        addDrawerItem(box, "联网服务", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NetworkActivity.class);
             }
         });
-        addDrawerItem(linearLayout, "二维码中心", new View.OnClickListener() {
+        addDrawerItem(box, "二维码中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.QRCenterActivity.class);
             }
         });
-        addDrawerItem(linearLayout, "近场通信", new View.OnClickListener() {
+        addDrawerItem(box, "近场通信", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, com.yuegchat.app.ui.NearbyActivity.class);
             }
         });
-        addDrawerItem(linearLayout, "相册", null);
-        addDrawerItem(linearLayout, "收藏", null);
-        addDrawerItem(linearLayout, "文件", null);
-        addDrawerItemSub(linearLayout, "钱包", "个性装扮");
-        addDrawerItemSub(linearLayout, "会员中心", "VIP特权");
-        addDrawerItem(linearLayout, "设置中心", new View.OnClickListener() {
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        addDrawerItem(box, "相册", null);
+        addDrawerItem(box, "收藏", null);
+        addDrawerItem(box, "文件", null);
+        addDrawerItemSub(box, "钱包", "个性装扮");
+        addDrawerItemSub(box, "会员中心", "VIP特权");
+        addDrawerItem(box, "设置中心", new View.OnClickListener() {
+            @Override public void onClick(View v) {
                 com.yuegchat.app.core.Router.go(HomeActivity.this, SettingsActivity.class);
             }
         });
-        addDrawerItem(linearLayout, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
-        View view4 = new View(this);
-        view4.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
-        view4.setBackgroundColor(UiKit.C_1E3355);
-        LinearLayout.LayoutParams layoutParams5 = new LinearLayout.LayoutParams(-1, dp(1));
-        layoutParams5.setMargins(0, dp(14), 0, dp(14));
-        view4.setLayoutParams(layoutParams5);
-        linearLayout.addView(view4);
-        TextView textView9 = new TextView(this);
-        textView9.setText("退出登录");
-        textView9.setTextColor(UiKit.C_FF2A48);
-        textView9.setTextSize(15.0f);
-        textView9.setGravity(17);
-        textView9.setPadding(0, dp(14), 0, dp(14));
-        GradientDrawable gradientDrawable5 = new GradientDrawable();
-        gradientDrawable5.setColor(UiKit.C_1AFF2A48);
-        gradientDrawable5.setCornerRadius(dp(26));
-        gradientDrawable5.setStroke(1, UiKit.C_FF2A48);
-        textView9.setBackground(gradientDrawable5);
-        textView9.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda22(this));
-        UiKit.press(textView9);
-        linearLayout.addView(textView9);
+        addDrawerItem(box, "账号安全", new HomeActivity$$ExternalSyntheticLambda21(this));
+
+        View bottomGap = new View(this);
+        box.addView(bottomGap, new LinearLayout.LayoutParams(-1, dp(16)));
+
+        // ---- 红框霓虹退出登录 ----
+        TextView logout = new TextView(this);
+        logout.setText("退出登录");
+        logout.setTextColor(0xFFFF6B7F);
+        logout.setTextSize(16f);
+        logout.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        logout.setGravity(android.view.Gravity.CENTER);
+        logout.setPadding(0, dp(15), 0, dp(15));
+        GradientDrawable lg = new GradientDrawable();
+        lg.setColor(0x22FF2A48);
+        lg.setCornerRadius(dp(28));
+        lg.setStroke(dp(2), 0xFFFF2A48);
+        logout.setBackground(lg);
+        logout.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda22(this));
+        UiKit.press(logout);
+        box.addView(logout, new LinearLayout.LayoutParams(-1, -2));
+
         loadUserInfo();
-        scrollView.addView(linearLayout);
-        LinearLayout linearLayout6 = new LinearLayout(this);
-        linearLayout6.setOrientation(1);
-        GradientDrawable glow = new GradientDrawable();
-        glow.setColor(UiKit.C_0F1A2B);
-        glow.setCornerRadii(new float[]{0, 0, dp(22), dp(22), dp(22), dp(22), 0, 0});
-        glow.setStroke(dp(1), UiKit.accent(this));
-        linearLayout6.setBackground(glow);
-        linearLayout6.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
-        return linearLayout6;
+
+        // 右缘发光条
+        View edge = new View(this);
+        GradientDrawable eg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x0000E5FF, accent, purple, 0x0000E5FF});
+        edge.setBackground(eg);
+        frame.addView(edge, new LinearLayout.LayoutParams(dp(3), -1));
+        return frame;
+    }
+
+    /** 圆形霓虹环（发光/描边都用它，避免 emoji 与字体差异） */
+    private View neonOval(int sizePx, int strokeDp, int color) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(0x00000000);
+        g.setStroke(strokeDp, color);
+        v.setBackground(g);
+        v.setLayoutParams(new FrameLayout.LayoutParams(sizePx, sizePx));
+        return v;
     }
 
     /* renamed from: lambda$buildDrawer$3$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -537,46 +585,50 @@ public class HomeActivity extends BaseActivity {
                 }
             };
         }
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(0);
-        linearLayout2.setGravity(16);
-        linearLayout2.setPadding(dp(4), dp(14), dp(4), dp(14));
-        linearLayout2.setOnClickListener(onClickListener);
-        UiKit.press(linearLayout2);
-        // 图标槽：QQ 抽屉式固定 22dp 单色矢量图标，不再用 Unicode 字符（各 ROM 字体渲染不一）
-        String iconName = drawerIcon(str);
-        ImageView iv = Icons.view(this, iconName, 22, UiKit.accentBright(this));
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(UiKit.dp(this, 22), UiKit.dp(this, 22));
-        iconLp.rightMargin = UiKit.dp(this, 12);
-        iv.setLayoutParams(iconLp);
-        linearLayout2.addView(iv);
+        int accent = com.yuegchat.app.core.RustCore.accent();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(0);
+        row.setGravity(16);
+        row.setPadding(dp(6), dp(15), dp(6), dp(15));
+        row.setOnClickListener(onClickListener);
+        UiKit.press(row);
+        // 24dp 发光图标槽（图三风格）
+        FrameLayout slot = new FrameLayout(this);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setColor(0x1400E5FF);
+        halo.setStroke(1, 0x3300E5FF);
+        slot.setBackground(halo);
+        ImageView iv = Icons.view(this, drawerIcon(str), 20, UiKit.accentBright(this));
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(20), dp(20));
+        ilp.gravity = android.view.Gravity.CENTER;
+        iv.setLayoutParams(ilp);
+        slot.addView(iv);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        slp.rightMargin = dp(14);
+        row.addView(slot, slp);
+        TextView label = UiKit.text(this, str, 17, UiKit.C_E4EDF8);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
-        textLp.leftMargin = UiKit.dp(this, 2);
-        TextView textView = new TextView(this);
-        textView.setText(str);
-        textView.setTextColor(UiKit.C_E4EDF8);
-        textView.setTextSize(15.0f);
-        textView.setSingleLine(true);
-        textView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        linearLayout2.addView(textView, textLp);
+        row.addView(label, textLp);
         if (str2 != null) {
-            TextView textView2 = new TextView(this);
-            textView2.setText(str2);
-            textView2.setTextColor(UiKit.C_7887A3);
-            textView2.setTextSize(12.0f);
-            textView2.setPadding(0, 0, dp(8), 0);
-            linearLayout2.addView(textView2);
+            TextView sub = UiKit.text(this, str2, 12, UiKit.C_7887A3);
+            sub.setPadding(0, 0, dp(10), 0);
+            row.addView(sub);
         }
-        ImageView chev = Icons.chevron(this, 16);
-        LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(
-                UiKit.dp(this, 16), UiKit.dp(this, 16));
+        ImageView chev = Icons.chevron(this, 18);
+        LinearLayout.LayoutParams chevLp = new LinearLayout.LayoutParams(dp(18), dp(18));
         chev.setLayoutParams(chevLp);
-        linearLayout2.addView(chev);
-        linearLayout.addView(linearLayout2);
+        row.addView(chev);
+        linearLayout.addView(row);
         View sep = new View(this);
-        sep.setBackgroundColor(UiKit.C_1E3355);
-        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(-1, 1);
-        sepLp.leftMargin = dp(34);
+        GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x0000E5FF, 0x661E3355, 0x0000E5FF});
+        sep.setBackground(sg);
+        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(-1, dp(1));
+        sepLp.leftMargin = dp(48);
         linearLayout.addView(sep, sepLp);
     }
 
@@ -712,13 +764,14 @@ public class HomeActivity extends BaseActivity {
                             }
                         } catch (Throwable ignored) {} finally { try { c.close(); } catch (Throwable ignored) {} }
                         if (hits.isEmpty()) {
-                            new android.app.AlertDialog.Builder(HomeActivity.this).setTitle("无结果")
-                                    .setMessage("本地好友里没有匹配「" + q + "」的账号。")
-                                    .setPositiveButton("去添加好友", new android.content.DialogInterface.OnClickListener() {
-                                        @Override public void onClick(android.content.DialogInterface x, int y) {
+                            com.yuegchat.app.ui.CyberDialog.show(HomeActivity.this,
+                                    com.yuegchat.app.core.Icons.SEARCH, "无结果",
+                                    "本地好友里没有匹配「" + q + "」的账号。",
+                                    "去添加好友", new Runnable() {
+                                        @Override public void run() {
                                             com.yuegchat.app.core.Router.go(HomeActivity.this, AddFriendActivity.class);
                                         }
-                                    }).setNegativeButton("关闭", null).show();
+                                    }, "关闭", null);
                             return;
                         }
                         CharSequence[] items = new CharSequence[hits.size()];

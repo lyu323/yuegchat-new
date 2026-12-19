@@ -33,6 +33,7 @@ public class App extends Application {
         catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ensureStable", t); }
         try { installCrashHandler(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
+        try { AppLog.d("RustCore " + com.yuegchat.app.core.RustCore.version()); } catch (Throwable ignored) {}
         // 启动即拉起局域网 / 本机服务 / 蓝牙，用户不必先去工具页手动点「启动」
         try { com.yuegchat.app.net.TransportHub.init(this); } catch (Throwable ignored) {}
         try { installUiHooks(); } catch (Throwable ignored) {}

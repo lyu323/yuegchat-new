@@ -12,6 +12,17 @@
         <item name="colorPrimaryVariant">@color/cyan_dark</item>
         <item name="colorSecondary">@color/accent_purple</item>
         <item name="colorSecondaryVariant">@color/accent_blue</item>
+        <!-- 统一弹窗主题：所有 AlertDialog.Builder 自动继承霓虹暗色卡片 -->
+        <item name="alertDialogTheme">@style/Theme.YUegChat.Dialog.Alert</item>
+    </style>
+    <style name="Theme.YUegChat.Dialog.Alert" parent="Theme.MaterialComponents.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:backgroundDimAmount">0.72</item>
+        <item name="colorAccent">@color/cyan_primary</item>
+        <item name="colorPrimary">@color/cyan_primary</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorSecondary">#FFB3C0D8</item>
+        <item name="android:textColorAlertDialogListItem">#FFF8FBFF</item>
     </style>
     <style name="Theme.Splash" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg_dark</item>

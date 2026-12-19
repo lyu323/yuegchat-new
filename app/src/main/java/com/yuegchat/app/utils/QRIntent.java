@@ -43,6 +43,17 @@ public final class QRIntent {
     public static Parsed parse(String raw) {
         Parsed p = new Parsed();
         p.raw = raw == null ? "" : raw.trim();
+        // 主路径：Rust 核心层解析（同一口径，零正则、无 GC 抖动）
+        String rs = com.yuegchat.app.core.RustCore.qrParse(p.raw);
+        if (rs != null) {
+            String[] f = rs.split("\u001F", -1);
+            if (f.length == 4) {
+                try { p.type = Integer.parseInt(f[0]); } catch (Throwable ignored) {}
+                p.account = f[1]; p.gid = f[2]; p.text = f[3];
+                if (p.type == KEY) p.key = f[3];
+                return p;
+            }
+        }
         String[] lines = p.raw.split("\\r?\\n");
         for (String line : lines) {
             String s = line.trim();
@@ -108,33 +119,31 @@ public final class QRIntent {
                     DataHub hub = DataHub.get(a);
                     hub.ensureUser(acc, "扫码好友");
                     boolean ok = hub.addFriend(acc, "扫码好友");
-                    new android.app.AlertDialog.Builder(a).setTitle("扫码结果")
-                            .setMessage(ok ? "已添加 " + acc + " 为好友，可直接开始聊天。"
-                                           : acc + " 已是好友，可直接进入聊天。")
-                            .setPositiveButton("去聊天", new android.content.DialogInterface.OnClickListener() {
-                                @Override public void onClick(android.content.DialogInterface d, int w) {
-                                    Intent i = new Intent(a, com.yuegchat.app.activities.ChatActivity.class);
-                                    i.putExtra(DatabaseHelper.COL_FRIEND_ID, acc);
-                                    i.putExtra(DatabaseHelper.COL_FRIEND_NAME, "扫码好友");
-                                    a.startActivity(i);
-                                }
-                            }).setNegativeButton("留在扫码", null).show();
+                    com.yuegchat.app.ui.CyberDialog.show(a,
+                            com.yuegchat.app.core.Icons.FRIENDS, "扫码结果",
+                            ok ? "已添加 " + acc + " 为好友，可直接开始聊天。"
+                               : acc + " 已是好友，可直接进入聊天。",
+                            "去聊天", new Runnable() { @Override public void run() {
+                                Intent i = new Intent(a, com.yuegchat.app.activities.ChatActivity.class);
+                                i.putExtra(DatabaseHelper.COL_FRIEND_ID, acc);
+                                i.putExtra(DatabaseHelper.COL_FRIEND_NAME, "扫码好友");
+                                a.startActivity(i);
+                            }}, "留在扫码", null);
                     return true;
                 }
                 case JOIN_GROUP: {
                     final String gid = p.gid;
                     if (!isGid(gid)) { UiKit.toast(a, "群号格式不正确：" + gid); return true; }
                     DataHub.get(a).joinGroup(gid);
-                    new android.app.AlertDialog.Builder(a).setTitle("群邀请")
-                            .setMessage("已加入群 " + gid + "，可进入群聊收发消息（同一 Wi-Fi 下消息会同步）。")
-                            .setPositiveButton("去群聊", new android.content.DialogInterface.OnClickListener() {
-                                @Override public void onClick(android.content.DialogInterface d, int w) {
-                                    Intent i = new Intent(a, com.yuegchat.app.ui.GroupChatActivity.class);
-                                    i.putExtra("group_id", gid);
-                                    i.putExtra("group_name", "群 " + gid);
-                                    a.startActivity(i);
-                                }
-                            }).setNegativeButton("留在扫码", null).show();
+                    com.yuegchat.app.ui.CyberDialog.show(a,
+                            com.yuegchat.app.core.Icons.GROUP, "群邀请",
+                            "已加入群 " + gid + "，可进入群聊收发消息（同一 Wi-Fi 下消息会同步）。",
+                            "去群聊", new Runnable() { @Override public void run() {
+                                Intent i = new Intent(a, com.yuegchat.app.ui.GroupChatActivity.class);
+                                i.putExtra("group_id", gid);
+                                i.putExtra("group_name", "群 " + gid);
+                                a.startActivity(i);
+                            }}, "留在扫码", null);
                     return true;
                 }
                 case KEY: {
@@ -142,15 +151,14 @@ public final class QRIntent {
                     if (got == null) { UiKit.toast(a, "密钥格式不正确"); return true; }
                     DataHub.get(a).ensureUser(got, "会话对象");
                     final String peer = got;
-                    new android.app.AlertDialog.Builder(a).setTitle("加密会话密钥")
-                            .setMessage("已与 " + peer + " 建立会话密钥（无需加好友）。\n指纹 "
-                                    + SecureSession.fingerprint(SecureSession.key(a, peer)))
-                            .setPositiveButton("去加密通话", new android.content.DialogInterface.OnClickListener() {
-                                @Override public void onClick(android.content.DialogInterface d, int w) {
-                                    Intent i = new Intent(a, com.yuegchat.app.ui.SecureCallActivity.class);
-                                    i.putExtra("peer", peer); a.startActivity(i);
-                                }
-                            }).setNegativeButton("留在扫码", null).show();
+                    com.yuegchat.app.ui.CyberDialog.show(a,
+                            com.yuegchat.app.core.Icons.SHIELD, "加密会话密钥",
+                            "已与 " + peer + " 建立会话密钥（无需加好友）。\n指纹 "
+                                    + SecureSession.fingerprint(SecureSession.key(a, peer)),
+                            "去加密通话", new Runnable() { @Override public void run() {
+                                Intent i = new Intent(a, com.yuegchat.app.ui.SecureCallActivity.class);
+                                i.putExtra("peer", peer); a.startActivity(i);
+                            }}, "留在扫码", null);
                     return true;
                 }
                 case HANDSHAKE: {
@@ -158,17 +166,14 @@ public final class QRIntent {
                         String peer = Handshake.accept(a, p.text);
                         if (peer == null) { UiKit.toast(a, "协商邀请解析失败"); return true; }
                         final String fp = SecureSession.fingerprint(SecureSession.key(a, peer));
-                        new android.app.AlertDialog.Builder(a).setTitle("密钥协商邀请")
-                                .setMessage("已与 " + peer + " 建立会话密钥。\n请与对方核对指纹：" + fp)
-                                .setPositiveButton("去加密通话", new android.content.DialogInterface.OnClickListener() {
-                                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                                        Router.go(a, com.yuegchat.app.ui.SecureCallActivity.class);
-                                    }
-                                }).setNegativeButton("复制确认包", new android.content.DialogInterface.OnClickListener() {
-                                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                                        UiKit.copy(a, "确认包", Handshake.ack(a, peer));
-                                    }
-                                }).show();
+                        com.yuegchat.app.ui.CyberDialog.show(a,
+                                com.yuegchat.app.core.Icons.SHIELD, "密钥协商邀请",
+                                "已与 " + peer + " 建立会话密钥。\n请与对方核对指纹：" + fp,
+                                "去加密通话", new Runnable() { @Override public void run() {
+                                    Router.go(a, com.yuegchat.app.ui.SecureCallActivity.class);
+                                }}, "复制确认包", new Runnable() { @Override public void run() {
+                                    UiKit.copy(a, "确认包", Handshake.ack(a, peer));
+                                }});
                     } else {
                         UiKit.toast(a, Handshake.ackInfo(p.text));
                     }
@@ -190,26 +195,22 @@ public final class QRIntent {
     }
 
     private static void showText(final Activity a, String title, final String text) {
-        new android.app.AlertDialog.Builder(a).setTitle(title)
-                .setMessage((text == null || text.isEmpty() ? "(空内容)" : text)
-                        + "\n\n本地版不联网，纯文本码只做展示与复制。")
-                .setPositiveButton("复制内容", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        UiKit.copy(a, "扫码内容", text);
-                    }
-                }).setNegativeButton("关闭", null).show();
+        com.yuegchat.app.ui.CyberDialog.show(a,
+                com.yuegchat.app.core.Icons.QR, title,
+                (text == null || text.isEmpty() ? "(空内容)" : text)
+                        + "\n\n本地版不联网，纯文本码只做展示与复制。",
+                "复制内容", new Runnable() { @Override public void run() {
+                    UiKit.copy(a, "扫码内容", text);
+                }}, "关闭", null);
     }
 
     /** 生成「微信/浏览器能显示文本 + 本 App 能执行动作」的混合内容 */
     public static String readableAdd(String account, String name) {
-        // 短可读码：微信/浏览器扫出显示中文 + 账号，本 App 扫一扫用正则提取账号执行
-        // 控制在 40 字节内，ZXing 自动选低版本（模块大、任意扫码器都能读）
-        String n = name == null ? "" : name;
-        if (n.length() > 8) n = n.substring(0, 8);
-        return "YUegChat 好友码\n" + n + "\n" + account;
+        // 短可读码由 Rust 核心层生成，控制在 40 字节内（低版本、模块大、通用扫码器可读）
+        return com.yuegchat.app.core.RustCore.readableAdd(account, name);
     }
 
     public static String readableGroup(String gid) {
-        return "YUegChat 群邀请\n" + gid;
+        return com.yuegchat.app.core.RustCore.readableGroup(gid);
     }
 }

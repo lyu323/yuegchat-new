@@ -20,6 +20,9 @@ public final class DeliveryTracker {
     /** 收件去重：同一 msgId 只落库一次，返回 true 表示新消息 */
     public static synchronized boolean firstSeen(String msgId) {
         if (msgId == null || msgId.isEmpty()) return true;
+        // 去重状态机下沉 Rust 核心层；不可用才走 Java 表
+        if (com.yuegchat.app.core.RustCore.available())
+            return com.yuegchat.app.core.RustCore.dedupe(msgId);
         if (SEEN.containsKey(msgId)) return false;
         SEEN.put(msgId, System.currentTimeMillis());
         while (SEEN.size() > MAX) {

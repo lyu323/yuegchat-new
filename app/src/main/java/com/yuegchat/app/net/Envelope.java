@@ -34,7 +34,8 @@ public final class Envelope {
     }
 
     public static String newMsgId() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+        // Rust 核心层生成（时间 + 原子序号），so 缺失时 RustCore 自动兜底
+        return com.yuegchat.app.core.RustCore.newMsgId();
     }
 
     public static Envelope message(android.content.Context c, String text) {

@@ -75,6 +75,7 @@ public class CommunicationHubActivity extends BaseActivity {
         note.addView(UiKit.text(this,
                 "· 状态来自各通道单例，返回本页不会停止已启动的服务\n"
               + "· 终端 / Shizuku / 插件功能已移除，通信能力集中在统一传输层\n"
+              + "· 二维码解析、消息去重、霓虹色板由 Rust 核心层经 JNI 提供\n"
               + "· 局域网/蓝牙/联网收到的消息统一落本机聊天库并发通知\n"
               + "· 加密通话密文（SECURE1:）需导入同一会话密钥才能解密\n"
               + "· 本机账号为安装级唯一（yg…），不同设备不再共用 teg00000000\n"
