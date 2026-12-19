@@ -119,7 +119,7 @@ public class AddFriendActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-AddFriendActivity, reason: not valid java name */
     public /* synthetic */ void m31lambda$onCreate$2$comyuegchatappactivitiesAddFriendActivity(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) ScanQRActivity.class));
+        com.yuegchat.app.core.Router.start(AddFriendActivity.this, new Intent(this, (Class<?>) ScanQRActivity.class));
     }
 
     private void searchAndAdd() {

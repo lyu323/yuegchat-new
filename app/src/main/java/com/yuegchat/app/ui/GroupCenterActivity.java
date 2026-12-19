@@ -56,7 +56,7 @@ public class GroupCenterActivity extends BaseActivity {
                     android.content.Intent i = new android.content.Intent(GroupCenterActivity.this,
                             com.yuegchat.app.activities.ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
-                    com.yuegchat.app.core.Router.start(this, i);
+                    com.yuegchat.app.core.Router.start(GroupCenterActivity.this, i);
                 } }));
         gap();
         box.addView(UiKit.iconRow(this, "添加好友", "好友是建群时的可选成员", "打开",
@@ -125,7 +125,7 @@ public class GroupCenterActivity extends BaseActivity {
         Intent i = new Intent(this, GroupChatActivity.class);
         i.putExtra("group_id", gid);
         i.putExtra("group_name", name);
-        com.yuegchat.app.core.Router.start(this, i); }
+        try { com.yuegchat.app.core.Router.start(GroupCenterActivity.this, i); }
         catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "打开群聊失败"); }
     }
 

@@ -189,7 +189,7 @@ public class ChatActivity extends BaseActivity {
         try {
             Intent i = new Intent(ChatActivity.this, com.yuegchat.app.ui.SecureCallActivity.class);
             i.putExtra("peer", friendId);
-            com.yuegchat.app.core.Router.start(this, i);
+            com.yuegchat.app.core.Router.start(ChatActivity.this, i);
         } catch (Throwable t) { UiKit.toast(ChatActivity.this, "打开加密会话失败"); }
     }
 

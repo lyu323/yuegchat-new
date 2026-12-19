@@ -371,7 +371,7 @@ public class SecureCallActivity extends BaseActivity {
         Intent i = new Intent(this, com.yuegchat.app.activities.ChatActivity.class);
         i.putExtra(DatabaseHelper.COL_FRIEND_ID, peer);
         i.putExtra(DatabaseHelper.COL_FRIEND_NAME, ProfileStore.displayName(this, peer));
-        com.yuegchat.app.core.Router.start(this, i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
+        try { com.yuegchat.app.core.Router.start(SecureCallActivity.this, i); } catch (Throwable t) { UiKit.toast(this, "打开失败"); }
     }
 
     private void loadMessages() {

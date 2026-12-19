@@ -86,7 +86,7 @@ public class UserProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$buildTopBar$1$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m144xe62542dc(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) EditProfileActivity.class));
+        com.yuegchat.app.core.Router.start(UserProfileActivity.this, new Intent(this, (Class<?>) EditProfileActivity.class));
     }
 
     private LinearLayout buildProfileHeader() {
@@ -263,7 +263,7 @@ public class UserProfileActivity extends BaseActivity {
         com.yuegchat.app.ui.UiKit.press(textView);
         textView.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(UserProfileActivity.this,
+                com.yuegchat.app.core.Router.start(UserProfileActivity.this, new Intent(UserProfileActivity.this,
                         com.yuegchat.app.ui.MemberCenterActivity.class));
             }
         });

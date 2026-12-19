@@ -139,12 +139,12 @@ public class FriendListActivity extends BaseActivity {
         Intent intent = new Intent(this, (Class<?>) ChatActivity.class);
         intent.putExtra(DatabaseHelper.COL_FRIEND_ID, str);
         intent.putExtra(DatabaseHelper.COL_FRIEND_NAME, str2);
-        com.yuegchat.app.core.Router.start(this, intent);
+        com.yuegchat.app.core.Router.start(FriendListActivity.this, intent);
     }
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-FriendListActivity, reason: not valid java name */
     public /* synthetic */ void m58lambda$onCreate$2$comyuegchatappactivitiesFriendListActivity(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AddFriendActivity.class));
+        com.yuegchat.app.core.Router.start(FriendListActivity.this, new Intent(this, (Class<?>) AddFriendActivity.class));
     }
 
     private View makeAvatar(int i) {

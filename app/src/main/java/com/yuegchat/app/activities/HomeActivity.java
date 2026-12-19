@@ -110,7 +110,7 @@ public class HomeActivity extends BaseActivity {
                 } catch (Throwable ignored) {}
                 return;
             }
-            com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) LoginActivity.class));
+            com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) LoginActivity.class));
             finish();
         } catch (Throwable t) {
             // 全新工程：异常保留可见界面并打印堆栈，绝不静默退出
@@ -466,7 +466,7 @@ public class HomeActivity extends BaseActivity {
         // ---- 功能行（统一霓虹行样式，见 addDrawerItem） ----
         addDrawerItem(box, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
@@ -548,17 +548,17 @@ public class HomeActivity extends BaseActivity {
     /* renamed from: lambda$buildDrawer$4$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m65lambda$buildDrawer$4$comyuegchatappactivitiesHomeActivity(View view) {
         this.drawerLayout.closeDrawer(GravityCompat.START);
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) UserProfileActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) UserProfileActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$5$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m66lambda$buildDrawer$5$comyuegchatappactivitiesHomeActivity(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) EditProfileActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) EditProfileActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$8$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m69lambda$buildDrawer$8$comyuegchatappactivitiesHomeActivity(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AccountSettingsActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) AccountSettingsActivity.class));
     }
 
     /* renamed from: lambda$buildDrawer$9$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -566,7 +566,7 @@ public class HomeActivity extends BaseActivity {
         SessionManager.getInstance(this).logout();
         Intent intent = new Intent(this, (Class<?>) LoginActivity.class);
         intent.setFlags(268468224);
-        com.yuegchat.app.core.Router.start(this, intent);
+        com.yuegchat.app.core.Router.start(HomeActivity.this, intent);
         finish();
     }
 
@@ -788,7 +788,7 @@ public class HomeActivity extends BaseActivity {
                                         Intent i = new Intent(HomeActivity.this, ChatActivity.class);
                                         i.putExtra("friend_id", hits.get(y)[0]);
                                         i.putExtra("friend_name", hits.get(y)[1]);
-                                        com.yuegchat.app.core.Router.start(this, i);
+                                        com.yuegchat.app.core.Router.start(HomeActivity.this, i);
                                     }
                                 }).show();
                     }
@@ -941,19 +941,19 @@ public class HomeActivity extends BaseActivity {
         addProfileSection(this.profileLayout, "通信与联网");
         addProfileRow(this.profileLayout, "通信中心", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunicationHubActivity.class));
             }
         });
         addProfileRow(this.profileLayout, "加密通话", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.SecureCallActivity.class));
             }
         });
         addProfileRow(this.profileLayout, "本地群聊", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.GroupCenterActivity.class));
             }
         });
@@ -980,7 +980,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshProfile$19$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m78xbcfb409a(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) BackupRestoreActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) BackupRestoreActivity.class));
     }
 
     /** 微信「我」式功能行：XML 布局 + 统一矢量图标槽 + 统一 chevron */
@@ -1058,7 +1058,7 @@ public class HomeActivity extends BaseActivity {
         topicBtn.setPadding(dp(12), dp(6), dp(6), dp(6));
         topicBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                         com.yuegchat.app.ui.CommunityTopicActivity.class));
             }
         });
@@ -1171,7 +1171,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshCommunity$21$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m73x2b9ccc23(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) PostMomentActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) PostMomentActivity.class));
     }
 
     /* renamed from: lambda$refreshCommunity$22$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
@@ -1190,7 +1190,7 @@ public class HomeActivity extends BaseActivity {
         Intent intent = new Intent("android.intent.action.SEND");
         intent.setType("text/plain");
         intent.putExtra("android.intent.extra.TEXT", str + ": " + str2 + "\n—来自 YUegChat");
-        com.yuegchat.app.core.Router.start(this, Intent.createChooser(intent, "分享动态"));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, Intent.createChooser(intent, "分享动态"));
     }
 
     private LinearLayout buildMomentPage() {
@@ -1290,7 +1290,7 @@ public class HomeActivity extends BaseActivity {
             groupEntry.addView(ga);
             groupEntry.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    com.yuegchat.app.core.Router.start(this, new Intent(HomeActivity.this,
+                    com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(HomeActivity.this,
                             com.yuegchat.app.ui.GroupCenterActivity.class));
                 }
             });
@@ -1363,7 +1363,7 @@ public class HomeActivity extends BaseActivity {
 
     /* renamed from: lambda$refreshFriendsList$25$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */
     public /* synthetic */ void m77x2a11f509(View view) {
-        com.yuegchat.app.core.Router.start(this, new Intent(this, (Class<?>) AddFriendActivity.class));
+        com.yuegchat.app.core.Router.start(HomeActivity.this, new Intent(this, (Class<?>) AddFriendActivity.class));
     }
 
     private LinearLayout makeContactItem(final String str, String str2, long j, final String str3) {
@@ -1413,7 +1413,7 @@ public class HomeActivity extends BaseActivity {
         Intent intent = new Intent(this, (Class<?>) ChatActivity.class);
         intent.putExtra(DatabaseHelper.COL_FRIEND_ID, str);
         intent.putExtra(DatabaseHelper.COL_FRIEND_NAME, str2);
-        com.yuegchat.app.core.Router.start(this, intent);
+        com.yuegchat.app.core.Router.start(HomeActivity.this, intent);
     }
 
     private TextView makeActionBtn(String str, String str2, int i) {

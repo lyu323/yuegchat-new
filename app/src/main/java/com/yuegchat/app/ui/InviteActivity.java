@@ -79,7 +79,7 @@ public class InviteActivity extends BaseActivity {
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     Intent i = new Intent(InviteActivity.this, ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
-                    com.yuegchat.app.core.Router.start(this, i);
+                    com.yuegchat.app.core.Router.start(InviteActivity.this, i);
                 } }));
 
         LinearLayout note = UiKit.card(this);
@@ -99,7 +99,7 @@ public class InviteActivity extends BaseActivity {
             i.setType("text/plain");
             i.putExtra(Intent.EXTRA_TEXT, "加入 YUegChat！我的邀请链接：" + link
                     + "\n（本地版，用「扫一扫」或手动输入识别）");
-            com.yuegchat.app.core.Router.start(this, Intent.createChooser(i, "分享邀请"));
+            com.yuegchat.app.core.Router.start(InviteActivity.this, Intent.createChooser(i, "分享邀请"));
         } catch (Throwable t) { UiKit.toast(this, "分享失败"); }
     }
 

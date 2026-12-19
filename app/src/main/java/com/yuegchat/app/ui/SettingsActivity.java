@@ -121,7 +121,7 @@ public class SettingsActivity extends BaseActivity {
         go.setPadding(0, UiKit.dp(this, 10), 0, 0);
         go.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(SettingsActivity.this, QRCenterActivity.class));
+                com.yuegchat.app.core.Router.start(SettingsActivity.this, new Intent(SettingsActivity.this, QRCenterActivity.class));
             }
         });
         goCard.addView(go);
@@ -203,7 +203,7 @@ public class SettingsActivity extends BaseActivity {
     private View.OnClickListener go(final Class<?> cls) {
         return new View.OnClickListener() {
             @Override public void onClick(View v) {
-                com.yuegchat.app.core.Router.start(this, new Intent(SettingsActivity.this, cls)); }
+                try { com.yuegchat.app.core.Router.start(SettingsActivity.this, new Intent(SettingsActivity.this, cls)); }
                 catch (Throwable t) { UiKit.toast(SettingsActivity.this, "打开失败"); }
             }
         };
