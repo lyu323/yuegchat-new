@@ -102,11 +102,28 @@ public final class UiKit {
     public static final int ACCENT_COUNT = 10;
     public static final int RADIUS_COUNT = 4;
 
-    public static void applyTheme(Context c) {
-        // 主题色变更后清空矢量图标着色缓存，否则图标仍沿用旧色
-        com.yuegchat.app.core.Icons.clearCache();
-        com.yuegchat.app.core.IconStamp.reset();
+    /** 页面 onResume 用：偏好未变化时什么都不做，变化时才同步色板（幂等、不清空无关缓存） */
+    public static void applyThemeIfNeeded(Context c) {
         int a = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
+        int r = prefs(c).getInt("radius", 1) % RADIUS_COUNT;
+        if (a != lastAccent || r != lastRadius) applyTheme(c);
+    }
+
+    private static volatile int lastAccent = -1;
+    private static volatile int lastRadius = -1;
+
+    /** 幂等主题同步：只有强调色/圆角档位真的变化才清缓存并重扫图标。
+     *  1.0.30：旧版每次 onResume 都无条件 clearCache + IconStamp.reset，
+     *  从二级页返回时整棵视图树的图标被重新 stamp 一遍 —— 就是「部分界面闪一下」的根因。 */
+    public static void applyTheme(Context c) {
+        int a = prefs(c).getInt("accent", 0) % ACCENT_COUNT;
+        int r = prefs(c).getInt("radius", 1) % RADIUS_COUNT;
+        boolean changed = (a != lastAccent || r != lastRadius);
+        if (changed) {
+            com.yuegchat.app.core.Icons.clearCache();
+            com.yuegchat.app.core.IconStamp.reset();
+            lastAccent = a; lastRadius = r;
+        }
         // 先恢复默认青蓝色板
         CYAN = 0xFF00D8C6; CYAN_BRIGHT = 0xFF00E5FF; BLUE = 0xFF297BFF; PURPLE = 0xFF7C4DFF;
         C_00D8C6 = 0xFF00D8C6;
@@ -278,7 +295,7 @@ public final class UiKit {
         switch (i) { case 0: return "紧凑"; case 2: return "圆润"; case 3: return "胶囊"; default: return "标准"; }
     }
 
-    private static float radiusScale(Context c) {
+    public static float radiusScale(Context c) {
         int i = prefs(c).getInt("radius", 1) % RADIUS_COUNT;
         switch (i) { case 0: return 0.55f; case 2: return 1.45f; case 3: return 2.0f; default: return 1.0f; }
     }

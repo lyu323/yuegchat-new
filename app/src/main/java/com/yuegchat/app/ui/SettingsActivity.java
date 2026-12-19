@@ -71,7 +71,7 @@ public class SettingsActivity extends BaseActivity {
                         UiKit.prefs(SettingsActivity.this).edit().putInt("text_scale", (cur + 1) % 4).apply();
                         setRowValue(v, scaleName());
                         UiKit.toast(SettingsActivity.this, "已切换为「" + scaleName() + "」");
-                        recreate();
+                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
                     }
                 }));
         box.addView(UiKit.iconRow(this, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(this),
@@ -82,7 +82,7 @@ public class SettingsActivity extends BaseActivity {
                         UiKit.applyTheme(SettingsActivity.this);
                         setRowValue(v, UiKit.accentName(SettingsActivity.this));
                         UiKit.toast(SettingsActivity.this, "已切换为「" + UiKit.accentName(SettingsActivity.this) + "」");
-                        recreate();
+                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
                     }
                 }));
         box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.LIQUID,
@@ -117,7 +117,7 @@ public class SettingsActivity extends BaseActivity {
                         int cur = UiKit.prefs(SettingsActivity.this).getInt("radius", 1);
                         UiKit.prefs(SettingsActivity.this).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).apply();
                         setRowValue(v, UiKit.radiusName(SettingsActivity.this));
-                        recreate();
+                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
                     }
                 }));
         box.addView(UiKit.iconRow(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),

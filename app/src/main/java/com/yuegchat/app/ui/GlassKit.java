@@ -254,6 +254,8 @@ public final class GlassKit {
         void configure(Context c, int m, boolean anim) {
             this.mode = m;
             this.accent = UiKit.accent(c);
+            // 1.0.30：圆角档位切换后现存叠层同步更新，不必 recreate 页面（避免整页黑闪）
+            this.radius = UiKit.dp(c, (int) (16 * UiKit.radiusScale(c)));
             this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : m == DYNAMIC ? 1.45f : 1.75f);
             if (anim && !released) start(); else stop();
             invalidateSelf();

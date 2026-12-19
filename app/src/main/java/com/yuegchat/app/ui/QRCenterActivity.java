@@ -1,9 +1,9 @@
 package com.yuegchat.app.ui;
 
-import android.app.Activity;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -13,31 +13,36 @@ import android.widget.TextView;
 
 import com.yuegchat.app.activities.QRLoginActivity;
 import com.yuegchat.app.activities.ScanQRActivity;
-import com.yuegchat.app.utils.QRCodeGenerator;
-import com.yuegchat.app.utils.ProfileStore;
-import com.yuegchat.app.utils.SessionManager;
 import com.yuegchat.app.core.BaseActivity;
+import com.yuegchat.app.core.Router;
+import com.yuegchat.app.data.DataHub;
+import com.yuegchat.app.utils.ProfileStore;
+import com.yuegchat.app.utils.QRCodeGenerator;
+import com.yuegchat.app.utils.QRIntent;
+import com.yuegchat.app.utils.SessionManager;
 
 /**
- * 全局二维码中心：加好友码、扫码登录码、付款码、自定义文本码、扫码入口统一收口。
+ * 全局二维码中心（1.0.30 UI 优化）：
+ * 预览卡 / 校验状态 / 内容摘要 / 双按钮操作 / 类型切换 chip 网格 / 扫码入口，一次看全。
  * 全部内容本地生成、不联网；付款码只是离线收款信息码，不产生真实支付。
  */
 public class QRCenterActivity extends BaseActivity {
 
     private LinearLayout qrBox;
-    private TextView caption, contentView, verifyView;
+    private TextView caption, contentView, verifyView, typeChip;
     private String account, currentContent = "", currentTitle = "";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
+        try { UiKit.applyImmersive(this); } catch (Throwable ignored) {}
         account = SessionManager.getInstance(this).getAccountId();
+
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         int p = UiKit.dp(this, 16);
-        box.setPadding(p, UiKit.dp(this, 24), p, UiKit.dp(this, 40));
+        box.setPadding(p, UiKit.dp(this, 20), p, UiKit.dp(this, 36));
         sv.addView(box, new ScrollView.LayoutParams(-1, -2));
         setContentView(sv);
 
@@ -45,76 +50,103 @@ public class QRCenterActivity extends BaseActivity {
                 "加好友 · 扫码登录 · 付款码 · 自定义内容，全部本地生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(QRCenterActivity.this); } }));
 
-        box.addView(UiKit.section(this, "我的二维码"));
+        // ---------- 预览卡 ----------
+        box.addView(UiKit.section(this, "二维码预览"));
         LinearLayout card = UiKit.card(this);
-        card.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 18));
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 14), UiKit.dp(this, 14), UiKit.dp(this, 16));
+
         qrBox = new LinearLayout(this);
         qrBox.setOrientation(LinearLayout.VERTICAL);
-        qrBox.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        card.addView(qrBox);
-        caption = UiKit.text(this, "", 14, UiKit.TEXT);
-        caption.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        caption.setPadding(0, UiKit.dp(this, 12), 0, 0);
-        card.addView(caption);
+        qrBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        qrBox.setBackground(UiKit.round(UiKit.C_FFFFFF, 16, this));
+        qrBox.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 10), UiKit.dp(this, 10), UiKit.dp(this, 8));
+        card.addView(qrBox, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        caption = UiKit.text(this, "", 15, UiKit.TEXT);
+        caption.setSingleLine(true);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
+        titleRow.addView(caption, clp);
+        typeChip = UiKit.text(this, "", 10, UiKit.accent(this));
+        typeChip.setBackground(UiKit.stroke(UiKit.accent(this), 1, 10, this));
+        typeChip.setPadding(UiKit.dp(this, 9), UiKit.dp(this, 4), UiKit.dp(this, 9), UiKit.dp(this, 4));
+        titleRow.addView(typeChip);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(-1, -2);
+        trlp.topMargin = UiKit.dp(this, 12);
+        card.addView(titleRow, trlp);
+
+        verifyView = UiKit.text(this, "", 11, UiKit.SUCCESS);
+        verifyView.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        card.addView(verifyView);
+
         contentView = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
-        contentView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        contentView.setMaxLines(2);
+        contentView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         contentView.setTextIsSelectable(true);
         contentView.setPadding(0, UiKit.dp(this, 6), 0, 0);
         card.addView(contentView);
-        verifyView = UiKit.text(this, "", 11, UiKit.SUCCESS);
-        verifyView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        verifyView.setPadding(0, UiKit.dp(this, 6), 0, 0);
-        card.addView(verifyView);
         box.addView(card);
 
-        TextView copy = UiKit.primaryButton(this, "复制二维码内容", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                UiKit.copy(QRCenterActivity.this, "二维码内容", currentContent);
-            }
+        // 双按钮并排，不再上下两块大渐变占满屏
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams brlp = new LinearLayout.LayoutParams(-1, -2);
+        brlp.topMargin = UiKit.dp(this, 10);
+        TextView copy = UiKit.primaryButton(this, "复制内容", new View.OnClickListener() {
+            @Override public void onClick(View v) { UiKit.copy(QRCenterActivity.this, "二维码内容", currentContent); }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
-        clp.topMargin = UiKit.dp(this, 10);
-        box.addView(copy, clp);
-
-        TextView save = UiKit.primaryButton(this, "保存二维码到相册", new View.OnClickListener() {
+        TextView save = UiKit.primaryButton(this, "保存 PNG", new View.OnClickListener() {
             @Override public void onClick(View v) { saveQr(); }
         });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-        slp.topMargin = UiKit.dp(this, 8);
-        box.addView(save, slp);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1f);
+        half.rightMargin = UiKit.dp(this, 5);
+        btnRow.addView(copy, half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        half2.leftMargin = UiKit.dp(this, 5);
+        btnRow.addView(save, half2);
+        box.addView(btnRow, brlp);
 
-        box.addView(UiKit.section(this, "二维码类型"));
-        typeRow(box, "▣ 加好友码", "微信/浏览器可显示文本，YUegChat 扫一扫直接添加",
-                com.yuegchat.app.utils.QRIntent.readableAdd(account,
-                        ProfileStore.displayName(this, account)));
-        typeRow(box, "⚿ 扫码登录码", "展示本机账号登录票据（本地版不联网验证）",
-                "YUEGCHAT:" + account + ":" + System.currentTimeMillis());
-        box.addView(UiKit.iconRow(this, "◈ 付款码", "打开收付款页，填写金额与备注生成离线码", "打开",
-                new View.OnClickListener() { @Override public void onClick(View v) {
-                    UiKit.go(QRCenterActivity.this, PayCodeActivity.class);
-                } }));
-        box.addView(UiKit.iconRow(this, "✎ 自定义文本码", "把任意文字生成标准 QR 码", "生成",
-                new View.OnClickListener() { @Override public void onClick(View v) { askCustom(); } }));
+        // ---------- 类型切换 ----------
+        box.addView(UiKit.section(this, "类型切换"));
+        final String add = QRIntent.readableAdd(account, ProfileStore.displayName(this, account));
+        final String login = "YUEGCHAT:" + account + ":" + System.currentTimeMillis();
+        final String invite = "yuegchat://add?account=" + account;
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        addChipRow(grid,
+                qrChip("加好友码", new View.OnClickListener() {
+                    @Override public void onClick(View v) { show("加好友码", add); } }),
+                qrChip("扫码登录码", new View.OnClickListener() {
+                    @Override public void onClick(View v) { show("扫码登录码", login); } }));
+        addChipRow(grid,
+                qrChip("邀请码", new View.OnClickListener() {
+                    @Override public void onClick(View v) { show("邀请码", invite); } }),
+                qrChip("群邀请码", new View.OnClickListener() {
+                    @Override public void onClick(View v) { showGroupInvite(); } }));
+        addChipRow(grid,
+                qrChip("付款码", new View.OnClickListener() {
+                    @Override public void onClick(View v) { UiKit.go(QRCenterActivity.this, PayCodeActivity.class); } }),
+                qrChip("自定义文本", new View.OnClickListener() {
+                    @Override public void onClick(View v) { askCustom(); } }));
+        box.addView(grid);
 
-        typeRow(box, "🔗 邀请码", "机读短码：对方用「扫一扫」识别后直接加好友",
-                "yuegchat://add?account=" + account);
-        box.addView(UiKit.iconRow(this, "群邀请码", "生成当前群列表首个群的可扫邀请码", "生成",
-                new View.OnClickListener() { @Override public void onClick(View v) { showGroupInvite(); } }));
-        box.addView(UiKit.iconRow(this, "保存 PNG 无损原图", "无中心 logo、4 模块静区、纯黑白整数倍模块", "保存",
-                new View.OnClickListener() { @Override public void onClick(View v) { saveQr(); } }));
-
+        // ---------- 扫码与登录 ----------
         box.addView(UiKit.section(this, "扫码与登录"));
         box.addView(UiKit.iconRow(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("auto_scan", true);
-                    com.yuegchat.app.core.Router.start(QRCenterActivity.this, i);
+                    Router.start(QRCenterActivity.this, i);
                 } }));
-        box.addView(UiKit.iconRow(this, "从相册识别二维码", "选择二维码图片用内置解码器识别", "打开",
+        box.addView(UiKit.iconRow(this, "从相册识别二维码", "选择图片用内置解码器识别", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
                     i.putExtra("pick_gallery", true);
-                    com.yuegchat.app.core.Router.start(QRCenterActivity.this, i);
+                    Router.start(QRCenterActivity.this, i);
                 } }));
         box.addView(UiKit.iconRow(this, "加密会话密钥", "生成/导入端到端加密通话密钥", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -128,17 +160,41 @@ public class QRCenterActivity extends BaseActivity {
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
                 "· ZXing 标准 QR Code（UTF-8 / M 级纠错 / 4 模块静区 / 纯黑白），任意扫码器可识别\n"
-              + "· 微信/浏览器扫出的是中文可读文本，属正常；要执行加好友/入群动作请用本 App「扫一扫」\n"
-              + "· 无中心 logo 遮挡，生成后自动做标准解码器往返校验，保存为 PNG 无损原图\n"
-              + "· 付款码仅编码「账号 + 金额 + 备注」文本，不联网、不结算、不涉及真实资金\n"
-              + "· 扫码登录码在本地版只用于展示与加好友，不连接任何登录后端",
+              + "· 微信/浏览器扫出中文可读文本属正常；执行加好友/入群请用本 App「扫一扫」\n"
+              + "· 无中心 logo 遮挡，生成后自动标准解码器往返校验，保存为 PNG 无损原图\n"
+              + "· 付款码仅编码文本，不联网、不结算；扫码登录码本地版不连后端",
                 11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
         nlp.topMargin = UiKit.dp(this, 14);
         box.addView(note, nlp);
 
-        show("加好友码", com.yuegchat.app.utils.QRIntent.readableAdd(account,
-                ProfileStore.displayName(this, account)));
+        show("加好友码", add);
+    }
+
+    /** 统一类型 chip：描边胶囊 + 主题色文字 + 按压反馈 */
+    private TextView qrChip(String label, View.OnClickListener click) {
+        TextView t = UiKit.text(this, label, 13, UiKit.accent(this));
+        t.setBackground(UiKit.stroke(UiKit.accent(this), 1, 12, this));
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 11), UiKit.dp(this, 10), UiKit.dp(this, 11));
+        t.setOnClickListener(click);
+        UiKit.press(t);
+        return t;
+    }
+
+    private void addChipRow(LinearLayout grid, TextView a, TextView b) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.rightMargin = UiKit.dp(this, 5);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp2.leftMargin = UiKit.dp(this, 5);
+        r.addView(a, lp); r.addView(b, lp2);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = UiKit.dp(this, 8);
+        grid.addView(r, rlp);
     }
 
     /** 保存当前二维码到系统相册：PNG 无损（旧版 insertImage 写 JPEG，压缩伪影会降低扫码率） */
@@ -168,7 +224,7 @@ public class QRCenterActivity extends BaseActivity {
     /** 群邀请码：取本机首个群；没有则提示先建群 */
     private void showGroupInvite() {
         try {
-            android.database.Cursor c = DataHubForGroups(this);
+            android.database.Cursor c = DataHub.get(this).groups();
             String gid = "";
             if (c != null && c.moveToFirst()) {
                 int i = c.getColumnIndex("group_id");
@@ -180,19 +236,8 @@ public class QRCenterActivity extends BaseActivity {
                 UiKit.toast(this, "本机还没有群，请先在消息页创建本地群聊");
                 return;
             }
-            show("群邀请码", com.yuegchat.app.utils.QRIntent.readableGroup(gid));
+            show("群邀请码", QRIntent.readableGroup(gid));
         } catch (Throwable t) { UiKit.toast(this, "读取群列表失败"); }
-    }
-
-    private static android.database.Cursor DataHubForGroups(android.content.Context c) {
-        return com.yuegchat.app.data.DataHub.get(c).groups();
-    }
-
-    private void typeRow(LinearLayout box, String title, String sub, final String content) {
-        box.addView(UiKit.iconRow(this, title, sub, "显示",
-                new View.OnClickListener() { @Override public void onClick(View v) {
-                    show(title.replaceAll("^[^ ]+ ", ""), content);
-                } }));
     }
 
     private void show(String title, String content) {
@@ -200,10 +245,9 @@ public class QRCenterActivity extends BaseActivity {
         currentTitle = title;
         qrBox.removeAllViews();
         try {
-            int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.72);
+            int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
             Bitmap bmp = QRCodeGenerator.generateQRCode(content, size);
             if (bmp == null) throw new IllegalStateException("编码器返回空");
-            // 生成后立即用标准解码器往返校验，把「能不能扫」变成页面上的可见结论
             String back = QRCodeGenerator.decode(bmp);
             boolean ok = content.equals(back);
             verifyView.setText(ok ? "✔ 标准解码器校验通过 · 任意扫码器可识别"
@@ -212,14 +256,12 @@ public class QRCenterActivity extends BaseActivity {
             ImageView iv = new ImageView(this);
             iv.setImageBitmap(bmp);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
-            iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
-            qrBox.addView(iv);
+            qrBox.addView(iv, new LinearLayout.LayoutParams(size, size));
             TextView meta = UiKit.text(this,
                     "版本自适应 · M 级纠错 · 4 模块静区 · " + bmp.getWidth() + "×" + bmp.getHeight()
-                            + " px 纯黑白", 10, UiKit.TEXT_MUTED);
-            meta.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            meta.setPadding(0, UiKit.dp(this, 8), 0, 0);
+                            + " px 纯黑白", 10, 0xFF5C6684);
+            meta.setGravity(Gravity.CENTER_HORIZONTAL);
+            meta.setPadding(0, UiKit.dp(this, 6), 0, 0);
             qrBox.addView(meta);
         } catch (Throwable t) {
             verifyView.setText("✘ 二维码生成失败：" + t.getClass().getSimpleName());
@@ -227,44 +269,18 @@ public class QRCenterActivity extends BaseActivity {
             qrBox.addView(UiKit.text(this, "二维码生成失败：" + t, 12, UiKit.DANGER));
         }
         caption.setText(title + " · " + ProfileStore.displayName(this, account));
+        typeChip.setText(currentTitle);
         contentView.setText(content);
-    }
-
-    private void askPayment() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 12), UiKit.dp(this, 20), 0);
-        final EditText amount = new EditText(this);
-        amount.setHint("金额（仅作文本，不产生支付）");
-        amount.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        amount.setTextColor(UiKit.TEXT);
-        amount.setHintTextColor(UiKit.TEXT_MUTED);
-        l.addView(amount);
-        final EditText note = new EditText(this);
-        note.setHint("备注（可选）");
-        note.setTextColor(UiKit.TEXT);
-        note.setHintTextColor(UiKit.TEXT_MUTED);
-        l.addView(note);
-        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("付款码（离线信息码）").setView(l)
-                .setPositiveButton("生成", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        String a = amount.getText().toString().trim();
-                        String n = note.getText().toString().trim().replaceAll("[:\\n]", " ");
-                        String content = "YUEGPAY:" + account + ":" + (a.isEmpty() ? "0" : a)
-                                + ":" + (n.isEmpty() ? "收款" : n) + ":" + System.currentTimeMillis();
-                        show("付款码（离线信息码）", content);
-                        UiKit.toast(QRCenterActivity.this, "已生成，仅编码文本不结算");
-                    }
-                }).setNegativeButton("取消", null).show();
     }
 
     private void askCustom() {
         final EditText e = new EditText(this);
         e.setHint("输入要编码的文字");
+        e.setInputType(InputType.TYPE_CLASS_TEXT);
         e.setTextColor(UiKit.TEXT);
         e.setHintTextColor(UiKit.TEXT_MUTED);
         e.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), 0);
-        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("自定义文本码").setView(e)
+        new CyberBuilder(this).setTitle("自定义文本码").setView(e)
                 .setPositiveButton("生成", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String s = e.getText().toString().trim();
@@ -273,5 +289,4 @@ public class QRCenterActivity extends BaseActivity {
                     }
                 }).setNegativeButton("取消", null).show();
     }
-
 }

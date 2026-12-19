@@ -26,7 +26,9 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
 
     @Override protected void onResume() {
         super.onResume();
-        try { UiKit.applyTheme(this); } catch (Throwable t) { AppLog.e("BaseActivity.resumeTheme", t); }
+        // 1.0.30：色板是全局静态的，主题切换由设置页显式 applyTheme + UiEngine.repaint 完成。
+        // 这里再调一次会重置图标缓存并触发全树重扫，返回页面时肉眼可见「闪一下」。
+        try { UiKit.applyThemeIfNeeded(this); } catch (Throwable t) { AppLog.e("BaseActivity.resumeTheme", t); }
     }
 
     @Override protected void onDestroy() {
