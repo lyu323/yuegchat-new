@@ -1614,7 +1614,7 @@ public class HomeActivity extends BaseActivity {
         et.setHintTextColor(UiKit.C_868FB8);
         et.setBackground(com.yuegchat.app.ui.UiKit.round(UiKit.C_1C2333, 10, this));
         et.setPadding(dp(12), dp(10), dp(12), dp(10));
-        com.yuegchat.app.ui.CyberDialog.custom(this, com.yuegchat.app.core.Icons.SEARCH,
+        com.yuegchat.app.ui.CyberDialog.custom3(this, com.yuegchat.app.core.Icons.SEARCH,
                 "搜索联系人", et, "搜索", new Runnable() {
                     @Override public void run() {
                         contactQuery = et.getText().toString().trim();
