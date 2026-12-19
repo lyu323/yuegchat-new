@@ -178,7 +178,8 @@ public class SettingsActivity extends BaseActivity {
         StringBuilder sb = new StringBuilder();
         sb.append("· 本机账号：").append(com.yuegchat.app.utils.SessionManager.getInstance(this).getAccountId()).append('\n');
         sb.append("· 传输层：").append(com.yuegchat.app.net.TransportHub.status(this)).append('\n');
-        sb.append("· 失败归因：").append(com.yuegchat.app.net.DeliveryTracker.diagnose(this));
+        sb.append("· 失败归因：").append(com.yuegchat.app.net.DeliveryTracker.reason(
+                com.yuegchat.app.net.DeliveryTracker.FAILED));
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         TextView tv = UiKit.text(this, sb.toString(), 12, UiKit.TEXT_SUB);
