@@ -169,7 +169,7 @@ public class HomeActivity extends BaseActivity {
     /** 崩溃日志就地查看 */
     private void showCrashLogInline() {
         try {
-            java.io.File f = new java.io.File(getFilesDir(), com.yuegchat.app.App.CRASH_FILE);
+            java.io.File f = new java.io.File(getFilesDir(), com.yuegchat.app.core.CrashLog.FILE);
             if (!f.exists()) { UiKit.toast(this, "没有历史崩溃日志"); return; }
             java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
             StringBuilder sb = new StringBuilder(); String line;

@@ -199,7 +199,7 @@ public class SelfCheckActivity extends BaseActivity {
                     UiKit.notificationGranted(SelfCheckActivity.this) ? "已授权" : "Android 13+ 未授权，消息通知不会弹出");
         }});
         safe("crashlog", new Runnable() { @Override public void run() {
-            boolean exists = new java.io.File(getFilesDir(), com.yuegchat.app.App.CRASH_FILE).exists();
+            boolean exists = new java.io.File(getFilesDir(), com.yuegchat.app.core.CrashLog.FILE).exists();
             check("崩溃日志", true, exists ? "存在历史堆栈，可在工具箱查看/清空" : "无历史崩溃堆栈");
         }});
     }
