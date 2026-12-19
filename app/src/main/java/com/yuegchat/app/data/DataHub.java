@@ -109,6 +109,7 @@ public final class DataHub {
                 db.addFriendRequest(me(), from, name, displayName(me()));
             String store = secure ? text : MessageCodec.encode(text);
             db.insertMessage(from, me(), store, System.currentTimeMillis(), 1);
+            try { com.yuegchat.app.utils.ChatStore.get(ctx).addUnread(from); } catch (Throwable ignored) {}
             RefreshBus.emit(RefreshBus.MESSAGE);
             if (secure) RefreshBus.emit(RefreshBus.SECURE);
             else RefreshBus.emit(RefreshBus.FRIEND);

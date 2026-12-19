@@ -327,3 +327,9 @@ ChatActivity、HomeActivity、群聊/话题/文件/收藏/加密会话页均改�
 - **代码优化**：`DeliveryTracker` 状态表独立封顶（Rust 去重生效时 STATE 曾无限增长）；`CyberDialog` 按钮引用用 WeakHashMap 不泄漏 Activity。
 - **算法算力**：Rust 核心新增 `metrics.rs`（64 槽环形滑动窗口 + EWMA 投递延迟，O(1) 记录）；JNI 导出 20→22，`TransportHub.deliver` 记录每次投递结果/耗时，「通信中心」状态矩阵展示统计；纯 Rust 自检 22→24 项。
 - **后端带网站**：`backend/` 升级为「局域网消息中心」——`web/index.html|style.css|app.js` 霓虹暗色管理站点（概览卡片、canvas 实时速率图、在线设备、消息流、发送控制台、日志、TTL 配置，2 秒轮询，移动端自适应）；`server.py` 增加静态站点服务与 `/api/stats|/api/log|/api/send|/api/config|/api/clear`，原 HTTP/TCP 协议全兼容；`server.rs` 用 `include_str!` 把网站编进单文件二进制并对齐扩展接口；`test_backend.py` 19 项自检（含网站 3 项）本地与 CI 全通过。密文依旧原样透传不解密。
+
+## 1.0.21-ui · 钱包 / 会员 / 聊天增强 / 云端数据后端
+- **钱包系统**：数据库 v4 新增 `wallet_accounts` / `wallet_bills`；`WalletStore`（long 分存储、事务流水、余额不为负、单号幂等、充值/转账/消费/收款/奖励、积分、账单、`YUEGPAY` 码严格解析）；`WalletActivity` 钱包中心（余额大卡、4 宫格、账单明细、累计收支），`PayCodeActivity` 保留为收款码子页。
+- **会员系统**：`member_state` / `member_orders`；`MemberStore`（8 级经验、每日签到双倍、积分兑换 3 档套餐、惰性过期、权益矩阵、开通记录）；`MemberCenterActivity` 重写为 VIP 卡 + 经验条 + 签到 + 套餐 + 权益 + 记录 + 装扮 + 数据入口。全程无真实扣费。
+- **聊天系统（QQ/微信式）**：`ChatStore` + `message_meta`/`chat_settings` —— 草稿、置顶、免打扰、未读数、消息状态（发送中/已发送/已送达/已读）、2 分钟内撤回、引用回复、表情回应、长按消息菜单；`ChatActivity` 接入全部交互，`DataHub.incoming` 联动未读。不改 `messages` 表，历史数据零迁移。
+- **云端数据后端**：`CloudSync` 客户端 + `backend/cloud_server.py`（47834，带网站 `cloud_web/`）+ `test_cloud.py` 16 项自检；快照含钱包/会员/装扮/会话设置，默认不含聊天明文，服务端原样存储不解密；App「云端数据」页可配置地址、上传、按快照恢复。「云端数据」路由从会员中心改为独立 `CLOUD`(25)。

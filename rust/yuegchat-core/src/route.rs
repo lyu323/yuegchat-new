@@ -26,6 +26,7 @@ pub const POST_MOMENT: i32 = 21;
 pub const TOPIC: i32 = 22;
 pub const GROUP_CHAT: i32 = 23;
 pub const LOGOUT: i32 = 24;
+pub const CLOUD: i32 = 25;
 
 pub fn route_of(label: &str) -> i32 {
     let s = label.trim();
@@ -36,9 +37,10 @@ pub fn route_of(label: &str) -> i32 {
         "近场通信" | "近场" => NEARBY,
         "相册" | "收藏" | "相册与收藏" | "我的相册" | "我的收藏" => COLLECTION,
         "文件" | "传文件" | "文件中心" => FILE,
-        "钱包" | "收付款" | "付款码" => PAY,
+        "钱包" | "收付款" | "付款码" | "钱包中心" | "账户余额" | "账单明细" => PAY,
         "会员中心" | "VIP会员" | "个性装扮" | "专属装扮" | "装扮" | "会员"
-            | "云端装扮" | "开通会员" | "云端数据" => MEMBER,
+            | "云端装扮" | "开通会员" => MEMBER,
+        "云端数据" | "云同步" | "云端备份" => CLOUD,
         "设置中心" | "设置" | "系统设置" => SETTINGS,
         "账号安全" | "安全设置" => ACCOUNT_SETTINGS,
         "加密通话" | "加密会话密钥" => SECURE,
@@ -72,11 +74,15 @@ mod tests {
         assert_eq!(route_of("我的相册"), COLLECTION);
         assert_eq!(route_of("系统设置"), SETTINGS);
         assert_eq!(route_of("钱包"), PAY);
+        assert_eq!(route_of("云端数据"), CLOUD);
+        assert_eq!(route_of("账单明细"), PAY);
     }
 
     #[test]
     fn no_false_positive() {
         assert_eq!(route_of("钱包"), PAY);
+        assert_eq!(route_of("云端数据"), CLOUD);
+        assert_eq!(route_of("账单明细"), PAY);
         assert_eq!(route_of("会员中心"), MEMBER);
         assert_eq!(route_of("个性装扮"), MEMBER);
         assert_eq!(route_of("相册"), COLLECTION);

@@ -20,7 +20,7 @@ public final class Nav {
             ACCOUNT_SETTINGS = 10, SECURE = 11, GROUP = 12, SCAN = 13,
             ADD_FRIEND = 14, INVITE = 15, BACKUP = 16, EDIT_PROFILE = 17,
             PROFILE = 18, SELFCHECK = 19, QR_LOGIN = 20, POST_MOMENT = 21,
-            TOPIC = 22, GROUP_CHAT = 23, LOGOUT = 24;
+            TOPIC = 22, GROUP_CHAT = 23, LOGOUT = 24, CLOUD = 25;
 
     private Nav() {}
 
@@ -36,7 +36,7 @@ public final class Nav {
             case NEARBY: return com.yuegchat.app.ui.NearbyActivity.class;
             case COLLECTION: return com.yuegchat.app.ui.CollectionActivity.class;
             case FILE: return com.yuegchat.app.ui.FileTransferActivity.class;
-            case PAY: return com.yuegchat.app.ui.PayCodeActivity.class;
+            case PAY: return com.yuegchat.app.ui.WalletActivity.class;
             case MEMBER: return com.yuegchat.app.ui.MemberCenterActivity.class;
             case SETTINGS: return com.yuegchat.app.ui.SettingsActivity.class;
             case ACCOUNT_SETTINGS: return com.yuegchat.app.activities.AccountSettingsActivity.class;
@@ -53,6 +53,7 @@ public final class Nav {
             case POST_MOMENT: return com.yuegchat.app.activities.PostMomentActivity.class;
             case TOPIC: return com.yuegchat.app.ui.CommunityTopicActivity.class;
             case GROUP_CHAT: return com.yuegchat.app.ui.GroupChatActivity.class;
+            case CLOUD: return com.yuegchat.app.ui.CloudDataActivity.class;
             default: return null;
         }
     }

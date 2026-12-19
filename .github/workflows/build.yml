@@ -52,6 +52,8 @@ jobs:
           rustc -O ../../backend/server.rs -o /tmp/yuegchat-backend-rs && echo "backend/server.rs 编译通过"
           echo "== 后端网站与接口自检 =="
           python3 ../../backend/test_backend.py
+          echo "== 云端数据后端自检（含网站） =="
+          python3 ../../backend/test_cloud.py
           } 2>&1 | tee rust-build.log
 
       - name: 从源码编译全新 APK
@@ -87,7 +89,7 @@ jobs:
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
                     b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
                     b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
-                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.20-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', '我的资料'.encode(), '系统设置'.encode()]:
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.21-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', '我的资料'.encode(), '系统设置'.encode()]:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',

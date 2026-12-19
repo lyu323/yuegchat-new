@@ -54,3 +54,19 @@ rustc -O server.rs -o yuegchat-backend && ./yuegchat-backend
 - `YGE1:` 信封、`YG2:` 本地认证密文、`SECURE2:`/`SECURE1:` 端到端密文一律**原样转发不解密**，后端只按 `msgId` 去重、按 `to` 路由、按 TTL 清理；日志只记前缀与长度，网站消息流同样只显示密文标签。
 - 默认局域网免鉴权；`--token` 启用简单鉴权。离线队列 Python 版用 SQLite、Rust 版用 jsonl 持久化。
 - 不含公网穿透、TLS、云账号、推送、支付、实时音视频信令；如需跨网使用，请置于内网 / VPN / 反向代理之后。
+
+## 云端数据后端（1.0.21 新增，带网站）
+| 文件 | 说明 |
+|---|---|
+| `cloud_server.py` | 云端数据服务（默认端口 **47834**，零依赖）：快照上传/校验/历史/取回/下载/删除/注册设备/配置/日志，SQLite 持久化，每账号保留 N 份 |
+| `cloud_web/index.html\|style.css\|app.js` | 云端管理站点：同步账号、快照列表、详情预览、下载/删除、近 7 日趋势、配置、日志（3 秒轮询、霓虹暗色、移动端自适应） |
+| `test_cloud.py` | 16 项自检（网站 3 项 + 上传/坏校验拒收/保留策略/取回/下载/删除/配置/日志） |
+
+```bash
+python3 cloud_server.py                      # 浏览器 http://本机IP:47834/
+python3 cloud_server.py --token mytoken --max-snapshots 20
+python3 test_cloud.py
+```
+App 对接：「云端数据」页把地址填为 `本机IP:47834`（启用 token 时填令牌），点「上传备份」生成快照、「下载恢复」按最新快照合并回本机；管理站点可预览/下载/删除快照。
+
+快照结构由 `CloudSync.snapshot()` 生成：`profile` / `appearance` / `wallet`（余额、积分、账单）/ `member`（等级、经验、VIP）/ `chatSettings`（置顶、免打扰、草稿）/ 可选 `messages`（默认关闭，编码后的消息内容）。服务端**整包原样存储**，不解析业务字段、不解密密文，只校验 checksum 格式并自算 sha256 保证存储完整性。恢复是合并语义：不覆盖账号身份与已有消息。

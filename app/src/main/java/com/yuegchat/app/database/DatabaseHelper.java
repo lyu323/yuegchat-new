@@ -30,7 +30,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_VERIFY_EMAIL = "email";
     public static final String COL_VERIFY_TIME = "verify_time";
     private static final String DB_NAME = "yuegchat.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
     public static final String TABLE_FRIENDS = "friends";
     public static final String TABLE_MESSAGES = "messages";
     public static final String TABLE_MOMENTS = "moments";
@@ -63,6 +63,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         sQLiteDatabase.execSQL("CREATE TABLE moment_comments (comment_id INTEGER PRIMARY KEY AUTOINCREMENT, moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, content TEXT NOT NULL, timestamp INTEGER NOT NULL)");
         sQLiteDatabase.execSQL("CREATE TABLE moment_likes (moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(moment_id, user_id))");
         createV3Tables(sQLiteDatabase);
+        createV4Tables(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -72,6 +73,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             sQLiteDatabase.execSQL("CREATE TABLE IF NOT EXISTS moment_likes (moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(moment_id, user_id))");
         }
         if (i < 3) createV3Tables(sQLiteDatabase);
+        if (i < 4) createV4Tables(sQLiteDatabase);
     }
 
     private void createV3Tables(SQLiteDatabase db) {
@@ -80,6 +82,36 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE IF NOT EXISTS group_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id TEXT, sender_id TEXT, content TEXT, timestamp INTEGER)");
         db.execSQL("CREATE TABLE IF NOT EXISTS topics (topic_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, creator TEXT, timestamp INTEGER)");
         db.execSQL("CREATE TABLE IF NOT EXISTS file_records (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, path TEXT, size INTEGER, timestamp INTEGER)");
+    }
+
+    /** v4：钱包 / 会员 / 消息状态 / 会话设置 / 云同步元数据 */
+    private void createV4Tables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS wallet_accounts ("
+                + "account TEXT PRIMARY KEY, balance INTEGER DEFAULT 0, points INTEGER DEFAULT 0,"
+                + " total_in INTEGER DEFAULT 0, total_out INTEGER DEFAULT 0,"
+                + " created_at INTEGER, updated_at INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS wallet_bills ("
+                + "bill_id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT, trade_no TEXT UNIQUE,"
+                + " kind TEXT, amount INTEGER, balance_after INTEGER, peer TEXT DEFAULT '',"
+                + " note TEXT DEFAULT '', channel TEXT DEFAULT '本地', ts INTEGER, status TEXT DEFAULT '完成')");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_bill_account ON wallet_bills(account, ts)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS member_state ("
+                + "account TEXT PRIMARY KEY, level INTEGER DEFAULT 1, exp INTEGER DEFAULT 0,"
+                + " vip_type TEXT DEFAULT '普通用户', expire_at INTEGER DEFAULT 0,"
+                + " auto_renew INTEGER DEFAULT 0, opened_at INTEGER DEFAULT 0, last_sign INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS member_orders ("
+                + "order_id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT, plan TEXT,"
+                + " days INTEGER, cost_points INTEGER, ts INTEGER, trade_no TEXT, status TEXT DEFAULT '完成')");
+        db.execSQL("CREATE TABLE IF NOT EXISTS message_meta ("
+                + "row_id INTEGER PRIMARY KEY, msg_id TEXT DEFAULT '', state INTEGER DEFAULT 0,"
+                + " recalled INTEGER DEFAULT 0, reply_to TEXT DEFAULT '', reactions TEXT DEFAULT '',"
+                + " updated_at INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS chat_settings ("
+                + "peer TEXT PRIMARY KEY, pinned INTEGER DEFAULT 0, muted INTEGER DEFAULT 0,"
+                + " draft TEXT DEFAULT '', unread INTEGER DEFAULT 0, last_read INTEGER DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS cloud_sync_state ("
+                + "account TEXT PRIMARY KEY, last_backup_at INTEGER DEFAULT 0,"
+                + " last_restore_at INTEGER DEFAULT 0, device TEXT DEFAULT '', snapshot_count INTEGER DEFAULT 0)");
     }
 
     /**

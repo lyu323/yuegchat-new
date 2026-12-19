@@ -48,6 +48,9 @@ public class ChatActivity extends BaseActivity {
     private int myTextColor = UiKit.C_0A0E17;
     private int friendBubbleColor = UiKit.C_2A2F3D;
     private int friendTextColor = -1;
+    private com.yuegchat.app.utils.ChatStore chat;
+    private String pendingQuote = "";
+    private TextView replyHint;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -55,6 +58,7 @@ public class ChatActivity extends BaseActivity {
         UiKit.applyImmersive(this);
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         this.hub = DataHub.get(this);
+        this.chat = com.yuegchat.app.utils.ChatStore.get(this);
         this.friendId = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_ID);
         this.friendName = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_NAME);
         if (this.friendId == null) {
@@ -75,6 +79,9 @@ public class ChatActivity extends BaseActivity {
         this.scrollView.addView(this.msgLayout);
         linearLayout.addView(this.scrollView, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         buildInputBar(linearLayout);
+        chat.clearUnread(friendId);
+        String draft = chat.draft(friendId);
+        if (draft != null && !draft.isEmpty() && this.input != null) this.input.setText(draft);
         loadMessages();
         this.refreshHandler.postDelayed(new Runnable() { // from class: com.yuegchat.app.activities.ChatActivity.1
             @Override // java.lang.Runnable
@@ -245,6 +252,17 @@ public class ChatActivity extends BaseActivity {
             }
         });
         linearLayout2.addView(textView2);
+        // 引用回复提示条：QQ/微信式「回复 xxx」状态
+        replyHint = new TextView(this);
+        replyHint.setTextColor(UiKit.C_00E5FF);
+        replyHint.setTextSize(11.0f);
+        replyHint.setPadding(dp(14), dp(6), dp(14), dp(6));
+        replyHint.setBackgroundColor(UiKit.C_141A26);
+        replyHint.setVisibility(View.GONE);
+        replyHint.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { clearQuote(); }
+        });
+        linearLayout.addView(replyHint);
         linearLayout.addView(linearLayout2);
     }
 
@@ -269,6 +287,8 @@ public class ChatActivity extends BaseActivity {
 
     @Override // androidx.appcompat.app.AppCompatActivity, androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onDestroy() {
+        try { if (chat != null && input != null && friendId != null)
+            chat.saveDraft(friendId, input.getText().toString()); } catch (Throwable ignored) {}
         super.onDestroy();
         this.refreshHandler.removeCallbacksAndMessages(null);
     }
@@ -287,14 +307,17 @@ public class ChatActivity extends BaseActivity {
                 String sender = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String stored = messages.getString(messages.getColumnIndex("content"));
                 long ts = messages.getLong(messages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
+                long rowId = -1;
+                try { rowId = messages.getLong(messages.getColumnIndex("id")); } catch (Throwable ignored) {}
                 String date = new SimpleDateFormat("MM月dd日", Locale.getDefault()).format(new Date(ts));
                 if (!date.equals(lastDate)) { addDateDivider(date); lastDate = date; }
                 boolean mine = sender != null && sender.equals(this.currentAccount);
+                boolean recalled = rowId >= 0 && chat.recalled(rowId);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
-                String text = hub.decode(stored, friendId);
+                String text = recalled ? "消息已撤回" : hub.decode(stored, friendId);
                 if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
                 else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
-                else addBubble(mine, text, ts);
+                else addBubble(mine, text, ts, rowId, recalled);
             }
         } catch (Throwable t) {
             com.yuegchat.app.core.AppLog.e("ChatActivity.loadMessages", t);
@@ -328,7 +351,7 @@ public class ChatActivity extends BaseActivity {
         this.msgLayout.addView(textView, layoutParams);
     }
 
-    private void addBubble(boolean z, String str, long j) {
+    private void addBubble(boolean z, String str, long j, final long rowId, boolean recalled) {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
         int i = GravityCompat.END;
@@ -351,13 +374,27 @@ public class ChatActivity extends BaseActivity {
         textView.setTextColor(z ? UiKit.C_FFFFFF : this.friendTextColor);
         textView.setTextSize(14.0f);
         textView.setTextIsSelectable(true);
+        if (recalled) textView.setTextColor(UiKit.C_868FB8);
         textView.setPadding(dp(14), dp(10), dp(14), dp(10));
+        // 长按消息：复制 / 引用 / 撤回 / 表情回应 / 删除（QQ 微信式交互）
+        if (rowId >= 0) textView.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showBubbleMenu(rowId, z, str, j);
+                return true;
+            }
+        });
         textView.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.72d));
         if (z) textView.setBackground(UiKit.gradient(UiKit.accent(this), UiKit.BLUE, 16, this));
         else textView.setBackgroundResource(com.yuegchat.app.R.drawable.bubble_peer);
         linearLayout2.addView(textView);
         TextView textView2 = new TextView(this);
-        textView2.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(j)));
+        String stamp = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(j));
+        if (rowId >= 0) {
+            if (z && !recalled) stamp += " · " + chat.stateText(rowId);
+            String react = chat.reactions(rowId);
+            if (react != null && !react.isEmpty()) stamp += "  " + react.replace(",", " ");
+        }
+        textView2.setText(stamp);
         textView2.setTextColor(UiKit.C_44FFFFFF);
         textView2.setTextSize(10.0f);
         if (!z) {
@@ -420,7 +457,9 @@ public class ChatActivity extends BaseActivity {
         if (type == com.yuegchat.app.core.RefreshBus.MESSAGE
                 || type == com.yuegchat.app.core.RefreshBus.SECURE
                 || type == com.yuegchat.app.core.RefreshBus.ALL) {
-            try { if (alive()) loadMessages(); } catch (Throwable ignored) {}
+            try {
+                if (alive()) { chat.clearUnread(friendId); loadMessages(); }
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -430,7 +469,14 @@ public class ChatActivity extends BaseActivity {
             return;
         }
         try {
-            hub.send(this.friendId, trim);
+            String body = com.yuegchat.app.utils.ChatStore.quoteText(pendingQuote, trim);
+            long rowId = hub.send(this.friendId, body);
+            if (rowId >= 0) {
+                chat.markState(rowId, com.yuegchat.app.utils.ChatStore.STATE_SENT);
+                if (!pendingQuote.isEmpty()) chat.setReplyTo(rowId, pendingQuote);
+            }
+            clearQuote();
+            chat.saveDraft(this.friendId, "");
             this.input.setText("");
             loadMessages();
         } catch (Exception unused) {
@@ -472,13 +518,70 @@ public class ChatActivity extends BaseActivity {
         }
     }
 
+    /** 清除引用回复状态 */
+    private void clearQuote() {
+        pendingQuote = "";
+        if (replyHint != null) replyHint.setVisibility(View.GONE);
+    }
+
+    /** 长按消息菜单：复制 / 引用 / 撤回 / 表情回应 / 删除本机记录 */
+    private void showBubbleMenu(final long rowId, final boolean mine, final String text, final long ts) {
+        java.util.List<String> items = new java.util.ArrayList<String>();
+        items.add("⧉ 复制内容");
+        items.add("↩ 引用回复");
+        if (mine && System.currentTimeMillis() - ts <= 120000L) items.add("↶ 撤回消息");
+        items.add("❤️ 表情回应");
+        items.add("👍 表情回应");
+        items.add("😂 表情回应");
+        items.add("🗑 删除本机记录");
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("消息操作")
+                .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String label = items.get(w);
+                        if (label.contains("复制")) UiKit.copy(ChatActivity.this, "消息", text);
+                        else if (label.contains("引用")) {
+                            pendingQuote = text.length() > 60 ? text.substring(0, 60) + "…" : text;
+                            if (replyHint != null) {
+                                replyHint.setText("↩ 回复：「" + pendingQuote + "」  （点击取消）");
+                                replyHint.setVisibility(View.VISIBLE);
+                            }
+                        } else if (label.contains("撤回")) {
+                            UiKit.toast(ChatActivity.this, chat.recall(rowId, currentAccount, currentAccount)
+                                    ? "已撤回" : "只能撤回 2 分钟内自己发的消息");
+                            loadMessages();
+                        } else if (label.contains("表情")) {
+                            String emoji = label.contains("❤️") ? "❤️" : (label.contains("👍") ? "👍" : "😂");
+                            chat.toggleReaction(rowId, emoji);
+                            loadMessages();
+                        } else if (label.contains("删除")) {
+                            try {
+                                android.database.sqlite.SQLiteDatabase db =
+                                        DatabaseHelper.getInstance(ChatActivity.this).getWritableDatabase();
+                                db.delete("messages", "id=?", new String[]{String.valueOf(rowId)});
+                                db.delete("message_meta", "row_id=?", new String[]{String.valueOf(rowId)});
+                                UiKit.toast(ChatActivity.this, "已删除本机记录");
+                                loadMessages();
+                            } catch (Throwable t) { UiKit.toast(ChatActivity.this, "删除失败"); }
+                        }
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
     /** 会话管理：清空当前会话 / 查看对方资料 */
     private void showChatMenu() {
         new com.yuegchat.app.ui.CyberBuilder(this).setTitle("会话管理")
-                .setItems(new String[]{"🧹 清空当前会话", "👤 查看对方资料"},
+                .setItems(new String[]{"📌 " + (chat.pinned(friendId) ? "取消置顶" : "置顶会话"),
+                                       "🔕 " + (chat.muted(friendId) ? "关闭免打扰" : "消息免打扰"),
+                                       "🧹 清空当前会话", "👤 查看对方资料", "☁ 云端数据"},
                         new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) {
-                                if (w == 0) confirmClear(); else showFriendProfile();
+                                if (w == 0) { chat.setPinned(friendId, !chat.pinned(friendId));
+                                    UiKit.toast(ChatActivity.this, chat.pinned(friendId) ? "已置顶" : "已取消置顶"); }
+                                else if (w == 1) { chat.setMuted(friendId, !chat.muted(friendId));
+                                    UiKit.toast(ChatActivity.this, chat.muted(friendId) ? "已开启免打扰" : "已关闭免打扰"); }
+                                else if (w == 2) confirmClear();
+                                else if (w == 3) showFriendProfile();
+                                else com.yuegchat.app.core.Nav.go(ChatActivity.this, "云端数据");
                             }
                         }).setNegativeButton("取消", null).show();
     }

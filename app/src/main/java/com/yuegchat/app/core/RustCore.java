@@ -92,10 +92,12 @@ public final class RustCore {
         if (s.equals("相册") || s.equals("收藏") || s.equals("相册与收藏")
                 || s.equals("我的相册") || s.equals("我的收藏")) return 5;
         if (s.equals("文件") || s.equals("传文件") || s.equals("文件中心")) return 6;
-        if (s.equals("钱包") || s.equals("收付款") || s.equals("付款码")) return 7;
+        if (s.equals("钱包") || s.equals("收付款") || s.equals("付款码")
+                || s.equals("钱包中心") || s.equals("账户余额") || s.equals("账单明细")) return 7;
         if (s.equals("会员中心") || s.equals("VIP会员") || s.equals("个性装扮") || s.equals("专属装扮")
                 || s.equals("装扮") || s.equals("会员") || s.equals("云端装扮")
-                || s.equals("开通会员") || s.equals("云端数据")) return 8;
+                || s.equals("开通会员")) return 8;
+        if (s.equals("云端数据") || s.equals("云同步") || s.equals("云端备份")) return 25;
         if (s.equals("设置中心") || s.equals("设置") || s.equals("系统设置")) return 9;
         if (s.equals("账号安全") || s.equals("安全设置")) return 10;
         if (s.equals("加密通话") || s.equals("加密会话密钥")) return 11;
