@@ -153,3 +153,30 @@ CI 自动编译并提交 `YUegChat-全新版.apk`。
   近场消息也发本地通知；聊天页头栏新增 ⋮ 会话管理（清空当前会话 / 查看资料）；
   NetworkActivity/NearbyActivity/WirelessActivity/ShizukuActivity 补生命周期守卫
   与 Handler 清理；工具箱关于卡片显示版本号。
+
+## 1.0.9-ui ＋菜单专项：真实功能落地与加密通话
+- **根因：硬编码资源 ID 错位**。旧版 `m81x1f01f504` 沿用反编译的十进制 ID
+  （如 2131230859），与当前工程重新生成的 `R.id` 完全对不上（实测 create_group 为
+  0x7f080079，旧值 0x7f08008b），除「设置中心」外 9 项点击都落到 silent return →
+  「点了没效果」。全部改为符号 ID / 统一动作分发，并用暗色主题自定义弹窗替换系统白底
+  PopupMenu，每项带功能说明。
+- **错跳收口**：创建社区话题不再跳「发布动态」→ CommunityTopicActivity；收付款不再跳
+  二维码中心 → PayCodeActivity；传文件不再跳联网服务 → FileTransferActivity；
+  加密通话不再弹「不可用」→ SecureCallActivity；分享邀请不再只弹 chooser → InviteActivity；
+  创建群聊不再只弹说明 → GroupCenterActivity；文件中心/相册/收藏不再空壳 → 独立页面。
+- **本地群聊**：DB v3 新增 chat_groups / group_members / group_messages / topics /
+  file_records 表；创建群（勾选好友）、按群号加入、群会话收发、成员查看，消息统一加密落库。
+- **社区话题**：创建/浏览本地话题，社区页加 # 话题入口；与个人动态彻底分开。
+- **二维码**：扫一扫打开即自动启动内置相机；新增「从相册识别二维码」（ZXing
+  RGBLuminanceSource）、保存二维码到相册、邀请码类型、超长内容截断提示、
+  加密会话密钥二维码（YUEGSEC:对端:密钥）扫码导入。
+- **加密通话/加密信息加强**：SecureSession 按对端保存 32 字节会话密钥 + SHA-256 指纹；
+  CryptoUtils.encryptMessage/decryptMessage 做 AES-256-CBC 端到端加密；密文以
+  `SECURE1:` 前缀落 messages 表，MessageCodec.decode(stored, peer) 解密，聊天页、
+  消息列表以 🔐 显示；可经联网服务只投递密文（服务端不保存密钥）；
+  聊天页 📞/📹 统一打开加密会话，不再是「本地版不可用」空壳。
+- **Shizuku 再优化**：新增用户主动触发的「只读通道自检」（执行一次 id，默认不自动 fork）、
+  打开 Shizuku App、复制完整诊断、终端入口；状态区补只读自检说明；
+  Shizuku 终端支持 new_session 清屏新建会话；仍无 su 通道 / 测试 shell / 系统状态改写命令。
+- **其他**：本地相册与收藏页（图片缩略图、文字收藏增删）、工具箱/我的页/抽屉补新入口、
+  版本号 1.0.9-ui / versionCode 11。

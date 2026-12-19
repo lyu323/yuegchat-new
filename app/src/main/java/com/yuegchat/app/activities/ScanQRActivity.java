@@ -5,7 +5,16 @@ import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.Result;
+import com.google.zxing.common.HybridBinarizer;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -26,6 +35,7 @@ import com.yuegchat.app.ui.UiKit;
 /* loaded from: /home/runner/work/yuegchat/yuegchat/unpacked/YUegChat_1_0_1-beatyu_7z/YUegChat_1.0.1-beatyu/classes.dex */
 public class ScanQRActivity extends AppCompatActivity {
     private static final int SCAN_REQUEST = 49374;
+    private static final int GALLERY_REQUEST = 49375;
     private LinearLayout mainLayout;
     private EditText manualInput;
 
@@ -96,9 +106,19 @@ public class ScanQRActivity extends AppCompatActivity {
             }
         });
         this.mainLayout.addView(makeGradientBtn2);
+        addSpace(10);
+        Button gallery = new Button(this);
+        gallery.setText("从相册识别二维码");
+        gallery.setTextColor(UiKit.C_00E5FF);
+        gallery.setBackgroundColor(0);
+        gallery.setTextSize(14.0f);
+        gallery.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickFromGallery(); }
+        });
+        this.mainLayout.addView(gallery);
         addSpace(8);
         TextView textView3 = new TextView(this);
-        textView3.setText("内置相机解码（任意标准 QR 码）· 支持格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号\n• YUEGCHAT:账号:票据 → 扫码登录\n• 或直接输入账号 ID");
+        textView3.setText("内置相机解码（任意标准 QR 码）· 支持相册识别 · 格式：\n• YUEGCHAT_ADD:账号 → 添加好友\n• yuegchat://add?account=账号\n• YUEGCHAT:账号:票据 → 扫码登录\n• YUEGSEC:账号:密钥 → 导入加密会话\n• 或直接输入账号 ID");
         textView3.setTextColor(UiKit.C_44FFFFFF);
         textView3.setTextSize(11.0f);
         textView3.setPadding(0, dp(8), 0, 0);
@@ -114,6 +134,37 @@ public class ScanQRActivity extends AppCompatActivity {
             }
         });
         this.mainLayout.addView(button, mt(dp(16)));
+        try {
+            if (getIntent().getBooleanExtra("pick_gallery", false)) pickFromGallery();
+            else if (getIntent().getBooleanExtra("auto_scan", false)) launchScanner();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 从相册选图，用 ZXing core 解码，不依赖外部扫码 App */
+    private void pickFromGallery() {
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            startActivityForResult(Intent.createChooser(i, "选择二维码图片"), GALLERY_REQUEST);
+        } catch (Throwable t) { Toast.makeText(this, "无法打开相册", 0).show(); }
+    }
+
+    private String decodeBitmap(Bitmap bmp) {
+        if (bmp == null) return null;
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        try {
+            RGBLuminanceSource src = new RGBLuminanceSource(w, h, px);
+            java.util.Map<DecodeHintType, Object> hints = new java.util.EnumMap<DecodeHintType, Object>(DecodeHintType.class);
+            hints.put(DecodeHintType.POSSIBLE_FORMATS, java.util.Collections.singletonList(BarcodeFormat.QR_CODE));
+            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+            MultiFormatReader reader = new MultiFormatReader();
+            reader.setHints(hints);
+            Result r = reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(src)));
+            return r == null ? null : r.getText();
+        } catch (Throwable t) { return null; }
     }
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-ScanQRActivity, reason: not valid java name */
@@ -160,7 +211,38 @@ public class ScanQRActivity extends AppCompatActivity {
     protected void onActivityResult(int i, int i2, Intent intent) {
         String stringExtra;
         super.onActivityResult(i, i2, intent);
-        if (i != SCAN_REQUEST || i2 != -1 || intent == null) return;
+        if (i2 != -1 || intent == null) return;
+        if (i == GALLERY_REQUEST) {
+            android.net.Uri uri = intent.getData();
+            if (uri == null) return;
+            String out = null;
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                java.io.InputStream probe = getContentResolver().openInputStream(uri);
+                android.graphics.BitmapFactory.decodeStream(probe, null, o);
+                if (probe != null) probe.close();
+                int sample = 1;
+                while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) sample *= 2;
+                android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                Bitmap bmp = BitmapFactory.decodeStream(in, null, o2);
+                if (in != null) in.close();
+                out = decodeBitmap(bmp);
+                if (bmp != null) bmp.recycle();
+            } catch (Throwable t) {
+                Toast.makeText(this, "读取图片失败：" + t.getClass().getSimpleName(), 1).show();
+            }
+            if (out == null || out.isEmpty()) {
+                Toast.makeText(this, "图片里没有识别到二维码，可换清晰原图再试", 1).show();
+            } else {
+                this.manualInput.setText(out);
+                processResult(out);
+            }
+            return;
+        }
+        if (i != SCAN_REQUEST) return;
         stringExtra = intent.getStringExtra("SCAN_RESULT");
         if (stringExtra == null) stringExtra = intent.getStringExtra(CameraScanActivity.EXTRA_RESULT);
         if (stringExtra == null) {
@@ -176,6 +258,26 @@ public class ScanQRActivity extends AppCompatActivity {
             return;
         }
         final String str = raw.trim();
+        // 加密会话密钥二维码：YUEGSEC:<对端账号>:<密钥>
+        if (str.startsWith("YUEGSEC:")) {
+            boolean ok = com.yuegchat.app.utils.SecureSession.importKey(this,
+                    SessionManager.getInstance(this).getAccountId(), str);
+            AlertDialog.Builder dlg = new AlertDialog.Builder(this).setTitle("加密会话密钥")
+                    .setMessage(ok ? "已导入会话密钥，请到「发起加密通话」核对指纹后收发加密消息。"
+                                   : "密钥格式不正确或长度异常。");
+            if (ok) {
+                dlg.setPositiveButton("去加密通话", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        startActivity(new Intent(ScanQRActivity.this,
+                                com.yuegchat.app.ui.SecureCallActivity.class));
+                    }
+                }).setNegativeButton("留在扫码", null);
+            } else {
+                dlg.setPositiveButton("知道了", null);
+            }
+            dlg.show();
+            return;
+        }
         String account = null;
         if (str.startsWith("YUEGCHAT_ADD:")) {
             account = str.substring(13).trim();

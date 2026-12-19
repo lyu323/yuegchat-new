@@ -237,7 +237,11 @@ public class UserProfileActivity extends AppCompatActivity {
             return;
         }
         if (str.contains("文件")) {
-            startActivity(new Intent(this, com.yuegchat.app.ui.NetworkActivity.class));
+            startActivity(new Intent(this, com.yuegchat.app.ui.FileTransferActivity.class));
+            return;
+        }
+        if (str.contains("相册") || str.contains("收藏")) {
+            startActivity(new Intent(this, com.yuegchat.app.ui.CollectionActivity.class));
             return;
         }
         if (str.contains("会员") || str.contains("装扮") || str.contains("钱包")) {

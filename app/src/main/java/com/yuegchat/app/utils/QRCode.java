@@ -18,8 +18,12 @@ public final class QRCode {
     };
     private static final int EC_FORMAT_BITS = 2; // H = 0b10
 
+    /** 上一次编码是否因超长被截断（供 UI 提示） */
+    public static volatile boolean lastTruncated = false;
+
     /** 编码入口；失败返回 null */
     public static boolean[][] encode(String text) {
+        lastTruncated = false;
         try {
             if (text == null || text.isEmpty()) text = " ";
             byte[] data = text.getBytes("UTF-8");
@@ -38,6 +42,7 @@ public final class QRCode {
                 dataCapacity = dataCodewords(10);
                 int maxBytes = (dataCapacity * 8 - 4 - charCountBits(10)) / 8;
                 if (maxBytes > 0 && data.length > maxBytes) {
+                    lastTruncated = true;
                     byte[] cut = new byte[maxBytes];
                     System.arraycopy(data, 0, cut, 0, maxBytes);
                     data = cut;

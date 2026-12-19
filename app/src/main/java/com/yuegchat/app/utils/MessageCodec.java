@@ -20,8 +20,19 @@ public final class MessageCodec {
      * 展示用：先尝试解密；失败时若原文不像 Base64（说明是明文），直接返回原文；
      * 否则判定为无法解密的密文，返回占位提示。
      */
-    public static String decode(String stored) {
+    public static String decode(String stored) { return decode(stored, ""); }
+
+    /** 带对端账号：支持加密通话（SECURE1:）端到端加密消息 */
+    public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        if (stored.startsWith("SECURE1:")) {
+            android.content.Context c = com.yuegchat.app.App.app();
+            if (c == null) return "🔒 加密通话消息（会话未初始化）";
+            String k = SecureSession.key(c, peer);
+            if (k.isEmpty()) return "🔒 加密通话消息（未导入会话密钥）";
+            try { return "🔐 " + CryptoUtils.decryptMessage(stored.substring(8), k); }
+            catch (Throwable t) { return "🔒 加密通话消息（密钥不匹配或内容损坏）"; }
+        }
         try {
             String s = CryptoUtils.decrypt(stored);
             return s == null ? "" : s;

@@ -209,6 +209,18 @@ public class ShizukuTerminalActivity extends AppCompatActivity {
             }
         }, 500L);
         startPolling();
+        // 「新建终端会话」：清掉初始化诊断文本，给一个干净的会话开头
+        if (getIntent().getBooleanExtra("new_session", false)) {
+            this.input.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing() || output == null) return;
+                    output.setText("▸ 新终端会话已建立（只读命令白名单已启用）\n"
+                            + "  当前通道：" + (com.yuegchat.app.wireless.ShellHub.hasRoot(
+                                    ShizukuTerminalActivity.this) ? "已有 root" : "Shizuku / 内置无线调试") + "\n\n");
+                    if (input != null) input.requestFocus();
+                }
+            }, 700L);
+        }
     }
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-ShizukuTerminalActivity, reason: not valid java name */

@@ -73,6 +73,12 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         addGap();
         box.addView(UiKit.row(this, "完整诊断", "读取 rish、设备信息与通道状态", "诊断",
                 new View.OnClickListener() { @Override public void onClick(View v) { diagnose(); } }));
+        addGap();
+        box.addView(UiKit.row(this, "只读通道自检", "用户主动触发一次 id（只读），验证 shell 是否真能用", "自检",
+                new View.OnClickListener() { @Override public void onClick(View v) { selfCheck(); } }));
+        addGap();
+        box.addView(UiKit.row(this, "复制完整诊断", "状态 + 通道 + rish 信息一键复制", "复制",
+                new View.OnClickListener() { @Override public void onClick(View v) { copyDiagnose(); } }));
 
         box.addView(UiKit.section(this, "启动与联动"));
         box.addView(UiKit.row(this, "一键启动 Shizuku 服务", "经当前 shell 通道执行 start.sh，无需打开其他 App", "启动",
@@ -88,6 +94,17 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         box.addView(UiKit.row(this, "去联网服务", "本机做成服务器，HTTP / TCP 收发消息", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     UiKit.go(ShizukuActivity.this, NetworkActivity.class);
+                } }));
+        addGap();
+        box.addView(UiKit.row(this, "打开 Shizuku App", "跳到已安装的 Shizuku 管理端", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) { openShizukuApp(); } }));
+        addGap();
+        box.addView(UiKit.row(this, "Shizuku 终端", "新建终端会话，执行只读命令", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    android.content.Intent i = new android.content.Intent(ShizukuActivity.this,
+                            com.yuegchat.app.activities.ShizukuTerminalActivity.class);
+                    i.putExtra("new_session", true);
+                    startActivity(i);
                 } }));
         addGap();
         box.addView(UiKit.row(this, "复制 Shizuku 启动命令", "无线调试 shell 启动 server 用", "复制",
@@ -152,7 +169,8 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
             line("④ SELinux：" + bridge.getSELinuxContext(), UiKit.TEXT_SUB);
             line("⑤ SDK 授权：" + (bridge.checkSelfPermission() ? "✔ 已授权" : "○ 未授权")
                     + " · 已移除测试 shell 入口", UiKit.TEXT_SUB);
-            line("⑥ 当前通道：" + (ShellHub.hasRoot(this) ? "已有 root：su -c" : (bridge.granted ? "Shizuku shell" : "待获取"))
+            line("⑥ 只读自检：手动触发，默认不执行任何命令", UiKit.TEXT_SUB);
+            line("⑦ 当前通道：" + (ShellHub.hasRoot(this) ? "已有 root：su -c" : (bridge.granted ? "Shizuku shell" : "待获取"))
                     + " / AIDL 口径：" + ShizukuBridge.codeSetName(),
                     UiKit.TEXT_SUB);
         } catch (Throwable t) { line("检测异常：" + t.getClass().getSimpleName(), UiKit.DANGER); }
@@ -189,6 +207,53 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
         } catch (Throwable t) { onLog("rish 检查异常：" + t); }
     }
 
+    /** 只读自检：只在用户点「自检」时跑一次，不自动 fork、不碰系统状态 */
+    private void selfCheck() {
+        onLog("$ id  (只读自检)");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String r;
+                try {
+                    ShizukuBridge b = new ShizukuBridge(ShizukuActivity.this, null);
+                    ShizukuBridge.ExecChannel ch = b.channel();
+                    r = ch == null ? "无可用 Shizuku 通道（binder 未送达或未授权）"
+                            : ch.exec("id", 5000).trim();
+                } catch (Throwable t) { r = "自检异常：" + t.getClass().getSimpleName(); }
+                h.post(new Runnable() { @Override public void run() {
+                    onLog(r.isEmpty() ? "（无输出：通道可能未就绪）" : r);
+                    UiKit.toast(ShizukuActivity.this, r.contains("uid=") ? "shell 通道可用" : "shell 通道未就绪");
+                    renderStatus();
+                } });
+            }
+        }, "shizuku-selfcheck").start();
+    }
+
+    private void openShizukuApp() {
+        try {
+            String[] pkgs = {"moe.shizuku.privileged.api", "moe.shizuku.manager"};
+            for (String p : pkgs) {
+                android.content.Intent i = getPackageManager().getLaunchIntentForPackage(p);
+                if (i != null) { startActivity(i); onLog("已打开 " + p); return; }
+            }
+            onLog("未找到 Shizuku 管理端 App，请先安装 Shizuku");
+            UiKit.toast(this, "未安装 Shizuku App");
+        } catch (Throwable t) { onLog("打开失败：" + t.getClass().getSimpleName()); }
+    }
+
+    private void copyDiagnose() {
+        try {
+            StringBuilder sb = new StringBuilder("YUegChat Shizuku 诊断\n");
+            ShizukuBridge b = new ShizukuBridge(this, null);
+            sb.append(b.summary()).append('\n')
+              .append("binder：").append(ShizukuClientProvider.getBinder() == null ? "未送达" : "已接收").append('\n')
+              .append("API 口径：").append(ShizukuBridge.codeSetName()).append('\n');
+            for (String s : ShellHub.diagnose(this)) sb.append(s).append('\n');
+            sb.append(ShizukuManager.diagnose(this));
+            UiKit.copy(this, "Shizuku 诊断", sb.toString());
+            onLog("诊断信息已复制");
+        } catch (Throwable t) { onLog("复制诊断失败：" + t.getClass().getSimpleName()); }
+    }
+
     private void diagnose() {
         onLog("--- 环境诊断 ---");
         try { for (String s : ShellHub.diagnose(this)) onLog(s); }
@@ -203,7 +268,7 @@ public class ShizukuActivity extends Activity implements ShizukuBridge.Callback 
     @Override public void onLog(final String s) {
         h.post(new Runnable() {
             @Override public void run() {
-                if (logBox == null) return;
+                if (logBox == null || isFinishing()) return;
                 TextView t = UiKit.text(ShizukuActivity.this, s, 11, UiKit.TEXT_SUB);
                 t.setPadding(0, UiKit.dp(ShizukuActivity.this, 2), 0, UiKit.dp(ShizukuActivity.this, 2));
                 logBox.addView(t);

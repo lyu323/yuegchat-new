@@ -172,24 +172,21 @@ public class ChatActivity extends AppCompatActivity {
 
     /* renamed from: lambda$buildHeader$2$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m43lambda$buildHeader$2$comyuegchatappactivitiesChatActivity(View view) {
-        new android.app.AlertDialog.Builder(this).setTitle("语音通话")
-                .setMessage("本地版没有通话信令后端，语音通话不可用。\n同一 Wi-Fi 或蓝牙下可用「近场通信」发消息。")
-                .setPositiveButton("去近场通信", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        startActivity(new Intent(ChatActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
-                    }
-                }).setNegativeButton("关闭", null).show();
+        openSecureCall();
     }
 
     /* renamed from: lambda$buildHeader$3$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m44lambda$buildHeader$3$comyuegchatappactivitiesChatActivity(View view) {
-        new android.app.AlertDialog.Builder(this).setTitle("视频通话")
-                .setMessage("本地版没有通话信令后端，视频通话不可用。\n同一 Wi-Fi 或蓝牙下可用「近场通信」发消息。")
-                .setPositiveButton("去近场通信", new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        startActivity(new Intent(ChatActivity.this, com.yuegchat.app.ui.NearbyActivity.class));
-                    }
-                }).setNegativeButton("关闭", null).show();
+        openSecureCall();
+    }
+
+    /** 📞/📹 统一打开加密通话会话：端到端加密消息通道 */
+    private void openSecureCall() {
+        try {
+            Intent i = new Intent(ChatActivity.this, com.yuegchat.app.ui.SecureCallActivity.class);
+            i.putExtra("peer", friendId);
+            startActivity(i);
+        } catch (Throwable t) { UiKit.toast(ChatActivity.this, "打开加密会话失败"); }
     }
 
     private void buildInputBar(LinearLayout linearLayout) {
@@ -342,7 +339,7 @@ public class ChatActivity extends AppCompatActivity {
                 if (!date.equals(lastDate)) { addDateDivider(date); lastDate = date; }
                 boolean mine = sender != null && sender.equals(this.currentAccount);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
-                String text = com.yuegchat.app.utils.MessageCodec.decode(stored);
+                String text = com.yuegchat.app.utils.MessageCodec.decode(stored, friendId);
                 if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
                 else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
                 else addBubble(mine, text, ts);

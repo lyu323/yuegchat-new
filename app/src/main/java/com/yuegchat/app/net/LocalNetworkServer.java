@@ -381,9 +381,12 @@ public final class LocalNetworkServer {
     private void incoming(String from, String nm, String text) {
         ensureRemoteUser(from, nm);
         try {
-            // 统一加密落库：旧版直接写明文，聊天页一律 decrypt → 全部显示「🔒 加密消息」
+            // 统一加密落库：旧版直接写明文，聊天页一律 decrypt → 全部显示「🔒 加密消息」。
+            // 加密通话密文（SECURE1:）本身已是密文，原样落库，由聊天页用会话密钥解密。
+            String store = text.startsWith("SECURE1:") ? text
+                    : com.yuegchat.app.utils.MessageCodec.encode(text);
             DatabaseHelper.getInstance(ctx).insertMessage(from, account,
-                    com.yuegchat.app.utils.MessageCodec.encode(text), System.currentTimeMillis(), 1);
+                    store, System.currentTimeMillis(), 1);
         } catch (Throwable ignored) {}
         log("◂ 收到 " + nm + " (" + from + ")：" + text);
         try { com.yuegchat.app.utils.NotifyHelper.message(ctx, from, nm, text); }

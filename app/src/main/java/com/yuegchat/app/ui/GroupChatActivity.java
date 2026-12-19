@@ -1,0 +1,154 @@
+package com.yuegchat.app.ui;
+
+import android.app.Activity;
+import android.database.Cursor;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.yuegchat.app.database.DatabaseHelper;
+import com.yuegchat.app.utils.MessageCodec;
+import com.yuegchat.app.utils.ProfileStore;
+import com.yuegchat.app.utils.SessionManager;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** 本地群会话：成员、消息全部落本机库，界面与单聊一致。 */
+public class GroupChatActivity extends Activity {
+
+    private LinearLayout msgBox;
+    private ScrollView sv;
+    private EditText input;
+    private String gid, gname, account;
+    private DatabaseHelper db;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
+        gid = getIntent().getStringExtra("group_id");
+        gname = getIntent().getStringExtra("group_name");
+        if (gid == null || gid.isEmpty()) { finish(); return; }
+        if (gname == null || gname.isEmpty()) gname = gid;
+        account = SessionManager.getInstance(this).getAccountId();
+        db = DatabaseHelper.getInstance(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(UiKit.BG);
+        root.addView(UiKit.header(this, gname, "本地群 · " + gid,
+                new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
+
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 6), UiKit.dp(this, 16), UiKit.dp(this, 6));
+        TextView members = UiKit.text(this, "👥 成员", 13, UiKit.accent(this));
+        members.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 16), UiKit.dp(this, 8));
+        members.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showMembers(); }
+        });
+        tools.addView(members);
+        TextView copy = UiKit.text(this, "⧉ 复制群号", 13, UiKit.accent(this));
+        copy.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 10), UiKit.dp(this, 8));
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { UiKit.copy(GroupChatActivity.this, "群号", gid); }
+        });
+        tools.addView(copy);
+        root.addView(tools);
+
+        sv = new ScrollView(this);
+        msgBox = new LinearLayout(this);
+        msgBox.setOrientation(LinearLayout.VERTICAL);
+        msgBox.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 10));
+        sv.addView(msgBox, new ScrollView.LayoutParams(-1, -2));
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(UiKit.CARD_3);
+        bar.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 10), UiKit.dp(this, 12), UiKit.dp(this, 20));
+        input = new EditText(this);
+        input.setHint("输入群消息...");
+        input.setTextColor(UiKit.TEXT);
+        input.setHintTextColor(UiKit.TEXT_MUTED);
+        input.setBackground(UiKit.round(UiKit.CARD_2, 14, this));
+        input.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 10), UiKit.dp(this, 14), UiKit.dp(this, 10));
+        input.setSingleLine(true);
+        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView send = UiKit.text(this, "发送", 14, UiKit.BG_DEEP);
+        send.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        send.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.BLUE, 14, this));
+        send.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 10), UiKit.dp(this, 16), UiKit.dp(this, 10));
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { send(); }
+        });
+        UiKit.press(send);
+        bar.addView(send);
+        root.addView(bar);
+        setContentView(root);
+        load();
+    }
+
+    private void load() {
+        if (msgBox == null || isFinishing()) return;
+        msgBox.removeAllViews();
+        Cursor c = null;
+        try {
+            c = db.getGroupMessages(gid);
+            if (!c.moveToFirst()) {
+                msgBox.addView(UiKit.text(this, "群里还没有消息，发第一条吧", 12, UiKit.TEXT_MUTED));
+                return;
+            }
+            do {
+                String sender = c.getString(c.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
+                String stored = c.getString(c.getColumnIndex(DatabaseHelper.COL_CONTENT));
+                long ts = c.getLong(c.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
+                String text = MessageCodec.decode(stored, "");
+                String who = sender.equals(account) ? "我" : ProfileStore.displayName(this, sender);
+                String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
+                TextView t = UiKit.text(this, "[" + time + "] " + who + "：" + text, 13,
+                        sender.equals(account) ? UiKit.accent(this) : UiKit.TEXT);
+                t.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
+                t.setTextIsSelectable(true);
+                msgBox.addView(t);
+            } while (c.moveToNext());
+        } catch (Throwable t) {
+            msgBox.addView(UiKit.text(this, "消息加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
+        } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        sv.post(new Runnable() { @Override public void run() { sv.fullScroll(View.FOCUS_DOWN); } });
+    }
+
+    private void send() {
+        String s = input.getText().toString().trim();
+        if (s.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
+        long r = db.insertGroupMessage(gid, account, MessageCodec.encode(s));
+        if (r < 0) { UiKit.toast(this, "发送失败"); return; }
+        input.setText("");
+        load();
+    }
+
+    private void showMembers() {
+        StringBuilder sb = new StringBuilder();
+        Cursor c = null;
+        try {
+            c = db.getGroupMembers(gid);
+            int n = 0;
+            while (c.moveToNext()) {
+                String id = c.getString(0);
+                sb.append("· ").append(ProfileStore.displayName(this, id))
+                  .append("  (").append(id).append(")\n");
+                n++;
+            }
+            if (n == 0) sb.append("（暂无成员记录）");
+        } catch (Throwable t) { sb.append("读取失败：").append(t.getClass().getSimpleName()); }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        new android.app.AlertDialog.Builder(this).setTitle("群成员 · " + gname)
+                .setMessage(sb.toString()).setPositiveButton("关闭", null).show();
+    }
+
+    @Override protected void onResume() { super.onResume(); load(); }
+}

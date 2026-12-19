@@ -71,19 +71,43 @@ public class QRCenterActivity extends Activity {
         clp.topMargin = UiKit.dp(this, 10);
         box.addView(copy, clp);
 
+        TextView save = UiKit.primaryButton(this, "保存二维码到相册", new View.OnClickListener() {
+            @Override public void onClick(View v) { saveQr(); }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.topMargin = UiKit.dp(this, 8);
+        box.addView(save, slp);
+
         box.addView(UiKit.section(this, "二维码类型"));
         typeRow(box, "▣ 加好友码", "对方用「扫描添加」扫我", "YUEGCHAT_ADD:" + account);
         typeRow(box, "⚿ 扫码登录码", "展示本机账号登录票据（本地版不联网验证）",
                 "YUEGCHAT:" + account + ":" + System.currentTimeMillis());
-        box.addView(UiKit.row(this, "◈ 付款码", "离线收款信息码，可填写金额与备注", "生成",
-                new View.OnClickListener() { @Override public void onClick(View v) { askPayment(); } }));
+        box.addView(UiKit.row(this, "◈ 付款码", "打开收付款页，填写金额与备注生成离线码", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.go(QRCenterActivity.this, PayCodeActivity.class);
+                } }));
         box.addView(UiKit.row(this, "✎ 自定义文本码", "把任意文字生成标准 QR 码", "生成",
                 new View.OnClickListener() { @Override public void onClick(View v) { askCustom(); } }));
 
+        typeRow(box, "🔗 邀请码", "对方用「扫一扫」识别后直接加好友",
+                "yuegchat://add?account=" + account);
+
         box.addView(UiKit.section(this, "扫码与登录"));
-        box.addView(UiKit.row(this, "扫一扫", "调用扫码应用或手动输入内容", "打开",
+        box.addView(UiKit.row(this, "扫一扫", "内置相机解码，打开即启动扫码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    UiKit.go(QRCenterActivity.this, ScanQRActivity.class);
+                    android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
+                    i.putExtra("auto_scan", true);
+                    startActivity(i);
+                } }));
+        box.addView(UiKit.row(this, "从相册识别二维码", "选择二维码图片用内置解码器识别", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    android.content.Intent i = new android.content.Intent(QRCenterActivity.this, ScanQRActivity.class);
+                    i.putExtra("pick_gallery", true);
+                    startActivity(i);
+                } }));
+        box.addView(UiKit.row(this, "加密会话密钥", "生成/导入端到端加密通话密钥", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    UiKit.go(QRCenterActivity.this, SecureCallActivity.class);
                 } }));
         box.addView(UiKit.row(this, "扫码登录页", "在其他设备展示登录码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -101,6 +125,17 @@ public class QRCenterActivity extends Activity {
         box.addView(note, nlp);
 
         show("加好友码", "YUEGCHAT_ADD:" + account);
+    }
+
+    /** 保存当前二维码到系统相册（targetSdk 30，用 MediaStore.insertImage） */
+    private void saveQr() {
+        try {
+            Bitmap bmp = QRCodeGenerator.generateQRCode(currentContent,
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.72));
+            String url = android.provider.MediaStore.Images.Media.insertImage(
+                    getContentResolver(), bmp, "YUegChat_QR_" + System.currentTimeMillis(), currentContent);
+            UiKit.toast(this, url != null ? "已保存到相册" : "保存失败");
+        } catch (Throwable t) { UiKit.toast(this, "保存失败：" + t.getClass().getSimpleName()); }
     }
 
     private void typeRow(LinearLayout box, String title, String sub, final String content) {
@@ -121,6 +156,12 @@ public class QRCenterActivity extends Activity {
             iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
             iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
             qrBox.addView(iv);
+            if (com.yuegchat.app.utils.QRCode.lastTruncated) {
+                TextView warn = UiKit.text(this, "⚠ 内容过长已截断，请缩短文字以保证可扫",
+                        11, UiKit.DANGER);
+                warn.setPadding(0, UiKit.dp(this, 8), 0, 0);
+                qrBox.addView(warn);
+            }
         } catch (Throwable t) {
             qrBox.addView(UiKit.text(this, "二维码生成失败：" + t, 12, UiKit.DANGER));
         }

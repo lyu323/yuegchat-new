@@ -30,7 +30,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_VERIFY_EMAIL = "email";
     public static final String COL_VERIFY_TIME = "verify_time";
     private static final String DB_NAME = "yuegchat.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
     public static final String TABLE_FRIENDS = "friends";
     public static final String TABLE_MESSAGES = "messages";
     public static final String TABLE_MOMENTS = "moments";
@@ -39,7 +39,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static DatabaseHelper instance;
 
     private DatabaseHelper(Context context) {
-        super(context, DB_NAME, (SQLiteDatabase.CursorFactory) null, 2);
+        super(context, DB_NAME, (SQLiteDatabase.CursorFactory) null, DB_VERSION);
     }
 
     public static synchronized DatabaseHelper getInstance(Context context) {
@@ -62,6 +62,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         sQLiteDatabase.execSQL("CREATE TABLE verify_codes (email TEXT PRIMARY KEY, code TEXT NOT NULL, verify_time INTEGER NOT NULL)");
         sQLiteDatabase.execSQL("CREATE TABLE moment_comments (comment_id INTEGER PRIMARY KEY AUTOINCREMENT, moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, content TEXT NOT NULL, timestamp INTEGER NOT NULL)");
         sQLiteDatabase.execSQL("CREATE TABLE moment_likes (moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(moment_id, user_id))");
+        createV3Tables(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -70,6 +71,129 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             sQLiteDatabase.execSQL("CREATE TABLE IF NOT EXISTS moment_comments (comment_id INTEGER PRIMARY KEY AUTOINCREMENT, moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, content TEXT NOT NULL, timestamp INTEGER NOT NULL)");
             sQLiteDatabase.execSQL("CREATE TABLE IF NOT EXISTS moment_likes (moment_id INTEGER NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(moment_id, user_id))");
         }
+        if (i < 3) createV3Tables(sQLiteDatabase);
+    }
+
+    private void createV3Tables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS chat_groups (group_id TEXT PRIMARY KEY, group_name TEXT NOT NULL, creator TEXT, created_at INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS group_members (group_id TEXT, account_id TEXT, PRIMARY KEY(group_id, account_id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS group_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id TEXT, sender_id TEXT, content TEXT, timestamp INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS topics (topic_id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, creator TEXT, timestamp INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS file_records (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, path TEXT, size INTEGER, timestamp INTEGER)");
+    }
+
+    // ---------------- 本地群聊 ----------------
+    public static final String TABLE_GROUPS = "chat_groups";
+
+    /** 创建本地群聊，返回群号（G + 时间戳后 8 位） */
+    public String createGroup(String name, String creator, java.util.List<String> members) {
+        SQLiteDatabase db = getWritableDatabase();
+        String gid = "G" + Long.toString(System.currentTimeMillis()).substring(5);
+        try {
+            db.beginTransaction();
+            ContentValues cv = new ContentValues();
+            cv.put("group_id", gid); cv.put("group_name", name);
+            cv.put("creator", creator); cv.put("created_at", System.currentTimeMillis());
+            db.insert(TABLE_GROUPS, null, cv);
+            if (members != null) for (String m : members) addGroupMember(db, gid, m);
+            addGroupMember(db, gid, creator);
+            db.setTransactionSuccessful();
+            return gid;
+        } catch (Throwable t) { return ""; }
+        finally { try { db.endTransaction(); } catch (Throwable ignored) {} }
+    }
+
+    private void addGroupMember(SQLiteDatabase db, String gid, String acc) {
+        if (acc == null || acc.isEmpty()) return;
+        ContentValues cv = new ContentValues();
+        cv.put("group_id", gid); cv.put(COL_ACCOUNT_ID, acc);
+        db.insertWithOnConflict("group_members", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    public boolean joinGroup(String gid, String acc) {
+        Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery("SELECT 1 FROM chat_groups WHERE group_id=?", new String[]{gid});
+            if (!c.moveToFirst()) return false;
+        } catch (Throwable t) { return false; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        try { addGroupMember(getWritableDatabase(), gid, acc); return true; }
+        catch (Throwable t) { return false; }
+    }
+
+    /** 本机可见的群（创建者或成员） */
+    public Cursor getGroups(String acc) {
+        return getReadableDatabase().rawQuery(
+                "SELECT DISTINCT g.* FROM chat_groups g LEFT JOIN group_members m ON g.group_id=m.group_id "
+              + "WHERE g.creator=? OR m.account_id=? ORDER BY g.created_at DESC",
+                new String[]{acc, acc});
+    }
+
+    public String getGroupName(String gid) {
+        Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery("SELECT group_name FROM chat_groups WHERE group_id=?", new String[]{gid});
+            return c.moveToFirst() ? c.getString(0) : gid;
+        } catch (Throwable t) { return gid; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+    }
+
+    public Cursor getGroupMembers(String gid) {
+        return getReadableDatabase().rawQuery(
+                "SELECT account_id FROM group_members WHERE group_id=?", new String[]{gid});
+    }
+
+    public long insertGroupMessage(String gid, String sender, String content) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("group_id", gid); cv.put(COL_SENDER_ID, sender);
+            cv.put("content", content); cv.put(COL_TIMESTAMP, System.currentTimeMillis());
+            return getWritableDatabase().insert("group_messages", null, cv);
+        } catch (Throwable t) { return -1; }
+    }
+
+    public Cursor getGroupMessages(String gid) {
+        return getReadableDatabase().rawQuery(
+                "SELECT * FROM group_messages WHERE group_id=? ORDER BY id ASC", new String[]{gid});
+    }
+
+    public String getGroupLast(String gid) {
+        Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery(
+                    "SELECT content FROM group_messages WHERE group_id=? ORDER BY id DESC LIMIT 1",
+                    new String[]{gid});
+            return c.moveToFirst() ? c.getString(0) : "";
+        } catch (Throwable t) { return ""; }
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+    }
+
+    // ---------------- 本地社区话题 ----------------
+    public long insertTopic(String title, String content, String creator) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("title", title); cv.put("content", content);
+            cv.put("creator", creator); cv.put(COL_TIMESTAMP, System.currentTimeMillis());
+            return getWritableDatabase().insert("topics", null, cv);
+        } catch (Throwable t) { return -1; }
+    }
+
+    public Cursor getTopics() {
+        return getReadableDatabase().rawQuery("SELECT * FROM topics ORDER BY topic_id DESC LIMIT 100", null);
+    }
+
+    // ---------------- 本地文件记录 ----------------
+    public long insertFileRecord(String name, String path, long size) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("name", name); cv.put("path", path);
+            cv.put("size", size); cv.put(COL_TIMESTAMP, System.currentTimeMillis());
+            return getWritableDatabase().insert("file_records", null, cv);
+        } catch (Throwable t) { return -1; }
+    }
+
+    public Cursor getFileRecords() {
+        return getReadableDatabase().rawQuery("SELECT * FROM file_records ORDER BY id DESC LIMIT 100", null);
     }
 
     public long addComment(long j, String str, String str2) {

@@ -62,6 +62,10 @@ public final class Toolbox {
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { showScripts(a); }
                     });
+            featureCard(a, root, "🔐", "加密通话", "会话密钥 · 指纹比对 · 端到端加密消息", "打开",
+                    go(a, SecureCallActivity.class));
+            featureCard(a, root, "👥", "本地群聊", "创建群 / 按群号加入，消息存本机", "打开",
+                    go(a, GroupCenterActivity.class));
             featureCard(a, root, "▣", "二维码中心", "加好友码 / 扫码登录码 / 付款码 / 自定义码", "打开",
                     go(a, QRCenterActivity.class));
             featureCard(a, root, "🌐", "联网服务", "本机即服务器 · HTTP API + TCP 长连接收发消息", "打开",
@@ -134,6 +138,18 @@ public final class Toolbox {
                     go(a, NetworkActivity.class));
             addRow(a, root, "会员中心", "本地装扮权益、主题与圆角档位", "打开",
                     go(a, MemberCenterActivity.class));
+            addRow(a, root, "社区话题", "创建 / 浏览本地社区话题", "打开",
+                    go(a, CommunityTopicActivity.class));
+            addRow(a, root, "收付款", "离线收款信息码（不结算）", "打开",
+                    go(a, PayCodeActivity.class));
+            addRow(a, root, "传文件", "选文件存本机并经联网服务投递信息", "打开",
+                    go(a, FileTransferActivity.class));
+            addRow(a, root, "相册与收藏", "本机图片、文件与文字收藏", "打开",
+                    go(a, CollectionActivity.class));
+            addRow(a, root, "分享邀请", "生成可被扫一扫识别的邀请码", "打开",
+                    go(a, InviteActivity.class));
+            addRow(a, root, "加密通话", "端到端加密会话消息与密钥管理", "打开",
+                    go(a, SecureCallActivity.class));
             addRow(a, root, "近场通信", "局域网 UDP + 蓝牙 RFCOMM 发消息", "打开",
                     go(a, NearbyActivity.class));
             addRow(a, root, "内置无线调试", "通知栏输配对码 · App 内 ADB shell", "打开",
@@ -184,7 +200,7 @@ public final class Toolbox {
                     "由反编译取回的核心与 UI 源码重建的全新工程。\n"
                   + "聊天、朋友圈、联系人、插件、Shizuku 终端等功能完整保留；\n"
                   + "邮箱注册、验证码、远程后端与域名同步已关闭。\n"
-                  + "版本 1.0.8-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
+                  + "版本 1.0.9-ui · 本地免注册版", 12, UiKit.TEXT_SUB);
             d.setPadding(0, UiKit.dp(a, 8), 0, 0);
             about.addView(d);
             root.addView(about);

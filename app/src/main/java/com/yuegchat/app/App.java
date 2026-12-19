@@ -20,8 +20,11 @@ public class App extends Application {
     public static final String CRASH_FILE = "yueg_crash.txt";
 
     @Override
+    public static android.app.Application app() { return AppHolder.app; }
+
     public void onCreate() {
         super.onCreate();
+        AppHolder.app = this;
         try { installCrashHandler(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
         try { installUiHooks(); } catch (Throwable ignored) {}
