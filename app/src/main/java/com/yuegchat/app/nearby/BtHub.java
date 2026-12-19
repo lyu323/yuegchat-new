@@ -228,12 +228,6 @@ public final class BtHub {
         String who = (remote != null && !remote.isEmpty() && !remote.equals(account))
                 ? remote : id;
         com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text);
-        try {
-            com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
-                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
-        } catch (Throwable t) {
-            com.yuegchat.app.core.AppLog.e("BtHub.notify", t);
-        }
     }
 
     private void log(String s) { if (listener != null) listener.onLog(s); }

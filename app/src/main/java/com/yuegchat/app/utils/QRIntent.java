@@ -196,14 +196,14 @@ public final class QRIntent {
 
     /** 生成「微信/浏览器能显示文本 + 本 App 能执行动作」的混合内容 */
     public static String readableAdd(String account, String name) {
-        return "YUegChat 加好友码\n名字：" + name + "\n账号：" + account
-                + "\nYUEGCHAT_ADD:" + account
-                + "\n请用 YUegChat「扫一扫」识别添加";
+        // 控制在 v8/H 容量内（实测 OpenCV 可解），机读行保留在最后供本 App 执行
+        return "YUegChat 加好友码 " + name
+                + "\n账号：" + account
+                + "\nYUEGCHAT_ADD:" + account;
     }
 
     public static String readableGroup(String gid) {
         return "YUegChat 群邀请\n群号：" + gid
-                + "\nyuegchat://group?gid=" + gid
-                + "\n请用 YUegChat「扫一扫」识别加入";
+                + "\nyuegchat://group?gid=" + gid;
     }
 }

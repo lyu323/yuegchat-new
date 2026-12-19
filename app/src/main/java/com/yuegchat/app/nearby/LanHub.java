@@ -227,12 +227,6 @@ public final class LanHub {
                 ? remoteId : ip;
         // 统一收件口径：占位用户 / 好友策略 / 编解码 / 刷新事件全在 DataHub
         com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text);
-        try {
-            com.yuegchat.app.utils.NotifyHelper.message(ctx, who, nm,
-                    text.startsWith("SECURE1:") ? "[加密通话消息]" : text);
-        } catch (Throwable t) {
-            com.yuegchat.app.core.AppLog.e("LanHub.notify", t);
-        }
     }
 
     private void log(final String s) { if (listener != null) listener.onLog(s); }
