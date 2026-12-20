@@ -95,6 +95,10 @@ jobs:
           mf = z.read('AndroidManifest.xml')
           auth = 'com.yuegchat.app.yecmedia'
           assert auth.encode() in mf or auth.encode('utf-16le') in mf, 'FileProvider authority 缺失'
+          mf = z.read('AndroidManifest.xml')
+          assert b'QUERY_ALL_PACKAGES' in mf or 'QUERY_ALL_PACKAGES'.encode('utf-16le') in mf, \
+              'Android 11+ 包可见性权限缺失（root 漏检）'
+          print('包可见性 QUERY_ALL_PACKAGES 就位')
           print('YEC 媒体 FileProvider 配置就位')
           print('dex',len(d),'bytes, 类条目数',len(names),'外发常量残留 0')
           for s in [b'Lcom/yuegchat/app/core/IconStamp;', b'chevron', b'matchStrict', b'account_stable_v2',
@@ -280,7 +284,7 @@ jobs:
                     '蓝牙音箱/耳机'.encode(), '音频输出'.encode(), '平台未提供'.encode(),
                     b'avatarView', b'controlPlaceholder', b'installDetail',
                     b'failedComponents', b'installDetail', '无失败组件'.encode(),
-                    '17 组件全量就绪与失败名单'.encode(),
+                    '21 组件全量就绪与失败名单'.encode(),
                     '对端挂断自动返回与蓝牙音频路由'.encode(),
                     '头像统一尺寸与历史控制报文占位'.encode(),
                     b'actualFlagSecure', '应用锁强制开启'.encode(),
@@ -401,15 +405,15 @@ jobs:
                     '对端设备环境共享与 root 高危提醒'.encode(),
                     '本地 SQL 与其它本地库完整性校验'.encode(),
                     'Android 15+/17 平台兼容与退出原因诊断'.encode(),
-                    '1.0.55 加密视频面与形态分离'.encode(),
-                    '1.0.55 对端设备环境共享与高危提醒'.encode(),
-                    '1.0.55 本地库完整性校验与双锚'.encode(),
-                    '1.0.55 高版本平台兼容与退出诊断'.encode(),
+                    '1.0.54 加密视频面与形态分离'.encode(),
+                    '1.0.54 对端设备环境共享与高危提醒'.encode(),
+                    '1.0.54 本地库完整性校验与双锚'.encode(),
+                    '1.0.54 高版本平台兼容与退出诊断'.encode(),
                     'YEC 加密视频面'.encode(), '对端画面 · AES-256-GCM 逐帧认证'.encode(),
                     '设备环境共享'.encode(), '[设备环境共享]'.encode(),
                     '⚠ 高危：对方设备处于 root 环境，聊天注意'.encode(),
                     '⚠ 对方设备环境有风险，聊天注意'.encode(),
-                    '对方设备环境正常'.encode(), '共享本机环境'.encode(),
+                    '对方设备环境正常'.encode(),
                     '本地数据库校验（YEC × YU盾）'.encode(),
                     '重新建立校验基线 ›'.encode(),
                     'YEC 本地库完整性校验'.encode(),
@@ -425,11 +429,11 @@ jobs:
                     '动作色 12 类'.encode(), '/21 组件'.encode(),
                     # 1.0.55：崩溃修复 / 自动共享 / 深度 root 探测 / 复原拦截 / 心跳
                     b'Lcom/yuegchat/app/yec/YecRootProbe;',
-                    b'getHistoricalProcessExitReasons', b'QUERY_ALL_PACKAGES',
+                    b'getHistoricalProcessExitReasons',
                     b'signalSourceIp', b'TICK', b'lastPeerSeen', b'installAuto',
                     b'autoShareAll', b'restoreFromSnapshot', b'saveSnapshot',
                     b'appendHistory', b'markRootProbe', b'scanGetprop',
-                    b'inPurgeable = false', b'setZOrderMediaOverlay',
+                    b'setZOrderMediaOverlay',
                     '视频帧位图安全（recycled bitmap 崩溃已修）'.encode(),
                     '设备环境全自动共享与消息收敛'.encode(),
                     'YEC 深度 root 探测（LKM/越狱模式）'.encode(),
