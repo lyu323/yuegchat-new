@@ -181,7 +181,7 @@ public final class YecRootProbe {
 
     /** 把结论喂给 YecDeviceEnv（同包，复用其 mark/风险等级口径） */
     static int applyTo(YecDeviceEnv env) {
-        Result r = last;
+        Result r = I.last;
         if (r.at <= 0L) return 0;
         if (r.rooted) {
             env.markRootProbe(r.detail(), r.score);
@@ -277,7 +277,7 @@ public final class YecRootProbe {
     }
 
     public static String status() {
-        Result r = last;
+        Result r = I.last;
         return "YEC 深度 root 探测 · " + (r.at <= 0L ? "探测中" : "已完成")
                 + " · 命中 " + r.evidence.size() + " 项 / 分 " + r.score
                 + " · 结论 " + (r.rooted ? "高危环境 root" : "未检出强 root 信号")
