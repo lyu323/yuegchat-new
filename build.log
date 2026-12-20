@@ -18,10 +18,10 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libyuegchat_core.so.
 
-> Task :app:extractReleaseNativeSymbolTables
 > Task :app:generateReleaseResValues
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables
 > Task :app:checkReleaseAarMetadata
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
@@ -35,9 +35,9 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
+> Task :app:processReleaseManifestForPackage
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
-> Task :app:processReleaseManifestForPackage
 > Task :app:collectReleaseDependencies
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
@@ -62,5 +62,5 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 1m 2s
+BUILD SUCCESSFUL in 1m 25s
 36 actionable tasks: 36 executed
