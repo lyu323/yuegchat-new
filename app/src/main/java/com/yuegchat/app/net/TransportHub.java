@@ -67,11 +67,23 @@ public final class TransportHub {
         });
     }
 
+    /** 1.0.43：统一发送调度的投递回调（在 IO 线程回调） */
+    public interface DeliveryCallback {
+        void onStarted(String msgId);
+        void onFinished(String msgId, int channels, boolean ok);
+    }
+
     /** 落库后由 DataHub 调用：把消息真正发出去，而不是只写在自己手机里 */
     public static void deliver(Context c, String to, String gid, String text) {
+        deliver(c, to, gid, text, null);
+    }
+
+    public static void deliver(Context c, String to, String gid, String text,
+                               final DeliveryCallback cb) {
         if (c == null || text == null || text.isEmpty()) return;
         final Context ctx = c.getApplicationContext();
         final Envelope env = Envelope.routed(ctx, to, gid, text);
+        if (cb != null) try { cb.onStarted(env.msgId); } catch (Throwable ignored) {}
         final String raw = env.encode();
         final long started = android.os.SystemClock.elapsedRealtime();
         AppExecutors.io(new Runnable() {
@@ -100,7 +112,8 @@ public final class TransportHub {
                 } catch (Throwable t) { AppLog.e("TransportHub.tcp", t); }
                 try {
                     String host = prefs(ctx).getString("remote_host", "");
-                    if (!host.isEmpty()) { LocalNetworkServer.get(ctx).sendHttp(host, raw); n++; }
+                    // 1.0.43：旧版无条件 n++ 制造「假已发送」，现在按对端响应判定
+                    if (!host.isEmpty() && LocalNetworkServer.get(ctx).sendHttpSync(host, raw)) n++;
                 } catch (Throwable t) { AppLog.e("TransportHub.http", t); }
                 DeliveryTracker.mark(env.msgId, n > 0 ? DeliveryTracker.SENT : DeliveryTracker.FAILED);
                 com.yuegchat.app.core.RustCore.recordDelivery(n > 0,
@@ -118,6 +131,8 @@ public final class TransportHub {
                 if (n > 0) lastStatus = "已投递 " + n + " 个通道 · "
                         + DeliveryTracker.reason(DeliveryTracker.SENT)
                         + " · seq " + env.seq;
+                if (cb != null) try { cb.onFinished(env.msgId, n, n > 0); }
+                catch (Throwable ignored) {}
             }
         });
     }
@@ -132,6 +147,14 @@ public final class TransportHub {
                     for (String p : lan.snapshot().keySet()) if (lan.send(p, r)) ok++;
                     LocalNetworkClient cli = LocalNetworkClient.get(ctx);
                     if (cli.isConnected() && cli.send("", r)) ok++;
+                    try {
+                        BtHub bt = BtHub.get(ctx);
+                        if (bt.isServing()) ok += bt.send(r);
+                    } catch (Throwable ignored) {}
+                    try {
+                        String host = prefs(ctx).getString("remote_host", "");
+                        if (!host.isEmpty() && LocalNetworkServer.get(ctx).sendHttpSync(host, r)) ok++;
+                    } catch (Throwable ignored) {}
                     return ok > 0;
                 } catch (Throwable t) { return false; }
             }
@@ -182,7 +205,12 @@ public final class TransportHub {
                 if (!e.to.isEmpty() && !e.to.equals(me)) return;     // 定点消息不是给我的
                 String ackId = Envelope.ackOf(raw);
                 if (Envelope.T_ACK.equals(e.type)) {
-                    if (!ackId.isEmpty()) DeliveryTracker.mark(ackId, DeliveryTracker.DELIVERED);
+                    if (!ackId.isEmpty()) {
+                        DeliveryTracker.mark(ackId, DeliveryTracker.DELIVERED);
+                        // 1.0.43：把「对端已确认」真正回写到聊天气泡状态
+                        try { com.yuegchat.app.yec.YecSend.onAck(ctx, ackId); }
+                        catch (Throwable ignored) {}
+                    }
                     return;
                 }
                 if (!DeliveryTracker.firstSeen(e.msgId)) return;     // 多通道重复投递只落一次
@@ -219,9 +247,19 @@ public final class TransportHub {
 
     private static void notifyMsg(Context c, String from, String nm, String text) {
         try {
-            NotifyHelper.message(c, from, nm,
-                    text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
-                    || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)) ? "[YEC 加密消息]" : text);
+            String shown;
+            if (text != null && text.startsWith(com.yuegchat.app.yec.YecMedia.PREFIX)) {
+                // 1.0.43：媒体消息通知不再显示 base64 原文，换成可读类型与文件名
+                com.yuegchat.app.yec.YecMedia.Info mi =
+                        com.yuegchat.app.yec.YecMedia.decode(text);
+                shown = mi == null ? "[媒体消息]" : "[" + mi.kindName() + "] " + mi.name;
+            } else {
+                shown = (text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:")
+                        || text.startsWith("SECURE1:")
+                        || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)))
+                        ? "[YEC 加密消息]" : text;
+            }
+            NotifyHelper.message(c, from, nm, shown);
         } catch (Throwable t) { AppLog.e("TransportHub.notify", t); }
     }
 
@@ -248,6 +286,8 @@ public final class TransportHub {
         sb.append("· 离线队列：").append(com.yuegchat.app.net.OfflineQueue.get().size(c))
           .append(" 条 · 中继 ").append(com.yuegchat.app.net.RelayRouter.relayed()).append(" 次").append('\n');
         sb.append("· 能力边界：").append(com.yuegchat.app.cap.CapabilityPolicy.statement()).append('\n');
+        sb.append("· 统一发送：").append(com.yuegchat.app.yec.YecSend.status()).append('\n');
+        sb.append("· 媒体传输：").append(YecTransfer.status()).append('\n');
         sb.append("· 最近状态：").append(lastStatus);
         return sb.toString();
     }

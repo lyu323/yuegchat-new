@@ -12,7 +12,7 @@ public final class YecStore {
     public static final String WALLET = "wallet", PROFILE = "profile", SECURE = "secure",
             NETWORK = "network", APPEARANCE = "appearance", MESSAGE = "message",
             FRIEND = "friend", GROUP = "group", TOPIC = "topic", FILE = "file",
-            SECURE_LOCAL = "secure", ALL = "all";
+            SECURE_LOCAL = "secure", ALL = "all", SEND_MEDIA = "send.media";
 
     private static final YecStore I = new YecStore();
     public static YecStore get() { return I; }

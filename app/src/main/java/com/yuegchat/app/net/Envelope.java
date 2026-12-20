@@ -50,7 +50,9 @@ public final class Envelope {
     public static Envelope routed(android.content.Context c, String to, String gid, String text) {
         String from = SessionManager.getInstance(c).getAccountId();
         return new Envelope(T_MESSAGE, from, from, newMsgId(), System.currentTimeMillis(),
-                86400000L, "text/plain", text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
+                86400000L, text != null && text.startsWith(com.yuegchat.app.yec.YecMedia.PREFIX)
+                        ? "application/yec-media" : "text/plain",
+                text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
                         || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)) ? "AES-GCM" : "none",
                 text == null ? "" : text, to, gid,
                 com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);

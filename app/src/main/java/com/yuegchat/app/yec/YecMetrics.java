@@ -9,7 +9,9 @@ public final class YecMetrics {
     public static YecMetrics get() { return I; }
     private volatile long events = 0, isolated = 0, guarded = 0, exitsPrevented = 0,
             installFailures = 0, silentCatches = 0, productionChecks = 0, productionFailures = 0,
-            mediaImported = 0, mediaRejected = 0;
+            mediaImported = 0, mediaRejected = 0,
+            transferPushed = 0, transferPulled = 0, transferFailed = 0,
+            sendSubmitted = 0, sendDelivered = 0, sendFailed = 0;
     private volatile SharedPreferences sp;
     /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
     private volatile long installFailuresThisRun = 0;
@@ -27,6 +29,12 @@ public final class YecMetrics {
             productionFailures = p.getLong("productionFailures", 0L);
             mediaImported = p.getLong("mediaImported", 0L);
             mediaRejected = p.getLong("mediaRejected", 0L);
+            transferPushed = p.getLong("transferPushed", 0L);
+            transferPulled = p.getLong("transferPulled", 0L);
+            transferFailed = p.getLong("transferFailed", 0L);
+            sendSubmitted = p.getLong("sendSubmitted", 0L);
+            sendDelivered = p.getLong("sendDelivered", 0L);
+            sendFailed = p.getLong("sendFailed", 0L);
         } catch (Throwable ignored) {}
     }
 
@@ -38,6 +46,12 @@ public final class YecMetrics {
                 .putLong("productionFailures", productionFailures)
                 .putLong("mediaImported", mediaImported)
                 .putLong("mediaRejected", mediaRejected)
+                .putLong("transferPushed", transferPushed)
+                .putLong("transferPulled", transferPulled)
+                .putLong("transferFailed", transferFailed)
+                .putLong("sendSubmitted", sendSubmitted)
+                .putLong("sendDelivered", sendDelivered)
+                .putLong("sendFailed", sendFailed)
                 .putLong("lastIsolated", isolated).apply(); }
         catch (Throwable ignored) {}
     }
@@ -47,6 +61,16 @@ public final class YecMetrics {
     public void mediaRejected() { mediaRejected++; flush(); }
     public long mediaImportedCount() { return mediaImported; }
     public long mediaRejectedCount() { return mediaRejected; }
+
+    /** 1.0.43：媒体分块传输与统一发送调度计数 */
+    public void transferPushed() { transferPushed++; flush(); }
+    public void transferPulled() { transferPulled++; flush(); }
+    public void transferFailed() { transferFailed++; flush(); }
+    public void sendSubmitted() { sendSubmitted++; flush(); }
+    public void sendDelivered() { sendDelivered++; flush(); }
+    public void sendFailed() { sendFailed++; flush(); }
+    public long transferPushedCount() { return transferPushed; }
+    public long sendSubmittedCount() { return sendSubmitted; }
 
     /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
     public void productionResult(boolean ok) {
@@ -71,7 +95,9 @@ public final class YecMetrics {
                 + " · 安装失败 " + installFailures + " · 静默兜底 " + silentCatches
                 + " · 生产自检 " + productionChecks + " / 失败 " + productionFailures
                 + " · 媒体 " + mediaImported + " / 拒绝 " + mediaRejected
-                + " · " + persisted();
+                + " · 传输 " + transferPushed + "/" + transferPulled + " 失败 " + transferFailed
+                + " · 发送 " + sendSubmitted + " / 送达 " + sendDelivered
+                + " / 失败 " + sendFailed + " · " + persisted();
     }
     public long events() { return events; }
     public long exitsPrevented() { return exitsPrevented; }

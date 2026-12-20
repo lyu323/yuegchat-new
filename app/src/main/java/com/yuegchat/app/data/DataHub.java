@@ -68,7 +68,11 @@ public final class DataHub {
     // ---------------- 单聊消息 ----------------
 
     /** 发消息：统一编码落库，绝不写明文 */
-    public long send(String peer, String plain) {
+    public long send(String peer, String plain) { return send(peer, plain, null); }
+
+    /** 1.0.43：带投递回调的重载，供 YecSend 统一发送调度回写消息状态 */
+    public long send(String peer, String plain,
+                     com.yuegchat.app.net.TransportHub.DeliveryCallback cb) {
         try {
             if (peer == null || plain == null) return -1;
             ensureUser(peer, "会话对象");
@@ -77,7 +81,7 @@ public final class DataHub {
             if (r >= 0) {
                 RefreshBus.emit(RefreshBus.MESSAGE);
                 // 关键修复：落库后真正投递，旧版只写本机库导致所有通信通道"没效果"
-                com.yuegchat.app.net.TransportHub.deliver(ctx, peer, "", plain);
+                com.yuegchat.app.net.TransportHub.deliver(ctx, peer, "", plain, cb);
             }
             return r;
         } catch (Throwable t) { AppLog.e("DataHub.send", t); return -1; }
@@ -114,6 +118,9 @@ public final class DataHub {
             RefreshBus.emit(RefreshBus.MESSAGE);
             if (secure) RefreshBus.emit(RefreshBus.SECURE);
             else RefreshBus.emit(RefreshBus.FRIEND);
+            // 1.0.43：结构化媒体元数据到达时，按指纹异步拉取文件字节（覆盖全部收件通道）
+            try { com.yuegchat.app.net.YecTransfer.onIncoming(ctx, from, text); }
+            catch (Throwable ignored) {}
         } catch (Throwable t) { AppLog.e("DataHub.incoming", t); }
     }
 

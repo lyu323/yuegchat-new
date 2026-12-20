@@ -342,6 +342,14 @@ public class ChatActivity extends BaseActivity {
                     try { sig.append(chat.stateText(rowId)).append(chat.reactions(rowId)); }
                     catch (Throwable ignored) {}
                 }
+                // 1.0.43：媒体卡片随「文件到达 / 正在接收」变化而重渲染
+                if (text.startsWith(com.yuegchat.app.yec.YecMedia.PREFIX)) {
+                    com.yuegchat.app.yec.YecMedia.Info mi =
+                            com.yuegchat.app.yec.YecMedia.decode(text);
+                    if (mi == null) sig.append('X');
+                    else if (mi.local) sig.append('L');
+                    else sig.append(com.yuegchat.app.net.YecTransfer.isPulling(mi.sha) ? 'P' : 'R');
+                }
                 sig.append('\n');
             }
         } catch (Throwable t) {
@@ -507,8 +515,10 @@ public class ChatActivity extends BaseActivity {
         title.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.62d));
         com.yuegchat.app.core.IconStamp.tagNoIcon(title);
         card.addView(title);
+        String remoteTip = com.yuegchat.app.net.YecTransfer.isPulling(info.sha)
+                ? " · 正在接收文件…" : " · 文件在发送方设备本机留存";
         TextView sub = UiKit.text(this, info.kindName() + " · " + info.sizeText()
-                + (info.local ? " · 点击打开" : " · 文件在发送方设备本机留存"), 10, UiKit.C_44FFFFFF);
+                + (info.local ? " · 点击打开" : remoteTip), 10, UiKit.C_44FFFFFF);
         com.yuegchat.app.core.IconStamp.tagNoIcon(sub);
         card.addView(sub);
         TextView stamp = UiKit.text(this,
@@ -589,11 +599,9 @@ public class ChatActivity extends BaseActivity {
         }
         try {
             String body = com.yuegchat.app.utils.ChatStore.quoteText(pendingQuote, trim);
-            long rowId = hub.send(this.friendId, body);
-            if (rowId >= 0) {
-                chat.markState(rowId, com.yuegchat.app.utils.ChatStore.STATE_SENT);
-                if (!pendingQuote.isEmpty()) chat.setReplyTo(rowId, pendingQuote);
-            }
+            // 1.0.43：统一发送调度，状态由投递结果/ACK 推进，不再落库就假标「已发送」
+            long rowId = com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body);
+            if (rowId >= 0 && !pendingQuote.isEmpty()) chat.setReplyTo(rowId, pendingQuote);
             clearQuote();
             chat.saveDraft(this.friendId, "");
             this.input.setText("");
@@ -664,8 +672,7 @@ public class ChatActivity extends BaseActivity {
                     com.yuegchat.app.yec.YecMedia.importUri(this, intent.getData(), kindOf(i));
             String body = com.yuegchat.app.yec.YecMedia.encode(info);
             if (body.isEmpty()) { UiKit.toast(this, "媒体信息生成失败"); return; }
-            long rowId = hub.send(this.friendId, body);
-            if (rowId >= 0) chat.markState(rowId, com.yuegchat.app.utils.ChatStore.STATE_SENT);
+            com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body);
             UiKit.toast(this, "已发送" + info.kindName() + "：" + info.name
                     + " (" + info.sizeText() + ")");
             lastMsgSignature = "";   // 强制刷新出媒体卡片

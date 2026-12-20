@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.42";
+    public static final String VERSION = "YEC/1.0.43";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -333,7 +333,7 @@ public final class Yec {
         } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
         ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
             return YecRuntime.get().ready()
-                    && YecRuntime.get().installedCount() >= 11
+                    && YecRuntime.get().installedCount() >= 12
                     && YecMetrics.get().installFailuresThisRun() == 0;
         }});
         ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
@@ -354,6 +354,19 @@ public final class Yec {
         }});
         ok(r, "身份信封序号防重放", new Check() { @Override public boolean run() {
             return YecCrypto.nearSeqStatus().contains("身份水位");
+        }});
+        ok(r, "统一发送状态机与 ACK 回写", new Check() { @Override public boolean run() {
+            return YecSend.selfTest() && YecRuntime.get().installedCount() >= 12;
+        }});
+        ok(r, "媒体分块 MAC 与传输契约", new Check() { @Override public boolean run() {
+            return YecCrypto.chunkMacSelfTest()
+                    && com.yuegchat.app.net.YecTransfer.selfTest()
+                    && YecConstants.MEDIA_CHUNK == 64 * 1024;
+        }});
+        ok(r, "发送/媒体 Topic 类型化", new Check() { @Override public boolean run() {
+            return YecTopic.duplicateCheck().isEmpty()
+                    && YecTopic.SEND_MEDIA.key.equals("send.media")
+                    && YecTopic.lookup("send.media") == YecTopic.SEND_MEDIA;
         }});
         ok(r, "总线宿主生命周期契约", new Check() { @Override public boolean run() {
             return java.util.Arrays.asList(com.yuegchat.app.core.BaseActivity.class.getInterfaces())

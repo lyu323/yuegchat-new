@@ -230,6 +230,67 @@ public final class YecMedia {
         }
     }
 
+    /**
+     * 1.0.43：跨设备接收侧落盘。
+     * 分块传输已把字节写到临时文件，这里做「整文件 SHA-256 指纹 + 大小 + 限额」
+     * 三重校验，通过后移入私有目录并写 YEC1V 加密索引；任何一项不符都删除临时文件。
+     * 返回 Info 供调用方刷新 UI；失败抛 MediaException。
+     */
+    public static Info adopt(Context c, File tmp, String name, String mime,
+                             String expectSha, long expectSize, int kind) throws MediaException {
+        if (c == null || tmp == null || !tmp.exists()) throw new MediaException("接收文件不存在");
+        if (dir == null) init(c);
+        if (dir == null) throw new MediaException("媒体目录未就绪");
+        if (expectSha == null || expectSha.length() < 16) throw new MediaException("指纹无效");
+        if (expectSize <= 0L || expectSize > limit(kind))
+            throw new MediaException("接收大小超出" + kindName(kind) + "上限");
+        FileInputStream in = null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            in = new FileInputStream(tmp);
+            byte[] b = new byte[32768];
+            long total = 0L; int n;
+            while ((n = in.read(b)) > 0) { md.update(b, 0, n); total += n; }
+            in.close(); in = null;
+            if (total != expectSize) throw new MediaException("接收大小不一致");
+            String sha = hex(md.digest());
+            if (!sha.equalsIgnoreCase(expectSha)) throw new MediaException("指纹校验失败，已丢弃");
+            // 同一指纹本机已留存：去重，不重复占空间
+            String existing = findLocal(sha);
+            if (!existing.isEmpty()) {
+                tmp.delete();
+                return new Info(kind, name, mime, sha, existing, total,
+                        System.currentTimeMillis(), true);
+            }
+            File dst = new File(dir, System.currentTimeMillis() + "_" + safe(name));
+            if (!tmp.renameTo(dst)) throw new MediaException("落盘失败");
+            Info i = new Info(kind, name, mime, sha, dst.getAbsolutePath(), total,
+                    System.currentTimeMillis(), true);
+            appendIndex(c, i);
+            imports++;
+            try { YecMetrics.get().mediaImported(); } catch (Throwable ignored) {}
+            return i;
+        } catch (MediaException e) {
+            tmp.delete(); rejects++;
+            try { YecMetrics.get().mediaRejected(); } catch (Throwable ignored) {}
+            throw e;
+        } catch (Throwable t) {
+            tmp.delete(); rejects++;
+            throw new MediaException("接收失败：" + t.getClass().getSimpleName());
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** 1.0.43：接收侧临时文件统一目录（不在私有媒体目录里留半成品） */
+    public static File tempFile(Context c, String sha) throws MediaException {
+        if (c == null || sha == null || sha.length() < 16)
+            throw new MediaException("指纹无效");
+        File d = new File(c.getApplicationContext().getCacheDir(), "yec_incoming");
+        if (!d.exists() && !d.mkdirs()) throw new MediaException("临时目录不可创建");
+        return new File(d, sha.replaceAll("[^A-Za-z0-9]", "_") + ".part");
+    }
+
     /** 结构化消息体：纯 ASCII，可安全经过 JSON 信封与离线队列 */
     public static String encode(Info i) {
         if (i == null) return "";
@@ -408,7 +469,7 @@ public final class YecMedia {
                             "{\"k\":9,\"n\":\"x\",\"h\":\"0123456789abcdef\",\"s\":1}".getBytes("UTF-8"),
                             Base64.URL_SAFE | Base64.NO_WRAP)) == null;
             boolean limits = limit(IMAGE) < limit(VIDEO) && limit(FILE) > 0
-                    && YecConstants.consistent();
+                    && YecConstants.consistent() && YecConstants.MEDIA_CHUNK > 0;
             return roundTrip && tampered && limits;
         } catch (Throwable t) { return false; }
     }

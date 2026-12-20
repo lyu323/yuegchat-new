@@ -11,6 +11,7 @@
  5. 自检关键判据存在且版本一致
  6. 1.0.41：玻璃/动态主题文件与资源彻底删除、退出路径误用清零、聊天差异刷新与焦点恢复就位
  7. 1.0.42：媒体管线接入、FileProvider 配置、总线宿主契约落地、identity 序号防重放
+ 8. 1.0.43：统一发送调度、媒体分块旁路、真实投递结果、ACK 回写、Topic/常量契约
 """
 import os
 import re
@@ -80,7 +81,7 @@ disc = read(os.path.join(YEC, "YecDiscovery.java"))
 yec = read(os.path.join(YEC, "Yec.java"))
 selfcheck = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
 disp = read(os.path.join(YEC, "YecDispatcher.java"))
-ok("ready 全组件成功后才置位", rt.find("if (installed >= 11") < rt.find("ready = true"))
+ok("ready 全组件成功后才置位", rt.find("if (installed >= 12") < rt.find("ready = true"))
 ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc)
 ok("身份解析失败不降级账号指纹", 'if (fp.isEmpty()) fp = YecCipher.fingerprint(account);' not in disc)
 ok("近场序号持久化", "persistSeq" in crypto and "nearSeqStatus" in crypto)
@@ -88,8 +89,8 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.42-ui" in selfcheck and 'YEC/1.0.42' in selfcheck)
-ok("自检项阈值与报告数一致", "r.pass >= 43" in selfcheck)
+ok("自检页版本一致", "1.0.43-ui" in selfcheck and 'YEC/1.0.43' in selfcheck)
+ok("自检项阈值与报告数一致", "r.pass >= 46" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
 ui_dir = os.path.join(JAVA, "com", "yuegchat", "app", "ui")
@@ -123,7 +124,7 @@ ft = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "FileTransferActivi
 base = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "BaseActivity.java"))
 crypto = read(os.path.join(YEC, "YecCrypto.java"))
 constants = read(os.path.join(YEC, "YecConstants.java"))
-ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 11" in rt)
+ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 12" in rt)
 ok("YecMedia 加密索引与限额", "vaultSeal" in media and "vaultOpen" in media
    and "MEDIA_MAX_IMAGE" in media and "YecMetrics.get().mediaImported" in media)
 ok("媒体消息体带篡改拒绝", "decode(PREFIX" in media and "selfTest" in media)
@@ -141,6 +142,40 @@ ok("BaseActivity 实现 YecBus.Host", "YecBus.Host" in base and "boolean yecAliv
 ok("identity 接收侧序号防重放", "IDENT_SEQ" in crypto and 'persistSeq("ids"' in crypto)
 ok("自检加入媒体与宿主契约", "YEC 媒体管线（信封往返" in read(os.path.join(YEC, "Yec.java"))
    and "YEC 媒体管线（图片/视频/文件）" in selfcheck)
+
+# 8) 1.0.43 发送系统与 YEC 完善
+send = read(os.path.join(YEC, "YecSend.java"))
+transfer = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "YecTransfer.java"))
+srv = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "LocalNetworkServer.java"))
+hub = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "TransportHub.java"))
+dh = read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
+chat = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
+env = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "Envelope.java"))
+ok("YecSend 作为第 12 组件接入", 'init("YecSend"' in rt
+   and "installed >= 12" in rt and '"/12 组件' in rt and "YecSend.init" in rt)
+ok("统一发送状态机与 ACK 回写", "STATE_SENDING" in send and "STATE_DELIVERED" in send
+   and "onAck" in send and "cancel(" in send and "selfTest" in send)
+ok("发送不再落库即假标已发送", "YecSend.submit" in chat
+   and "markState(rowId, com.yuegchat.app.utils.ChatStore.STATE_SENT)" not in chat)
+ok("DataHub 透传投递回调", "DeliveryCallback" in dh and "YecTransfer.onIncoming" in dh)
+ok("HTTP 投递按真实结果判定", "sendHttpSync" in srv and "sendHttpSync(host, raw)" in hub
+   and "sendHttp(host, raw)" not in hub)
+ok("离线补发覆盖全通道", "BtHub" in hub and "sendHttpSync(host, r)" in hub)
+ok("媒体二进制端点与分块校验", "/api/media/" in srv and "handleMediaUpload" in srv
+   and "writeMediaDownload" in srv and "verifyChunkMac" in srv)
+ok("分块 MAC 域分离与序号绑定", "chunkMac" in crypto and "chunkMacSelfTest" in crypto
+   and "PURPOSE_MEDIA" in constants)
+ok("传输客户端推送/拉取/去重", "public static boolean push" in transfer
+   and "public static boolean pull" in transfer and "PULLING.add" in transfer
+   and "YecMedia.adopt" in transfer)
+ok("接收进度刷新闭环", "RefreshBus.emit(RefreshBus.MESSAGE)" in transfer
+   and "isPulling" in chat)
+ok("媒体信封载荷类型与通知文案", "application/yec-media" in env
+   and "YecMedia.decode(text)" in hub)
+ok("SEND_MEDIA topic 类型化", "SEND_MEDIA" in read(os.path.join(YEC, "YecTopic.java"))
+   and "send.media" in read(os.path.join(YEC, "YecStore.java")))
+ok("常量与自检同步", "PURPOSES.length == 11" in constants
+   and "r.pass >= 46" in selfcheck and "YecSend.selfTest" in read(os.path.join(YEC, "Yec.java")))
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

@@ -153,28 +153,76 @@ public final class LocalNetworkServer {
         }
     }
 
+    /**
+     * 1.0.43：HTTP 头部改为字节级解析（旧版 BufferedReader 会把二进制 body 预读/转成 char，
+     * 且封顶 64KB，无法承载媒体分块）。现在 JSON 与二进制共用同一条连接解析路径。
+     */
     private void handleHttp(final Socket s) {
         try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
-            String line = r.readLine();
-            if (line == null) { s.close(); return; }
-            String[] head = line.split(" ");
+            s.setSoTimeout(20000);
+            java.io.BufferedInputStream bin = new java.io.BufferedInputStream(s.getInputStream());
+            java.util.List<String> headers = new java.util.ArrayList<String>();
+            java.io.ByteArrayOutputStream lb = new java.io.ByteArrayOutputStream();
+            while (true) {
+                int c = bin.read();
+                if (c < 0) { s.close(); return; }
+                if (c == '\n') {
+                    byte[] raw = lb.toByteArray();
+                    int n = raw.length;
+                    if (n > 0 && raw[n - 1] == '\r') n--;
+                    String l = new String(raw, 0, n, "US-ASCII");
+                    lb.reset();
+                    if (l.isEmpty()) break;
+                    headers.add(l);
+                    if (headers.size() > 64) break;   // 防头部炸弹
+                } else lb.write(c);
+            }
+            String first = headers.isEmpty() ? "" : headers.get(0);
+            String[] head = first.split(" ");
             String method = head.length > 0 ? head[0] : "GET";
             String path = head.length > 1 ? head[1] : "/";
             int len = 0;
-            String l;
-            while ((l = r.readLine()) != null && !l.isEmpty()) {
-                if (l.toLowerCase().startsWith("content-length:")) {
-                    try { len = Integer.parseInt(l.substring(15).trim()); } catch (Throwable ignored) {}
+            String chunk = "", mac = "", nameB64 = "", mime = "", sizeStr = "", kindStr = "";
+            for (String h : headers) {
+                String lower = h.toLowerCase(java.util.Locale.ROOT);
+                String val = h.indexOf(':') >= 0 ? h.substring(h.indexOf(':') + 1).trim() : "";
+                if (lower.startsWith("content-length:")) {
+                    try { len = Integer.parseInt(val); } catch (Throwable ignored) {}
+                } else if (lower.startsWith("x-yec-chunk:")) chunk = val;
+                else if (lower.startsWith("x-yec-mac:")) mac = val;
+                else if (lower.startsWith("x-yec-name:")) nameB64 = val;
+                else if (lower.startsWith("x-yec-mime:")) mime = val;
+                else if (lower.startsWith("x-yec-size:")) sizeStr = val;
+                else if (lower.startsWith("x-yec-kind:")) kindStr = val;
+            }
+
+            // ---- 1.0.43 媒体二进制分块通道 ----
+            if (path.startsWith("/api/media/")) {
+                String sha = path.substring("/api/media/".length());
+                int q = sha.indexOf('?'); if (q >= 0) sha = sha.substring(0, q);
+                if ("POST".equals(method)) {
+                    JSONObject r = handleMediaUpload(bin, len, sha, chunk, mac,
+                            nameB64, mime, sizeStr, kindStr);
+                    writeJson(s, r.toString());
+                    log("HTTP POST /api/media/" + sha.substring(0, Math.min(8, sha.length()))
+                            + " → " + (r.optBoolean("ok") ? "ok" : "拒绝"));
+                    return;
+                }
+                if ("GET".equals(method)) { writeMediaDownload(s, sha); return; }
+            }
+
+            // ---- 原有 JSON / HTML 接口 ----
+            byte[] body = new byte[Math.min(Math.max(len, 0), 65536)];
+            int n = 0;
+            if (len > 0) {
+                while (n < body.length) {
+                    int r = bin.read(body, n, body.length - n);
+                    if (r < 0) break;
+                    n += r;
                 }
             }
-            char[] body = new char[Math.min(Math.max(len, 0), 65536)];
-            int n = 0;
-            if (len > 0) { n = r.read(body, 0, body.length); if (n < 0) n = 0; }
-            String payload = new String(body, 0, n);
-
+            String payload = new String(body, 0, n, "UTF-8");
             String resp;
-            String type = "application/json; charset=utf-8";
             if (path.startsWith("/api/status")) resp = statusJson().toString();
             else if (path.startsWith("/api/peers")) resp = peersJson().toString();
             else if (path.startsWith("/api/messages")) resp = messagesJson(query(path, "peer")).toString();
@@ -183,20 +231,153 @@ public final class LocalNetworkServer {
             } else if ("POST".equals(method) && path.startsWith("/api/friend")) {
                 resp = handlePostFriend(payload).toString();
             } else {
-                type = "text/html; charset=utf-8";
-                resp = indexHtml();
+                writeJson(s, indexHtml(), "text/html; charset=utf-8");
+                log("HTTP " + method + " " + path + " → 200");
+                return;
             }
-            byte[] b = resp.getBytes("UTF-8");
-            OutputStream o = s.getOutputStream();
-            o.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type
-                    + "\r\nContent-Length: " + b.length
-                    + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-            o.write(b);
-            o.flush();
+            writeJson(s, resp);
             log("HTTP " + method + " " + path + " → 200");
         } catch (Throwable t) {
             log("HTTP 处理异常：" + t.getClass().getSimpleName());
         } finally { try { s.close(); } catch (Throwable ignored) {} }
+    }
+
+    private void writeJson(Socket s, String body) { writeJson(s, body, "application/json; charset=utf-8"); }
+
+    private void writeJson(Socket s, String body, String type) {
+        try {
+            byte[] b = body.getBytes("UTF-8");
+            java.io.OutputStream o = s.getOutputStream();
+            o.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type
+                    + "\r\nContent-Length: " + b.length
+                    + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+            o.write(b); o.flush();
+        } catch (Throwable ignored) {}
+    }
+
+    private static JSONObject mediaErr(String msg) {
+        try { return new JSONObject().put("ok", false).put("error", msg); }
+        catch (Throwable t) { return new JSONObject(); }
+    }
+
+    /** 接收会话：按指纹串行推进，只接受严格递增的分块序号 */
+    private static final class MediaSession {
+        String sha, name, mime; long size; int kind, total, next; java.io.File tmp; long updated;
+    }
+    private final java.util.Map<String, MediaSession> mediaSessions =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, MediaSession>());
+
+    private JSONObject handleMediaUpload(java.io.BufferedInputStream bin, int len, String sha,
+                                         String chunk, String mac, String nameB64,
+                                         String mime, String sizeStr, String kindStr) {
+        if (sha == null || !sha.matches("[A-Za-z0-9]{16,128}")) return mediaErr("指纹非法");
+        if (len <= 0 || len > com.yuegchat.app.yec.YecConstants.MEDIA_CHUNK)
+            return mediaErr("分块大小非法");
+        int slash = chunk.indexOf('/');
+        if (slash <= 0) return mediaErr("缺少分块序号");
+        int idx, total;
+        try {
+            idx = Integer.parseInt(chunk.substring(0, slash));
+            total = Integer.parseInt(chunk.substring(slash + 1));
+        } catch (Throwable t) { return mediaErr("分块序号格式错误"); }
+        if (idx < 0 || total <= 0 || idx >= total || total > 4096) return mediaErr("分块序号越界");
+        byte[] data = new byte[len];
+        int n = 0;
+        try {
+            while (n < len) { int r = bin.read(data, n, len - n); if (r < 0) break; n += r; }
+        } catch (Throwable t) { return mediaErr("分块读取失败"); }
+        if (n != len) return mediaErr("分块不完整");
+        // 顺序 + 域分离 MAC 校验：乱序/重放/拼接/篡改一律拒绝
+        if (!com.yuegchat.app.yec.YecCrypto.verifyChunkMac(sha, idx, data, mac)) {
+            try { com.yuegchat.app.yec.YecMetrics.get().mediaRejected(); } catch (Throwable ignored) {}
+            return mediaErr("分块校验失败");
+        }
+        synchronized (mediaSessions) {
+            long now = System.currentTimeMillis();
+            java.util.Iterator<java.util.Map.Entry<String, MediaSession>> it =
+                    mediaSessions.entrySet().iterator();
+            while (it.hasNext()) {
+                if (now - it.next().getValue().updated
+                        > com.yuegchat.app.yec.YecConstants.MEDIA_TRANSFER_TIMEOUT_MS) it.remove();
+            }
+            MediaSession ms = mediaSessions.get(sha);
+            if (idx == 0) {
+                if (ms != null) mediaSessions.remove(sha);
+                long size;
+                int kind;
+                try { size = Long.parseLong(sizeStr); kind = Integer.parseInt(kindStr); }
+                catch (Throwable t) { return mediaErr("缺少文件大小或类型"); }
+                if (size <= 0 || size > 200L * 1024 * 1024) return mediaErr("文件大小非法");
+                String name;
+                try {
+                    name = new String(android.util.Base64.decode(nameB64,
+                            android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP), "UTF-8");
+                } catch (Throwable t) { return mediaErr("文件名非法"); }
+                if (name.isEmpty() || name.length() > 160) return mediaErr("文件名非法");
+                java.io.File tmp;
+                try { tmp = com.yuegchat.app.yec.YecMedia.tempFile(ctx, sha); }
+                catch (Throwable t) { return mediaErr("临时目录不可用"); }
+                ms = new MediaSession();
+                ms.sha = sha; ms.name = name;
+                ms.mime = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+                ms.size = size; ms.kind = kind; ms.total = total; ms.next = 0;
+                ms.tmp = tmp; ms.updated = now;
+                mediaSessions.put(sha, ms);
+            }
+            if (ms == null) return mediaErr("接收会话不存在，请从第 0 块重传");
+            if (idx != ms.next) return mediaErr("分块序号不连续");
+            java.io.FileOutputStream out = null;
+            try {
+                out = new java.io.FileOutputStream(ms.tmp, idx > 0);
+                out.write(data); out.flush(); out.close(); out = null;
+            } catch (Throwable t) {
+                mediaSessions.remove(sha);
+                try { ms.tmp.delete(); } catch (Throwable ignored) {}
+                return mediaErr("分块写入失败");
+            } finally { if (out != null) try { out.close(); } catch (Throwable ignored) {} }
+            ms.next = idx + 1; ms.updated = now;
+            if (idx == total - 1) {
+                mediaSessions.remove(sha);
+                try {
+                    com.yuegchat.app.yec.YecMedia.adopt(ctx, ms.tmp, ms.name, ms.mime,
+                            sha, ms.size, ms.kind);
+                    try { com.yuegchat.app.core.RefreshBus.emit(
+                            com.yuegchat.app.core.RefreshBus.MESSAGE); } catch (Throwable ignored) {}
+                    return new JSONObject().put("ok", true).put("done", true).put("sha", sha);
+                } catch (com.yuegchat.app.yec.YecMedia.MediaException e) {
+                    return mediaErr(e.getMessage());
+                } catch (Throwable t) { return mediaErr("落盘失败"); }
+            }
+            try { return new JSONObject().put("ok", true).put("idx", idx).put("next", ms.next); }
+            catch (Throwable t) { return new JSONObject(); }
+        }
+    }
+
+    /** GET /api/media/<sha>：返回本机留存的原始字节，供对端按需拉取 */
+    private void writeMediaDownload(Socket s, String sha) {
+        java.io.FileInputStream in = null;
+        try {
+            String p = com.yuegchat.app.yec.YecMedia.findLocal(sha);
+            java.io.File f = p.isEmpty() ? null : new java.io.File(p);
+            if (f == null || !f.exists()) {
+                writeJson(s, mediaErr("本机无此文件").toString());
+                return;
+            }
+            java.io.OutputStream o = s.getOutputStream();
+            o.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                    + "Content-Length: " + f.length()
+                    + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+            in = new java.io.FileInputStream(f);
+            byte[] b = new byte[32768]; int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            o.flush();
+            log("HTTP GET /api/media/" + sha.substring(0, Math.min(8, sha.length()))
+                    + " → " + f.length() + " 字节");
+        } catch (Throwable t) {
+            log("媒体下载异常：" + t.getClass().getSimpleName());
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+        }
     }
 
     private static String query(String path, String key) {
@@ -296,7 +477,9 @@ public final class LocalNetworkServer {
              + "<li>GET <code>/api/peers</code> 在线连接</li>"
              + "<li>GET <code>/api/messages?peer=账号</code> 聊天记录</li>"
              + "<li>POST <code>/api/message</code> <code>{\"from\":\"账号\",\"name\":\"昵称\",\"text\":\"内容\"}</code></li>"
-             + "<li>POST <code>/api/friend</code> 建立好友</li></ul>"
+             + "<li>POST <code>/api/friend</code> 建立好友</li>"
+             + "<li>POST <code>/api/media/&lt;sha256&gt;</code> 媒体分块上传（YEC 域分离校验）</li>"
+             + "<li>GET <code>/api/media/&lt;sha256&gt;</code> 媒体字节下载</li></ul>"
              + "<p>TCP 长连接端口 " + TCP_PORT + "，JSON 行协议：hello / msg / ping。</p>";
     }
 
@@ -420,38 +603,51 @@ public final class LocalNetworkServer {
         } catch (Throwable ignored) {}
     }
 
-    /** 本机主动发消息给远端服务器（HTTP POST /api/message），异步 */
+    /** 本机主动发消息给远端服务器（HTTP POST /api/message），异步；供 UI 线程调用 */
     public void sendHttp(final String host, final String text) {
+        new Thread(new Runnable() {
+            @Override public void run() { sendHttpSync(host, text); }
+        }, "net-send").start();
+    }
+
+    /**
+     * 1.0.43：同步版返回真实投递结果。
+     * 旧版 sendHttp 是 void 且 TransportHub 无条件 n++，远端根本没起服务也算「已发出」，
+     * UI 会显示假的「已发送」。现在按对端 JSON 响应判定，失败如实入离线队列。
+     * 调用方必须已在 IO 线程。
+     */
+    public boolean sendHttpSync(String host, String text) {
+        if (host == null || text == null || text.isEmpty()) return false;
         final String me = SessionManager.getInstance(ctx).getAccountId();
         final String myName = ProfileStore.displayName(ctx, me);
-        new Thread(new Runnable() {
-            @Override public void run() {
-                Socket s = null;
-                try {
-                    String h = host.trim();
-                    int port = HTTP_PORT;
-                    int c = h.lastIndexOf(':');
-                    if (c > 0) { try { port = Integer.parseInt(h.substring(c + 1)); h = h.substring(0, c); } catch (Throwable ignored) {} }
-                    h = h.replace("http://", "").replace("https://", "").replace("/", "");
-                    JSONObject j = new JSONObject().put("from", me).put("name", myName).put("text", text);
-                    byte[] b = j.toString().getBytes("UTF-8");
-                    s = new Socket();
-                    s.connect(new java.net.InetSocketAddress(h, port), 4000);
-                    s.setSoTimeout(5000);
-                    OutputStream o = s.getOutputStream();
-                    o.write(("POST /api/message HTTP/1.1\r\nHost: " + h + "\r\nContent-Type: application/json\r\n"
-                            + "Content-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
-                    o.write(b); o.flush();
-                    BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
-                    String line;
-                    boolean ok = false;
-                    while ((line = r.readLine()) != null) { if (line.contains("\"ok\":true") || line.contains("\"ok\": true")) ok = true; }
-                    log((ok ? "✔ 已送达 " : "✘ 发送未确认 ") + h + ":" + port);
-                } catch (Throwable t) {
-                    log("发送失败：" + t.getClass().getSimpleName() + "（确认对方已启动联网服务且 IP 可达）");
-                } finally { if (s != null) try { s.close(); } catch (Throwable ignored) {} }
+        Socket s = null;
+        try {
+            String h = host.trim();
+            int port = HTTP_PORT;
+            int c = h.lastIndexOf(':');
+            if (c > 0) { try { port = Integer.parseInt(h.substring(c + 1)); h = h.substring(0, c); } catch (Throwable ignored) {} }
+            h = h.replace("http://", "").replace("https://", "").replace("/", "");
+            JSONObject j = new JSONObject().put("from", me).put("name", myName).put("text", text);
+            byte[] b = j.toString().getBytes("UTF-8");
+            s = new Socket();
+            s.connect(new java.net.InetSocketAddress(h, port), 4000);
+            s.setSoTimeout(5000);
+            OutputStream o = s.getOutputStream();
+            o.write(("POST /api/message HTTP/1.1\r\nHost: " + h + "\r\nContent-Type: application/json\r\n"
+                    + "Content-Length: " + b.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+            o.write(b); o.flush();
+            BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
+            String line;
+            boolean ok = false;
+            while ((line = r.readLine()) != null) {
+                if (line.contains("\"ok\":true") || line.contains("\"ok\": true")) ok = true;
             }
-        }, "net-send").start();
+            log((ok ? "✔ 已送达 " : "✘ 发送未确认 ") + h + ":" + port);
+            return ok;
+        } catch (Throwable t) {
+            log("发送失败：" + t.getClass().getSimpleName() + "（确认对方已启动联网服务且 IP 可达）");
+            return false;
+        } finally { if (s != null) try { s.close(); } catch (Throwable ignored) {} }
     }
 
     private void log(String s) { if (listener != null) listener.onLog(s); }

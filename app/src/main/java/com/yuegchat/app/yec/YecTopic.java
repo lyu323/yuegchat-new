@@ -27,7 +27,7 @@ public final class YecTopic {
         WALLET, PROFILE, SECURE, NETWORK, APPEARANCE, MESSAGE, FRIEND,
         GROUP, TOPIC, FILE, SECURE_LOCAL, ALL, SELFTEST,
         IM_MESSAGE, IM_CONVERSATION, IM_DELIVERY, IM_PRESENCE, IM_OFFLINE, IM_PEER,
-        ARCH_MVC, ARCH_MVP, ARCH_MVVM, ARCH_ALL
+        SEND_MEDIA, ARCH_MVC, ARCH_MVP, ARCH_MVVM, ARCH_ALL
     }
 
     /** 1.0.40：Holder 保证 BY_KEY 在任何常量初始化之前就已可用 */
@@ -54,6 +54,8 @@ public final class YecTopic {
     public static final YecTopic IM_PRESENCE = of(Id.IM_PRESENCE, "im.presence");
     public static final YecTopic IM_OFFLINE = of(Id.IM_OFFLINE, "im.offline");
     public static final YecTopic IM_PEER = of(Id.IM_PEER, "im.peer");
+    /** 1.0.43：统一发送与媒体字节传输进度/完成事件 */
+    public static final YecTopic SEND_MEDIA = of(Id.SEND_MEDIA, "send.media");
     public static final YecTopic ARCH_MVC = of(Id.ARCH_MVC, "arch:mvc");
     public static final YecTopic ARCH_MVP = of(Id.ARCH_MVP, "arch:mvp");
     public static final YecTopic ARCH_MVVM = of(Id.ARCH_MVVM, "arch:mvvm");

@@ -129,6 +129,51 @@ public final class YecCrypto {
         return i < 0 ? "" : o.plain.substring(i + 1);
     }
 
+    /**
+     * 1.0.43：媒体分块一致性标签（media 用途域）。
+     * 密钥由双方共知的 SHA-256 指纹经 YEC HKDF 域分离派生，绑定 chunk 序号与指纹：
+     * 乱序、重复、截断、拼接、串行注入都会在接收侧被拒。
+     * 边界：这是分块完整性/顺序校验，不是端到端身份认证（现有传输层无会话密钥），
+     * 最终仍以整文件 SHA-256 与结构化消息体里的指纹比对为准。
+     */
+    public static String chunkMac(String sha, long seq, byte[] chunk) {
+        if (sha == null || sha.length() < 16 || chunk == null) return "";
+        try {
+            byte[] key = YecCipher.derive(sha, sha.getBytes("UTF-8"),
+                    YecConstants.PURPOSE_MEDIA, seq, "chunk");
+            javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+            m.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"));
+            return hex(m.doFinal(chunk));
+        } catch (Throwable t) { return ""; }
+    }
+
+    public static boolean verifyChunkMac(String sha, long seq, byte[] chunk, String mac) {
+        if (mac == null || mac.isEmpty()) return false;
+        String want = chunkMac(sha, seq, chunk);
+        return !want.isEmpty() && want.equalsIgnoreCase(mac);
+    }
+
+    /** 自检用：MAC 域分离、序号绑定、篡改拒绝 */
+    public static boolean chunkMacSelfTest() {
+        try {
+            String sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            byte[] d = "yec-chunk-data".getBytes("UTF-8");
+            String a = chunkMac(sha, 0L, d), b = chunkMac(sha, 1L, d);
+            byte[] tampered = d.clone(); tampered[0] ^= 1;
+            return !a.isEmpty() && !a.equals(b)
+                    && verifyChunkMac(sha, 0L, d, a)
+                    && !verifyChunkMac(sha, 1L, d, a)
+                    && !verifyChunkMac(sha, 0L, tampered, a)
+                    && !verifyChunkMac(sha, 0L, d, "deadbeef");
+        } catch (Throwable t) { return false; }
+    }
+
+    private static String hex(byte[] b) {
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(String.format("%02x", x & 0xFF));
+        return s.toString();
+    }
+
     /** 近场认证报文：账号绑定 + 30 秒窗口 + 单调序号，防止旧报文被回放冒充在线 */
     public static String nearSeal(String masterKey, String account, String text)
             throws YecCipher.YecException {

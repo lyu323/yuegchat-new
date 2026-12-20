@@ -39,23 +39,32 @@ public final class YecConstants {
     public static final long MEDIA_MAX_VIDEO = 200L * 1024 * 1024;
     public static final long MEDIA_MAX_FILE = 100L * 1024 * 1024;
     public static final int MEDIA_INDEX_MAX = 500;
+    // 1.0.43：跨设备分块传输与统一发送调度
+    public static final int MEDIA_CHUNK = 64 * 1024;
+    public static final long MEDIA_TRANSFER_TIMEOUT_MS = 20000L;
+    public static final int MEDIA_CHUNK_MAX_RETRY = 2;
+    public static final int SEND_TASK_MAX = 128;
+    public static final String PURPOSE_MEDIA = "media";
 
     // ---- 用途域（purpose），进 HKDF info 与 AAD，不可随意增删 ----
     public static final String PURPOSE_MSG = "msg", PURPOSE_RATCHET = "ratchet",
             PURPOSE_VAULT = "vault", PURPOSE_PAY = "pay", PURPOSE_VOIP = "voip",
             PURPOSE_META = "meta", PURPOSE_IDENTITY = "identity", PURPOSE_NEAR = "near",
-            PURPOSE_IM = "im", PURPOSE_ARCH = "arch";
+            PURPOSE_IM = "im", PURPOSE_ARCH = "arch", PURPOSE_MEDIA = "media";
 
     public static final String[] PURPOSES = {
             PURPOSE_MSG, PURPOSE_RATCHET, PURPOSE_VAULT, PURPOSE_PAY, PURPOSE_VOIP,
-            PURPOSE_META, PURPOSE_IDENTITY, PURPOSE_NEAR, PURPOSE_IM, PURPOSE_ARCH
+            PURPOSE_META, PURPOSE_IDENTITY, PURPOSE_NEAR, PURPOSE_IM, PURPOSE_ARCH,
+            PURPOSE_MEDIA
     };
 
     /** 常量自检：布局与域数量锁死，防止后续改动静默破坏协议 */
     public static boolean consistent() {
         return HEAD_LEN == 55 && AAD_HEAD == 51 && REPLAY_WIDTH == 64
-                && PURPOSES.length == 10 && WINDOW_MS == 300000L
-                && MEDIA_MAX_IMAGE < MEDIA_MAX_FILE && MEDIA_MAX_FILE < MEDIA_MAX_VIDEO;
+                && PURPOSES.length == 11 && WINDOW_MS == 300000L
+                && MEDIA_MAX_IMAGE < MEDIA_MAX_FILE && MEDIA_MAX_FILE < MEDIA_MAX_VIDEO
+                && MEDIA_CHUNK > 0 && MEDIA_CHUNK <= 1024 * 1024
+                && SEND_TASK_MAX > 0 && MEDIA_TRANSFER_TIMEOUT_MS > 0;
     }
 
     public static String status() {
