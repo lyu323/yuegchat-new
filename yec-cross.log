@@ -1,0 +1,60 @@
+v24.24.0
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+Python 3.14.4
+make: Entering directory '/home/runner/work/yuegchat-new/yuegchat-new/yec'
+gcc -O2 -Wall -Wextra -fPIC -shared -o c/libyec.so c/yec.c
+gcc -O2 -Wall -Wextra -Ic -o c/yec-cli c/yec_cli.c -Lc -lyec -Wl,-rpath,'$ORIGIN'
+g++ -std=c++17 -O2 -Wall -Wextra -Ic -o cpp/yec-cpp cpp/yec_demo.cpp -Lc -lyec -Wl,-rpath,'$ORIGIN/../c'
+python3 tests/cross_lang.py
+✔ 规范锚点 · Java KAT_DERIVE
+✔ 规范锚点 · Java KAT_CHAIN0
+✔ 规范锚点 · Java KAT_CHAIN1
+✔ 规范锚点 · Java VERSION
+✔ 规范锚点 · PURPOSES 十域
+✔ 规范锚点 · CROSS 参数
+✔ 规范锚点 · 布局常量
+✔ 规范锚点 · 六套实现
+✔ 规范锚点 · Rust 原语核心存在
+✔ 实现文件存在 · c
+✔ 实现文件存在 · cpp
+✔ 实现文件存在 · python
+✔ 实现文件存在 · node
+✔ KAT 向量一致 · c · 8485085096dcd62b…
+✔ KAT 向量一致 · cpp · 8485085096DCD62B…
+✔ KAT 向量一致 · python · 8485085096DCD62B…
+✔ KAT 向量一致 · node · 8485085096DCD62B…
+✔ 滑动窗口乱序/重放 · c · {"lang":"c","window":true,"sessions":1}
+✔ 滑动窗口乱序/重放 · cpp · {"lang":"cpp","window":true,"sessions":1}
+✔ 滑动窗口乱序/重放 · python · {"lang":"python","window":true,"sessions":1}
+✔ 滑动窗口乱序/重放 · node · {"lang":"node","window":true,"sessions":1}
+✔ 生成信封 · c · YEC1:WUVDMQEBAAAAAAcAAAB…
+✔ 生成信封 · cpp · YEC1:WUVDMQEBAAAAAAcAAAB…
+✔ 生成信封 · python · YEC1:WUVDMQEBAAAAAAcAAAB…
+✔ 生成信封 · node · YEC1:WUVDMQEBAAAAAAcAAAB…
+✔ 互通 c → c
+✔ 互通 c → cpp
+✔ 互通 c → python
+✔ 互通 c → node
+✔ 互通 cpp → c
+✔ 互通 cpp → cpp
+✔ 互通 cpp → python
+✔ 互通 cpp → node
+✔ 互通 python → c
+✔ 互通 python → cpp
+✔ 互通 python → python
+✔ 互通 python → node
+✔ 互通 node → c
+✔ 互通 node → cpp
+✔ 互通 node → python
+✔ 互通 node → node
+✔ 交叉矩阵完整 · 16/16 组合
+✔ 篡改信封拒绝 · c
+✔ 篡改信封拒绝 · cpp
+✔ 篡改信封拒绝 · python
+✔ 篡改信封拒绝 · node
+
+== YEC 跨语言汇总 ==
+检查 46 项 · 通过 46 · 失败 0 · 交叉组合 16/16 · 实现 4 套 + Java/Rust
+YEC/1 跨语言互通全部通过
+make: Leaving directory '/home/runner/work/yuegchat-new/yuegchat-new/yec'
