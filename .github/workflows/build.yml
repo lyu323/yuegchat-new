@@ -119,7 +119,7 @@ jobs:
                     b'Lcom/yuegchat/app/arch/mvvm/PayCodeViewModel;', b'Lcom/yuegchat/app/ui/GlassClock;',
                     b'onTouch', b'dispatchTouchEvent', b'row_value_', b'Tokens',
                     'MVC / MVP / MVVM 融合'.encode(), '全局去闪时钟'.encode(), '成长值'.encode(),
-                    b'YEC1:', b'YEC1PAY:', b'YEC/1.0.34', b'Lcom/yuegchat/app/yec/Yec;',
+                    b'YEC1:', b'YEC1PAY:', b'YEC/1.0.35', b'Lcom/yuegchat/app/yec/Yec;',
                     b'Lcom/yuegchat/app/yec/YecCipher;', b'Lcom/yuegchat/app/yec/YecBus;',
                     b'Lcom/yuegchat/app/yec/YecDispatcher;', b'Lcom/yuegchat/app/yec/YecStore;',
                     b'Lcom/yuegchat/app/yec/YecGuard;', b'Lcom/yuegchat/app/yec/YecSession;',
