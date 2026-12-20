@@ -184,8 +184,7 @@ public final class YecCipher {
             out.write(head); out.write(ct);
             sealed++;
             return PREFIX + Base64.encodeToString(out.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
-        } catch (YecException e) { throw e; }
-        catch (Throwable t) { rejected++; throw new YecException("YEC 封装失败：" + t.getClass().getSimpleName()); }
+        } catch (Throwable t) { rejected++; throw new YecException("YEC 封装失败：" + t.getClass().getSimpleName()); }
     }
 
     /** 解封：五道校验全过才返回明文；secret 为同一会话密钥 */
