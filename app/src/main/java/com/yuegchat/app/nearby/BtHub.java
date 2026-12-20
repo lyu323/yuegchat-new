@@ -214,10 +214,10 @@ public final class BtHub {
                             }
                             String plain = text;
                             if (text.startsWith(com.yuegchat.app.yec.YecCipher.NEAR_PREFIX)) {
-                                String[] r = com.yuegchat.app.yec.YecCrypto.nearOpen(
+                                String[] opened = com.yuegchat.app.yec.YecCrypto.nearOpen(
                                         com.yuegchat.app.yec.YecDiscovery.deviceMaster(ctx), remote, text);
-                                if (r == null) { log("拒绝未通过 YEC 认证的蓝牙报文"); continue; }
-                                plain = r[1];
+                                if (opened == null) { log("拒绝未通过 YEC 认证的蓝牙报文"); continue; }
+                                plain = opened[1];
                             }
                             if (plain == null || plain.trim().isEmpty()) continue;
                             persist(e.id, e.peer, plain, remote);
