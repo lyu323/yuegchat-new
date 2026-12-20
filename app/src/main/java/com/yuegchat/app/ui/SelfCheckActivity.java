@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.52-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.53-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -382,6 +382,41 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-153-displayname", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecDisplayName.selfTest(
+                    SelfCheckActivity.this);
+            check("YEC 全局显示名与备注闭环", ok,
+                    com.yuegchat.app.yec.YecDisplayName.status());
+        }});
+        safe("yec-153-voip", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.voip.VoipSignaling.selfTest();
+            check("语音/视频通话形态随信令交换", ok,
+                    com.yuegchat.app.voip.VoipManager.get().modeStatus()
+                    + " · 视频独立画面区，语音不申请相机");
+        }});
+        safe("yec-153-card", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecChatCard.selfTest()
+                    && com.yuegchat.app.utils.MessageCodec.controlPlaceholder(
+                            "YUEGPAY2:x").equals("[收款码]");
+            check("聊天卡片与收款码收敛", ok,
+                    com.yuegchat.app.yec.YecChatCard.status()
+                    + " · 图三 base64 码文不再刷屏");
+        }});
+        safe("yec-153-location", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecLocation.selfTest(
+                    SelfCheckActivity.this);
+            check("真实位置与 geo 回退", ok,
+                    com.yuegchat.app.yec.YecLocation.status());
+        }});
+        safe("yec-153-chat-ability", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.utils.TransferLedger.selfTest(
+                            SelfCheckActivity.this)
+                    && com.yuegchat.app.ui.MediaPanel.selfTest()
+                    && com.yuegchat.app.yec.YecUiContract.selfTest();
+            check("会话内红包/转账/拍摄/转发契约", ok,
+                    "资金动作走 TransferLedger 在途台账 · 卡片走 YecSend/ACK · "
+                    + "拍摄 EXTRA_OUTPUT+FileProvider · 语音消息/表情/转发/收藏");
         }});
         safe("yec-149-upgrade", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yushield.YuShield.selfTest()

@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.52";
+    public static final String VERSION = "YEC/1.0.53";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -549,6 +549,47 @@ public final class Yec {
                     && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && com.yuegchat.app.yec.YecRuntime.get().ready();
+        }});
+        ok(r, "1.0.53 YEC 全局显示名与备注闭环", new Check() { @Override public boolean run() {
+            return YecDisplayName.selfTest(com.yuegchat.app.App.app())
+                    && YecDisplayName.status().contains("全局显示名")
+                    && com.yuegchat.app.ui.ChatInfoActivity.hiddenOf(
+                            com.yuegchat.app.App.app(), "selftest-no-peer") == false;
+        }});
+        ok(r, "1.0.53 语音/视频通话形态随信令交换", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.voip.VoipSignaling.selfTest()
+                    && com.yuegchat.app.voip.VoipManager.get().modeStatus().contains("语音(A)")
+                    && new com.yuegchat.app.voip.VoipVideoPreview(
+                            com.yuegchat.app.App.app(), 1) != null;
+        }});
+        ok(r, "1.0.53 聊天卡片与收款码收敛", new Check() { @Override public boolean run() {
+            String card = YecChatCard.encode(YecChatCard.T_REDPACK,
+                    "红包", "恭喜发财", "no", 888L);
+            return YecChatCard.selfTest()
+                    && com.yuegchat.app.utils.MessageCodec.controlPlaceholder(
+                            "YUEGPAY2:abcdef").equals("[收款码]")
+                    && com.yuegchat.app.utils.MessageCodec.decodeForChat(card, "peer")
+                            .equals(card)
+                    && com.yuegchat.app.utils.MessageCodec.decode(card, "peer")
+                            .startsWith("[红包]");
+        }});
+        ok(r, "1.0.53 真实位置与 geo 回退", new Check() { @Override public boolean run() {
+            return YecLocation.selfTest(com.yuegchat.app.App.app())
+                    && YecLocation.status().contains("非 GPS");
+        }});
+        ok(r, "1.0.53 会话内红包/转账/转发与在途台账", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.utils.TransferLedger.selfTest(
+                            com.yuegchat.app.App.app())
+                    && YecUiContract.selfTest()
+                    && com.yuegchat.app.ui.MediaPanel.selfTest()
+                    && YecChatCard.status().contains("ACK 台账同源");
+        }});
+        ok(r, "1.0.53 两系统联动与版本一致", new Check() { @Override public boolean run() {
+            return YecRuntime.get().ready()
+                    && com.yuegchat.app.yushield.YuShield.selfTest()
+                    && YecDisplayName.status().contains(
+                            com.yuegchat.app.yushield.YuShield.VERSION)
+                    && Yec.VERSION.equals("YEC/1.0.53");
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

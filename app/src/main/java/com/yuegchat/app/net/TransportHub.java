@@ -310,6 +310,13 @@ public final class TransportHub {
                 com.yuegchat.app.yec.YecMedia.Info mi =
                         com.yuegchat.app.yec.YecMedia.decode(text);
                 shown = mi == null ? "[媒体消息]" : "[" + mi.kindName() + "] " + mi.name;
+            } else if (text != null && text.startsWith(
+                    com.yuegchat.app.yec.YecChatCard.PREFIX)) {
+                String sum = com.yuegchat.app.yec.YecChatCard.summary(text);
+                shown = sum.isEmpty() ? "[卡片消息]" : sum;
+            } else if (text != null && (text.startsWith("YUEGPAY2:")
+                    || text.startsWith("YUEGPAY:") || text.startsWith("YEC1PAY:"))) {
+                shown = "[收款码]";
             } else {
                 shown = (text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:")
                         || text.startsWith("SECURE1:")

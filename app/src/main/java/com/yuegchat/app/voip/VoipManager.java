@@ -66,7 +66,7 @@ public final class VoipManager {
         synchronized (this) {
             if (state != IDLE) { notify(VoipSignaling.BUSY, "已在通话中"); return; }
             state = OUTGOING; peer = to; callId = VoipSignaling.newCallId();
-            info = "正在呼叫…";
+            info = video ? "正在发起加密视频通话…" : "正在呼叫…";
             remoteAddr = "";
         }
         String me = SessionManager.getInstance(c).getAccountId();
@@ -75,7 +75,8 @@ public final class VoipManager {
         }
         String host = com.yuegchat.app.nearby.LanHub.get(c).localIp();
         String pub = com.yuegchat.app.utils.YuegKeyExchange.publicHex(c);
-        String extra = VoipSignaling.extraOf(host, VoipSignaling.AUDIO_PORT, pub);
+        String extra = VoipSignaling.extraOf(host, VoipSignaling.AUDIO_PORT, pub,
+                video ? "V" : "A");
         VoipSignaling.send(c, to, VoipSignaling.INVITE, callId, extra);
         armTimeout(c);
         openUi(c);
@@ -97,7 +98,9 @@ public final class VoipManager {
                     return;
                 }
                 state = INCOMING; peer = from; callId = cid; remoteAddr = extra;
-                info = "邀请你进行加密语音通话";
+                // 1.0.53：形态随信令到达，被叫与主叫显示同一通话形态
+                videoCall = "V".equals(VoipSignaling.splitExtra(extra)[3]);
+                info = videoCall ? "邀请你进行加密视频通话" : "邀请你进行加密语音通话";
                 // 1.0.45：随信令交换 X25519 公钥 → 自动派生通话密钥
                 ensureVoipKey(app, from, extra);
                 if (voipKey.isEmpty() && !SecureSession.has(app, from))
@@ -149,7 +152,8 @@ public final class VoipManager {
         }
         String host = com.yuegchat.app.nearby.LanHub.get(app).localIp();
         String mine = VoipSignaling.extraOf(host, VoipSignaling.AUDIO_PORT,
-                com.yuegchat.app.utils.YuegKeyExchange.publicHex(app));
+                com.yuegchat.app.utils.YuegKeyExchange.publicHex(app),
+                videoCall ? "V" : "A");
         VoipSignaling.send(app, to, VoipSignaling.ACCEPT, cid, mine);
         startAudio(app, addr);
         startTicker();
@@ -180,7 +184,7 @@ public final class VoipManager {
     private synchronized void end(Context c, boolean sendHangup) {
         cancelTimeout(); cancelTicker();
         try { audio.stop(); } catch (Throwable ignored) {}
-        state = IDLE; callId = ""; remoteAddr = ""; voipKey = "";
+        state = IDLE; callId = ""; remoteAddr = ""; voipKey = ""; videoCall = false;
         audioDiag = "未启动";
         activeAt = 0L;
     }
@@ -326,7 +330,13 @@ public final class VoipManager {
 
     /** 来电/去电拉起通话页：用 Application + NEW_TASK，避免持有已销毁 Activity */
     private volatile boolean videoCall = false;
-    public boolean isVideoCall() { return videoCall; }
+    public synchronized boolean isVideoCall() { return videoCall; }
+
+    /** 1.0.53：通话形态可观测，自检/YU盾 报告/自检页统一读这里 */
+    public String modeStatus() {
+        return "YEC VoIP · " + (isVideoCall() ? "视频(V)" : "语音(A)")
+                + " 形态随 INVITE/ACCEPT 交换 · 音频 AES-256-GCM 逐帧认证";
+    }
 
     private void openUi(Context c) {
         Context app = c == null ? App.app() : c.getApplicationContext();

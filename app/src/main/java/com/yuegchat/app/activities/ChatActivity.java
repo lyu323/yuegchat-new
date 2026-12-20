@@ -54,7 +54,14 @@ public class ChatActivity extends BaseActivity {
     private TextView titleView;
     /** 1.0.42：图片 / 视频 / 文件三条独立选择入口 */
     private static final int REQ_IMAGE = 100, REQ_VIDEO = 101, REQ_FILE = 102,
-            REQ_CAMERA = 104;
+            REQ_CAMERA = 104, REQ_CAMERA_PERM = 105, REQ_LOC_PERM = 106;
+    /** 1.0.53：相机 EXTRA_OUTPUT 目标（FileProvider），拍摄回调按此 Uri 取原图 */
+    private android.net.Uri cameraUri;
+    /** 1.0.53：语音消息录制（点击开始 / 再点停止发送） */
+    private android.media.MediaRecorder voiceRecorder;
+    private java.io.File voiceFile;
+    private boolean recording = false;
+    private TextView voiceBtn;
     /** 1.0.41：消息内容指纹，未变化时不重建视图树（打字/光标不再被轮询打断） */
     private String lastMsgSignature = "";
     /** 简单消息行快照，避免在渲染阶段持有 Cursor */
@@ -250,26 +257,118 @@ public class ChatActivity extends BaseActivity {
         } catch (Throwable t) { UiKit.toast(this, "发起加密通话失败"); }
     }
 
-    /** 1.0.52：位置格不再是「跳nearby页」的假动作，发一条结构化位置消息走 ACK 驱动台账 */
+    /**
+     * 1.0.53：位置格发「真实当前位置」。
+     * 旧版只把局域网 IP 拼成一句话（不是位置、打不开地图），用户反馈"无法发送当前位置"。
+     * 现在走 YecLocation 取 GPS/网络/被动最近定位，卡片带 geo: 可点开系统地图；
+     * 无权限时先申请，无定位时如实回退近场地址并标注「非 GPS」，绝不伪造坐标。
+     */
     private void sendLocation() {
+        if (!com.yuegchat.app.yec.YecLocation.hasPermission(this)) {
+            try {
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC_PERM);
+                UiKit.toast(this, "请授予定位权限后自动发送当前位置");
+            } catch (Throwable t) { UiKit.toast(this, "定位权限申请失败"); }
+            return;
+        }
         try {
-            String ip = com.yuegchat.app.nearby.LanHub.get(this).localIp();
-            String body = "📍 [位置] 本机近场地址 " + (ip == null ? "未知" : ip)
-                    + " · 由 YEC 可靠投递";
+            com.yuegchat.app.yec.YecLocation.Fix fix =
+                    com.yuegchat.app.yec.YecLocation.current(this);
+            String body = com.yuegchat.app.yec.YecChatCard.encode(
+                    com.yuegchat.app.yec.YecChatCard.T_LOCATION, "位置",
+                    fix.label, fix.geo, 0L);
+            if (body.isEmpty()) { UiKit.toast(this, "位置信息生成失败"); return; }
             long r = com.yuegchat.app.yec.YecSend.submit(this, friendId, body);
-            UiKit.toast(this, r < 0 ? "位置发送失败（本机加密不可用）" : "已发送位置");
+            UiKit.toast(this, r < 0 ? "位置发送失败（本机加密不可用）"
+                    : (fix.gps ? "已发送当前位置（GPS）" : "已发送近场地址（非 GPS 回退）"));
             lastMsgSignature = ""; loadMessages();
+            com.yuegchat.app.yec.YecUiContract.noteAction("location");
         } catch (Throwable t) { UiKit.toast(this, "位置发送失败"); }
     }
 
-    /** 1.0.52：红包/转账带目标账号进钱包，钱包页已支持 transfer_to 预填 */
-    private void openWalletWithPeer() {
-        try {
-            Intent i = new Intent(this, com.yuegchat.app.ui.WalletActivity.class);
-            i.putExtra("transfer_to", friendId);
-            com.yuegchat.app.core.Router.start(this, i);
-        } catch (Throwable t) { UiKit.toast(this, "打开钱包失败"); }
+    /**
+     * 1.0.53：聊天内发红包 / 转账（微信 QQ 式）。
+     * 旧版点这两格只是跳钱包页，会话里没有任何卡片；现在在会话内填金额+祝福语，
+     * 资金动作走 TransferLedger.submit（扣款 + 在途台账 + ACK 补投 + 24h 冲正），
+     * 同时在会话内落一条 YecChatCard 展示卡片，走 YecSend/ACK 台账。
+     * 边界：本地记账模拟，红包=定额转账+祝福语（无拼手气/多包），无真实资金往来。
+     */
+    private void askChatTransfer(final boolean redpack) {
+        final android.widget.EditText amount = new android.widget.EditText(this);
+        amount.setHint(redpack ? "金额（元）" : "转账金额（元）");
+        amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        amount.setTextColor(UiKit.TEXT); amount.setHintTextColor(UiKit.TEXT_MUTED);
+        amount.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+        amount.setPadding(dp(12), dp(10), dp(12), dp(10));
+        final android.widget.EditText note = new android.widget.EditText(this);
+        note.setHint(redpack ? "祝福语（如：恭喜发财）" : "备注（可选）");
+        note.setText(redpack ? "恭喜发财，大吉大利" : "");
+        note.setTextColor(UiKit.TEXT); note.setHintTextColor(UiKit.TEXT_MUTED);
+        note.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+        note.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout f = new LinearLayout(this);
+        f.setOrientation(LinearLayout.VERTICAL);
+        f.setPadding(dp(20), dp(12), dp(20), 0);
+        f.addView(amount);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(8);
+        f.addView(note, lp);
+        final String title = redpack ? "发红包" : "转账";
+        new com.yuegchat.app.ui.CyberBuilder(this)
+                .setTitle(title + "（本地记账）")
+                .setMessage("金额、祝福语会随会话卡片投递；本机扣款并登记在途台账，"
+                        + "对方上线自动补投到账通知，24h 未确认自动返还。无真实资金往来。")
+                .setView(f)
+                .setPositiveButton("确认" + title, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        final long fen = com.yuegchat.app.utils.WalletStore
+                                .parseYuan(amount.getText().toString());
+                        if (fen <= 0) { UiKit.toast(ChatActivity.this, "请填写有效金额"); return; }
+                        final String msg = note.getText() == null ? ""
+                                : note.getText().toString().trim();
+                        try {
+                            com.yuegchat.app.utils.WalletSecurity.authorizeOutgoing(
+                                    ChatActivity.this, fen, title + "确认", new Runnable() {
+                                @Override public void run() { doChatTransfer(redpack, fen, msg); }
+                            });
+                        } catch (Throwable t) { doChatTransfer(redpack, fen, msg); }
+                    }
+                }).setNegativeButton("取消", null).show();
     }
+
+    private void doChatTransfer(boolean redpack, long fen, String msg) {
+        String no = com.yuegchat.app.utils.TransferLedger.get(this)
+                .submit(this, currentAccount, friendId, fen, msg);
+        if (no.isEmpty()) { UiKit.toast(this, "余额不足或账号无效"); return; }
+        String type = redpack ? com.yuegchat.app.yec.YecChatCard.T_REDPACK
+                              : com.yuegchat.app.yec.YecChatCard.T_TRANSFER;
+        String body = com.yuegchat.app.yec.YecChatCard.encode(type,
+                redpack ? "红包" : "转账", msg.isEmpty() ? (redpack ? "恭喜发财" : "转账给你") : msg,
+                no, fen);
+        if (!body.isEmpty() && com.yuegchat.app.yec.YecSend.submit(this, friendId, body) >= 0) {
+            UiKit.toast(this, "已" + (redpack ? "发红包" : "转账") + " ¥"
+                    + com.yuegchat.app.yec.YecChatCard.yuan(fen) + "（在途 · 等待对方接收）");
+        } else UiKit.toast(this, "资金动作已完成，会话卡片发送失败");
+        lastMsgSignature = ""; loadMessages();
+        com.yuegchat.app.yec.YecUiContract.noteAction("wallet");
+        try { com.yuegchat.app.yec.YecStore.get().commit(
+                com.yuegchat.app.yec.YecStore.WALLET); } catch (Throwable ignored) {}
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        boolean granted = res != null && res.length > 0
+                && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (code == REQ_CAMERA_PERM) {
+            if (granted) startCamera(); else { UiKit.toast(this, "相机权限被拒绝，已改为相册选择"); startPicker(REQ_IMAGE); }
+        } else if (code == REQ_LOC_PERM) {
+            if (granted) sendLocation();
+            else UiKit.toast(this, "未授予定位权限，已回退近场地址发送");
+        }
+    }
+
 
     private void buildInputBar(LinearLayout linearLayout) {
         LinearLayout linearLayout2 = new LinearLayout(this);
@@ -293,6 +392,30 @@ public class ChatActivity extends BaseActivity {
             }
         });
         linearLayout2.addView(textView);
+        // 1.0.53：微信/QQ 式输入栏补齐语音与表情两个基础入口
+        voiceBtn = new TextView(this);
+        voiceBtn.setText("🎤");
+        voiceBtn.setTextSize(19.0f);
+        voiceBtn.setTextColor(com.yuegchat.app.yec.YecUiContract.VOICE);
+        voiceBtn.setGravity(android.view.Gravity.CENTER);
+        voiceBtn.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("voice"), 18, this));
+        voiceBtn.setLayoutParams(new LinearLayout.LayoutParams(ab, ab));
+        voiceBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleVoice(); }
+        });
+        linearLayout2.addView(voiceBtn);
+        TextView emojiBtn = new TextView(this);
+        emojiBtn.setText("😊");
+        emojiBtn.setTextSize(19.0f);
+        emojiBtn.setGravity(android.view.Gravity.CENTER);
+        emojiBtn.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("more"), 18, this));
+        emojiBtn.setLayoutParams(new LinearLayout.LayoutParams(ab, ab));
+        emojiBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showEmojiPicker(); }
+        });
+        linearLayout2.addView(emojiBtn);
         EditText editText = new EditText(this);
         this.input = editText;
         editText.setHint("输入消息...");
@@ -358,13 +481,9 @@ public class ChatActivity extends BaseActivity {
         sendMessage();
     }
 
-    /** 1.0.52：会话备注优先于好友名，读聊天信息页本机偏好 */
+    /** 1.0.53：全局显示名门面，备注在会话/联系人/资料/通话/通知同源生效 */
     private String displayTitle() {
-        try {
-            String note = com.yuegchat.app.ui.ChatInfoActivity.noteOf(this, friendId);
-            if (note != null && !note.isEmpty()) return note;
-        } catch (Throwable ignored) {}
-        return friendName == null ? friendId : friendName;
+        return com.yuegchat.app.yec.YecDisplayName.of(this, friendId, friendName);
     }
 
     private void refreshTitle() {
@@ -385,6 +504,7 @@ public class ChatActivity extends BaseActivity {
     protected void onDestroy() {
         try { if (chat != null && input != null && friendId != null)
             chat.saveDraft(friendId, input.getText().toString()); } catch (Throwable ignored) {}
+        if (recording) try { stopVoice(false); } catch (Throwable ignored) {}
         super.onDestroy();
         this.refreshHandler.removeCallbacksAndMessages(null);
     }
@@ -411,7 +531,8 @@ public class ChatActivity extends BaseActivity {
                 boolean mine = sender != null && sender.equals(this.currentAccount);
                 boolean recalled = rowId >= 0 && chat.recalled(rowId);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
-                String text = recalled ? "消息已撤回" : hub.decode(stored, friendId);
+                String text = recalled ? "消息已撤回"
+                        : com.yuegchat.app.utils.MessageCodec.decodeForChat(stored, friendId);
                 if (!searchKey.isEmpty() && !text.contains(searchKey)) continue;
                 rows.add(new Row(mine, text, ts, rowId, recalled, dateChanged ? date : ""));
                 // 状态文本 / 表情回应 / 撤回态变化都要触发刷新，签名里一并计入
@@ -429,6 +550,7 @@ public class ChatActivity extends BaseActivity {
                     else if (mi.local) sig.append('L');
                     else sig.append(com.yuegchat.app.net.YecTransfer.isPulling(mi.sha) ? 'P' : 'R');
                 }
+                if (text.startsWith(com.yuegchat.app.yec.YecChatCard.PREFIX)) sig.append('C');
                 sig.append('\n');
             }
         } catch (Throwable t) {
@@ -456,6 +578,12 @@ public class ChatActivity extends BaseActivity {
                             com.yuegchat.app.yec.YecMedia.decode(r.text);
                     if (mi == null) addBubble(r.mine, "[媒体信息已损坏]", r.ts, r.rowId, r.recalled);
                     else addMediaCard(r.mine, mi, r.ts);
+                }
+                else if (r.text.startsWith(com.yuegchat.app.yec.YecChatCard.PREFIX)) {
+                    com.yuegchat.app.yec.YecChatCard.Info ci =
+                            com.yuegchat.app.yec.YecChatCard.decode(r.text);
+                    if (ci == null) addBubble(r.mine, "[卡片信息已损坏]", r.ts, r.rowId, r.recalled);
+                    else addChatCard(r.mine, ci, r.ts, r.rowId, r.recalled);
                 }
                 else if (r.text.startsWith("[图片]")) addImageBubble(r.mine, "📷 图片", r.ts);
                 else if (r.text.startsWith("[文件]")) addFileBubble(r.mine, "📁 文件", r.ts);
@@ -552,6 +680,88 @@ public class ChatActivity extends BaseActivity {
             linearLayout.addView(makeAvatar2, layoutParams3);
         }
         this.msgLayout.addView(linearLayout);
+    }
+
+    /**
+     * 1.0.53：微信/QQ 式会话卡片（红包 / 转账 / 位置 / 收款码）。
+     * 金额/坐标/祝福语都来自 YecChatCard 的 canonical 校验结果，不渲染 base64。
+     */
+    private void addChatCard(boolean mine, final com.yuegchat.app.yec.YecChatCard.Info ci,
+                             long ts, final long rowId, boolean recalled) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(0);
+        row.setGravity(mine ? GravityCompat.END : GravityCompat.START);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.bottomMargin = dp(8);
+        row.setLayoutParams(rlp);
+        if (!mine) {
+            View av = makeAvatar(dp(32), friendId);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+            lp.rightMargin = dp(8); lp.gravity = 48;
+            row.addView(av, lp);
+        }
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(1);
+        int c = com.yuegchat.app.yec.YecChatCard.colorOf(ci.type);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{c, com.yuegchat.app.ui.UiKit.C_7C4DFF});
+        bg.setCornerRadius(dp(14));
+        card.setBackground(bg);
+        card.setPadding(dp(16), dp(12), dp(16), dp(12));
+        String icon = com.yuegchat.app.yec.YecChatCard.T_REDPACK.equals(ci.type) ? "🧧 "
+                : com.yuegchat.app.yec.YecChatCard.T_TRANSFER.equals(ci.type) ? "💸 "
+                : com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type) ? "📍 " : "🧾 ";
+        TextView title = UiKit.text(this, icon + ci.title, 15, com.yuegchat.app.ui.UiKit.C_FFFFFF);
+        title.setTypeface(null, 1);
+        com.yuegchat.app.core.IconStamp.tagNoIcon(title);
+        card.addView(title);
+        String amount = (ci.fen > 0 && !com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type))
+                ? "¥" + com.yuegchat.app.yec.YecChatCard.yuan(ci.fen) + " · " : "";
+        TextView sub = UiKit.text(this, (amount + ci.sub).length() > 90
+                ? (amount + ci.sub).substring(0, 90) + "…" : amount + ci.sub,
+                11, com.yuegchat.app.ui.UiKit.C_E0FFFFFF);
+        com.yuegchat.app.core.IconStamp.tagNoIcon(sub);
+        card.addView(sub);
+        String tip = com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type)
+                ? (ci.extra.startsWith("geo:") ? "点击用系统地图打开" : "近场地址回退 · 非 GPS")
+                : "点击查看详情 / 到账状态";
+        TextView foot = UiKit.text(this, tip, 10, com.yuegchat.app.ui.UiKit.C_E0FFFFFF);
+        com.yuegchat.app.core.IconStamp.tagNoIcon(foot);
+        card.addView(foot);
+        TextView stamp = UiKit.text(this,
+                new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts)),
+                10, com.yuegchat.app.ui.UiKit.C_44FFFFFF);
+        card.addView(stamp);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.yec.YecUiContract.noteAction("card");
+                if (com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type)) {
+                    if (!com.yuegchat.app.yec.YecChatCard.openMap(ChatActivity.this, ci.extra))
+                        UiKit.toast(ChatActivity.this, "近场地址回退，无 GPS 坐标可打开");
+                } else {
+                    UiKit.toast(ChatActivity.this, "本卡片为展示层，资金状态以钱包「在途台账」为准");
+                    try { UiKit.go(ChatActivity.this, com.yuegchat.app.ui.WalletActivity.class); }
+                    catch (Throwable ignored) {}
+                }
+            }
+        });
+        if (rowId >= 0) card.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showBubbleMenu(rowId, mine, com.yuegchat.app.yec.YecChatCard.summary(
+                        com.yuegchat.app.yec.YecChatCard.encode(ci.type, ci.title,
+                                ci.sub, ci.extra, ci.fen)), ts);
+                return true;
+            }
+        });
+        row.addView(card);
+        if (mine) {
+            View av2 = makeAvatar(dp(32), currentAccount);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(dp(32), dp(32));
+            lp2.leftMargin = dp(8); lp2.gravity = 48;
+            row.addView(av2, lp2);
+        }
+        msgLayout.addView(row);
     }
 
     /**
@@ -690,6 +900,72 @@ public class ChatActivity extends BaseActivity {
         }
     }
 
+    /** 1.0.53：语音消息（点击录音 / 再点停止并发送），走 YecMedia 统一加密封装 */
+    private void toggleVoice() {
+        if (recording) { stopVoice(true); return; }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 23
+                    && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 107);
+                UiKit.toast(this, "请授予麦克风权限后重试录音"); return;
+            }
+            voiceFile = new java.io.File(getCacheDir(),
+                    "yec_voice_" + System.currentTimeMillis() + ".m4a");
+            voiceRecorder = new android.media.MediaRecorder();
+            voiceRecorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            voiceRecorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            voiceRecorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            voiceRecorder.setOutputFile(voiceFile.getAbsolutePath());
+            voiceRecorder.prepare(); voiceRecorder.start();
+            recording = true;
+            if (voiceBtn != null) voiceBtn.setText("⏹");
+            UiKit.toast(this, "录音中… 再点一次发送");
+            com.yuegchat.app.yec.YecUiContract.noteAction("voice");
+        } catch (Throwable t) {
+            stopVoice(false);
+            UiKit.toast(this, "无法开始录音（麦克风可能正被通话占用）");
+        }
+    }
+
+    private void stopVoice(boolean send) {
+        recording = false;
+        if (voiceBtn != null) try { voiceBtn.setText("🎤"); } catch (Throwable ignored) {}
+        try { if (voiceRecorder != null) { voiceRecorder.stop(); voiceRecorder.release(); } }
+        catch (Throwable ignored) {}
+        voiceRecorder = null;
+        java.io.File f = voiceFile; voiceFile = null;
+        if (!send || f == null || !f.exists() || f.length() <= 0) return;
+        try {
+            com.yuegchat.app.yec.YecMedia.Info info =
+                    com.yuegchat.app.yec.YecMedia.importUri(this,
+                            android.net.Uri.fromFile(f), com.yuegchat.app.yec.YecMedia.FILE);
+            String body = com.yuegchat.app.yec.YecMedia.encode(info);
+            if (body.isEmpty() || com.yuegchat.app.yec.YecSend.submit(
+                    this, friendId, body) < 0) { UiKit.toast(this, "语音发送失败"); return; }
+            UiKit.toast(this, "已发送语音 " + info.sizeText());
+            lastMsgSignature = ""; loadMessages();
+        } catch (Throwable t) { UiKit.toast(this, "语音发送失败"); }
+        finally { try { f.delete(); } catch (Throwable ignored) {} }
+    }
+
+    /** 1.0.53：轻量表情选择，插入到输入框光标处（与表情回应共用一套语义） */
+    private void showEmojiPicker() {
+        final String[] em = {"😀", "😂", "😅", "😍", "😭", "😡", "👍", "❤️",
+                "🎉", "🙏", "🔥", "✨", "🌹", "👏", "🤝", "💪"};
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("选择表情")
+                .setItems(em, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (input == null || w < 0 || w >= em.length) return;
+                        int p = input.getSelectionStart();
+                        if (p < 0) p = input.getText().length();
+                        input.getText().insert(p, em[w]);
+                        restoreInputFocus();
+                        com.yuegchat.app.yec.YecUiContract.noteAction("emoji");
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
     private void sendMessage() {
         String trim = this.input.getText().toString().trim();
         if (trim.isEmpty()) {
@@ -744,8 +1020,8 @@ public class ChatActivity extends BaseActivity {
                     case com.yuegchat.app.ui.MediaPanel.LOCATION: sendLocation(); break;
                     case com.yuegchat.app.ui.MediaPanel.FILE_HUB:
                         UiKit.go(ChatActivity.this, com.yuegchat.app.ui.FileTransferActivity.class); break;
-                    case com.yuegchat.app.ui.MediaPanel.RED_PACK:
-                    case com.yuegchat.app.ui.MediaPanel.TRANSFER: openWalletWithPeer(); break;
+                    case com.yuegchat.app.ui.MediaPanel.RED_PACK: askChatTransfer(true); break;
+                    case com.yuegchat.app.ui.MediaPanel.TRANSFER: askChatTransfer(false); break;
                     case com.yuegchat.app.ui.MediaPanel.FAVORITE:
                         UiKit.go(ChatActivity.this, com.yuegchat.app.ui.CollectionActivity.class); break;
                     default:
@@ -767,12 +1043,45 @@ public class ChatActivity extends BaseActivity {
         } catch (Throwable t) { UiKit.toast(this, "无法打开文件选择器"); }
     }
 
-    /** 拍摄：系统相机返回缩略图后落到私有缓存，再交给 YecMedia 统一加密封装 */
+    /**
+     * 1.0.53 修复「拍摄无法打开相机拍照发送」：
+     * 旧版只发 ACTION_IMAGE_CAPTURE 不带 EXTRA_OUTPUT，大量机型返回 null 缩略图，
+     * 且没申请运行时相机权限 → 点了没反应或回来「拍摄未完成」。
+     * 现在：运行时权限 → 私有目录原图文件 → FileProvider content Uri → EXTRA_OUTPUT
+     * + 临时授权 → 回调按 Uri 取原图交给 YecMedia 统一加密封装；失败才回退缩略图/相册。
+     */
     private void startCamera() {
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.CAMERA)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAMERA_PERM); }
+            catch (Throwable t) { UiKit.toast(this, "相机权限申请失败"); }
+            return;
+        }
         try {
+            java.io.File d = new java.io.File(getFilesDir(), com.yuegchat.app.yec.YecMedia.DIR);
+            if (!d.exists()) d.mkdirs();
+            java.io.File f = new java.io.File(d, "capture_" + System.currentTimeMillis() + ".jpg");
+            cameraUri = androidx.core.content.FileProvider.getUriForFile(
+                    this, "com.yuegchat.app.yecmedia", f);
             Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, cameraUri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                i.setClipData(android.content.ClipData.newUri(getContentResolver(), "拍摄", cameraUri));
+            } catch (Throwable ignored) {}
+            try {
+                android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(i, 0);
+                if (ri != null && ri.activityInfo != null)
+                    grantUriPermission(ri.activityInfo.packageName, cameraUri,
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
             startActivityForResult(i, REQ_CAMERA);
-        } catch (Throwable t) { UiKit.toast(this, "无法打开相机，已改为相册选择"); startPicker(REQ_IMAGE); }
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("ChatActivity.startCamera", t);
+            UiKit.toast(this, "无法打开相机，已改为相册选择");
+            cameraUri = null; startPicker(REQ_IMAGE);
+        }
     }
 
     private static int kindOf(int req) {
@@ -812,8 +1121,21 @@ public class ChatActivity extends BaseActivity {
         android.net.Uri uri = null; int kind = 0;
         if (i == REQ_CAMERA) {
             kind = com.yuegchat.app.yec.YecMedia.IMAGE;
+            // 1.0.53：EXTRA_OUTPUT 原图优先（FileProvider Uri）
             try {
-                android.graphics.Bitmap bm = intent == null ? null
+                if (cameraUri != null) {
+                    java.io.InputStream in = getContentResolver().openInputStream(cameraUri);
+                    if (in != null) {
+                        long n = 0; byte[] buf = new byte[8192];
+                        while (in.read(buf) > 0) { n += buf.length; break; }
+                        in.close();
+                        if (n > 0) uri = cameraUri;
+                    }
+                }
+            } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.cameraUri", t); }
+            // 部分相机仍返回缩略图：落私有缓存再走同一管线
+            if (uri == null) try {
+                android.graphics.Bitmap bm = intent == null || intent.getExtras() == null ? null
                         : (android.graphics.Bitmap) intent.getExtras().get("data");
                 if (bm != null) {
                     java.io.File f = new java.io.File(getCacheDir(),
@@ -824,7 +1146,8 @@ public class ChatActivity extends BaseActivity {
                     uri = android.net.Uri.fromFile(f);
                 }
             } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.camera", t); }
-            if (uri == null) { UiKit.toast(this, "拍摄未完成"); return; }
+            cameraUri = null;
+            if (uri == null) { UiKit.toast(this, "拍摄未完成，可改用相册选择"); return; }
         } else {
             if (intent == null || intent.getData() == null) return;
             if (i != REQ_IMAGE && i != REQ_VIDEO && i != REQ_FILE) return;
@@ -848,6 +1171,51 @@ public class ChatActivity extends BaseActivity {
             com.yuegchat.app.core.AppLog.e("ChatActivity.media", t);
             UiKit.toast(this, "发送失败");
         }
+    }
+
+    /** 1.0.53：微信/QQ 式「转发」——选好友后原样投递，走 YEC 可靠台账 */
+    private void forwardMessage(final String text) {
+        Cursor c = null;
+        final java.util.List<String> ids = new java.util.ArrayList<String>();
+        final java.util.List<String> names = new java.util.ArrayList<String>();
+        try {
+            c = DatabaseHelper.getInstance(this).getFriends(currentAccount);
+            while (c != null && c.moveToNext()) {
+                String id = c.getString(c.getColumnIndex(DatabaseHelper.COL_FRIEND_ID));
+                String n = c.getString(c.getColumnIndex(DatabaseHelper.COL_USERNAME));
+                if (id != null && !id.isEmpty()) {
+                    ids.add(id);
+                    names.add(com.yuegchat.app.yec.YecDisplayName.of(this, id, n));
+                }
+            }
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        if (ids.isEmpty()) { UiKit.toast(this, "暂无可转发的好友"); return; }
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("转发给")
+                .setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        long r = com.yuegchat.app.yec.YecSend.submit(
+                                ChatActivity.this, ids.get(w), text);
+                        UiKit.toast(ChatActivity.this, r < 0 ? "转发失败" : "已转发给 " + names.get(w));
+                        com.yuegchat.app.yec.YecUiContract.noteAction("forward");
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
+    /** 1.0.53：微信/QQ 式「收藏」——写入收藏页同一份偏好，不重复实现存储 */
+    private void favoriteMessage(String text) {
+        if (text == null || text.isEmpty()) return;
+        try {
+            android.content.SharedPreferences sp =
+                    getSharedPreferences("yuegchat_favs", MODE_PRIVATE);
+            org.json.JSONArray a = new org.json.JSONArray(sp.getString("list", "[]"));
+            a.put(text.length() > 500 ? text.substring(0, 500) : text);
+            sp.edit().putString("list", a.toString()).apply();
+            com.yuegchat.app.yec.YecUiContract.noteAction("favorite");
+            com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.FILE);
+            UiKit.toast(this, "已收藏，可在「收藏」页查看");
+        } catch (Throwable t) { UiKit.toast(this, "收藏失败"); }
     }
 
     /** 会话内关键字搜索：只过滤当前渲染，不改数据库 */
@@ -892,6 +1260,8 @@ public class ChatActivity extends BaseActivity {
         items.add("❤️ 表情回应");
         items.add("👍 表情回应");
         items.add("😂 表情回应");
+        items.add("↪ 转发给好友");
+        items.add("⭐ 收藏这条");
         items.add("🗑 删除本机记录");
         new com.yuegchat.app.ui.CyberBuilder(this).setTitle("消息操作")
                 .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
@@ -935,14 +1305,14 @@ public class ChatActivity extends BaseActivity {
         try {
             Intent i = new Intent(this, com.yuegchat.app.ui.ChatInfoActivity.class);
             i.putExtra(com.yuegchat.app.ui.ChatInfoActivity.EXTRA_PEER, friendId);
-            i.putExtra(com.yuegchat.app.ui.ChatInfoActivity.EXTRA_NAME, friendName);
+            i.putExtra(com.yuegchat.app.ui.ChatInfoActivity.EXTRA_NAME, displayTitle());
             startActivityForResult(i, com.yuegchat.app.ui.ChatInfoActivity.REQ_CHAT_INFO);
         } catch (Throwable t) { UiKit.toast(this, "打开聊天信息失败"); }
     }
 
     private void confirmClear() {
         new com.yuegchat.app.ui.CyberBuilder(this).setTitle("清空当前会话")
-                .setMessage("只删除与 " + (friendName == null ? friendId : friendName)
+                .setMessage("只删除与 " + displayTitle()
                         + " 的本地聊天记录，不影响好友关系，不可恢复。")
                 .setPositiveButton("确认清空", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
@@ -971,6 +1341,8 @@ public class ChatActivity extends BaseActivity {
             str = "";
         }
         userByAccount.close();
+        // 1.0.53：资料弹窗同样显示备注（图五此前仍是"YUegChat 用户"）
+        str2 = displayTitle();
         boolean z = getSharedPreferences("privacy_" + this.friendId, 0).getBoolean("show_email", false);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);

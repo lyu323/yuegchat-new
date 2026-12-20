@@ -180,23 +180,47 @@ public class ChatInfoActivity extends BaseActivity {
         tintRow(rowCloud, "cloud"); box.addView(rowCloud);
 
         box.addView(UiKit.section(this, "YEC 链路 / YU盾 环境"));
-        tvYec = UiKit.text(this, "", 10, com.yuegchat.app.yec.YecUiContract.BACK);
-        tvYec.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 4), UiKit.dp(this, 4), UiKit.dp(this, 6));
-        box.addView(tvYec);
-        tvYu = UiKit.text(this, "", 10, UiKit.TEXT_MUTED);
-        tvYu.setPadding(UiKit.dp(this, 4), 0, UiKit.dp(this, 4), UiKit.dp(this, 8));
-        box.addView(tvYu);
-        tvRisk = UiKit.text(this, "", 11, com.yuegchat.app.yec.YecUiContract.FAIL);
-        tvRisk.setPadding(UiKit.dp(this, 4), 0, UiKit.dp(this, 4), UiKit.dp(this, 8));
-        box.addView(tvRisk);
-        box.addView(UiKit.primaryButton(this, "立即同步补投（上线握手）",
+        // 1.0.53 层次优化：旧版三行长文本叠成一坨青/橙文字（图二"深沉"问题），
+        // 现在分成三张带标题色的卡片，默认两行摘要、点击展开详情。
+        final LinearLayout yecCard = UiKit.card(this);
+        yecCard.setOrientation(LinearLayout.VERTICAL);
+        yecCard.addView(cardTitle("YEC 可靠投递", com.yuegchat.app.yec.YecUiContract.BACK));
+        tvYec = cardBody("", com.yuegchat.app.yec.YecUiContract.BACK);
+        yecCard.addView(tvYec);
+        yecCard.addView(expandToggle(yecCard, tvYec));
+        box.addView(yecCard);
+
+        final LinearLayout yuCard = UiKit.card(this);
+        yuCard.setOrientation(LinearLayout.VERTICAL);
+        yuCard.addView(cardTitle("YU盾 环境结论", com.yuegchat.app.yec.YecUiContract.MORE));
+        tvYu = cardBody("", UiKit.TEXT_MUTED);
+        yuCard.addView(tvYu);
+        yuCard.addView(expandToggle(yuCard, tvYu));
+        box.addView(yuCard);
+
+        final LinearLayout contractCard = UiKit.card(this);
+        contractCard.setOrientation(LinearLayout.VERTICAL);
+        contractCard.addView(cardTitle("YEC UI 契约 / 风险提示",
+                com.yuegchat.app.yec.YecUiContract.CLOUD));
+        tvRisk = cardBody("", com.yuegchat.app.yec.YecUiContract.FAIL);
+        contractCard.addView(tvRisk);
+        contractCard.addView(expandToggle(contractCard, tvRisk));
+        box.addView(contractCard);
+
+        TextView sync = UiKit.primaryButton(this, "立即同步补投（上线握手）",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         com.yuegchat.app.yec.MessageReliability.sync(ChatInfoActivity.this, peer);
                         UiKit.toast(ChatInfoActivity.this, "已发起上线同步，请稍候刷新会话");
                         refreshStatus();
                     }
-                }));
+                });
+        // 与聊天页发送按钮同一套契约渐变，不再是一块孤立的亮蓝色
+        try { sync.setBackground(UiKit.gradient(
+                com.yuegchat.app.yec.YecUiContract.MEDIA,
+                com.yuegchat.app.yec.YecUiContract.ATTACH, 12, this)); }
+        catch (Throwable ignored) {}
+        box.addView(sync);
         box.addView(UiKit.iconRow(this, "YU盾 防护报告", "设备与环境结论，不阻断业务", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -215,9 +239,13 @@ public class ChatInfoActivity extends BaseActivity {
                     @Override public void onClick(View v) { askComplaint(); }
                 });
         tintRow(rowComplaint, "video"); box.addView(rowComplaint);
+        String appVer;
+        try { appVer = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Throwable t) { appVer = "1.0.53"; }
         TextView tail = UiKit.text(this,
-                "YUegChat 1.0.51 · " + com.yuegchat.app.yec.Yec.VERSION
+                "YUegChat " + appVer + " · " + com.yuegchat.app.yec.Yec.VERSION
                         + " · " + com.yuegchat.app.yushield.YuShield.VERSION
+                        + " · " + com.yuegchat.app.yec.YecDisplayName.status()
                         + " · 聊天/钱包/好友统一走 YEC 可靠投递",
                 10, UiKit.TEXT_FAINT);
         tail.setPadding(0, UiKit.dp(this, 16), 0, UiKit.dp(this, 8));
@@ -225,24 +253,60 @@ public class ChatInfoActivity extends BaseActivity {
         refreshStatus();
     }
 
+    /** 卡片标题：色点 + 名称，层次一眼可分 */
+    private TextView cardTitle(String s, int color) {
+        TextView t = UiKit.text(this, "● " + s, 13, color);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setPadding(0, 0, 0, UiKit.dp(this, 6));
+        return t;
+    }
+
+    private TextView cardBody(String s, int color) {
+        TextView t = UiKit.text(this, s, 10, color);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    /** 展开 / 收起详情：默认两行摘要，不把长状态刷满整屏 */
+    private TextView expandToggle(LinearLayout card, final TextView body) {
+        final TextView t = UiKit.text(this, "展开详情 ›", 10,
+                com.yuegchat.app.yec.YecUiContract.BACK);
+        t.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean open = body.getMaxLines() > 2;
+                body.setMaxLines(open ? 2 : 20);
+                t.setText(open ? "展开详情 ›" : "收起 ‹");
+            }
+        });
+        return t;
+    }
+
     private void refreshStatus() {
-        try { tvYec.setText(com.yuegchat.app.yec.MessageReliability.status(this)); }
-        catch (Throwable t) { tvYec.setText("YEC 可靠投递 · 状态不可读"); }
+        if (tvYec != null) try {
+            tvYec.setText(com.yuegchat.app.yec.MessageReliability.status(this));
+        } catch (Throwable t) { tvYec.setText("YEC 可靠投递 · 状态不可读"); }
         try {
             com.yuegchat.app.yushield.YuShield y =
                     com.yuegchat.app.yushield.YuShield.get();
-            tvYu.setText("YU盾 · " + y.status() + "\n"
-                    + com.yuegchat.app.yec.YecUiContract.status());
             int c = com.yuegchat.app.yushield.YuShieldPolicy.levelColor(y.level());
-            tvYu.setTextColor(c);
-            if (y.abnormal()) {
-                tvRisk.setText(y.rooted()
-                        ? "高危环境 root：本机检出 root 方案，通话/转账建议在可信设备上进行"
-                        : "YU盾：设备环境异常，通话/转账建议在可信设备上进行");
-                tvRisk.setTextColor(c);
-                tvRisk.setVisibility(View.VISIBLE);
-            } else tvRisk.setVisibility(View.GONE);
-        } catch (Throwable t) { tvYu.setText("YU盾 · 状态不可读"); }
+            if (tvYu != null) {
+                tvYu.setText("YU盾 · " + y.status());
+                tvYu.setTextColor(c);
+            }
+            if (tvRisk != null) {
+                tvRisk.setText(com.yuegchat.app.yec.YecUiContract.status()
+                        + "\n" + com.yuegchat.app.voip.VoipManager.get().modeStatus()
+                        + (y.abnormal()
+                            ? "\n" + (y.rooted()
+                                ? "高危环境 root：通话/转账建议在可信设备上进行"
+                                : "设备环境异常，通话/转账建议在可信设备上进行")
+                            : "\n环境正常 · 两系统联动只提示不阻断业务"));
+                tvRisk.setTextColor(y.abnormal() ? c
+                        : com.yuegchat.app.yec.YecUiContract.OK);
+            }
+        } catch (Throwable t) { if (tvYu != null) tvYu.setText("YU盾 · 状态不可读"); }
     }
 
     /** 1.0.52：行右侧值染色，让不同功能一眼可分（页内统一走 YEC UI 契约） */
@@ -310,10 +374,15 @@ public class ChatInfoActivity extends BaseActivity {
 
     /** 供 ChatActivity 读取会话备注；空串表示用好友名 */
     public static String noteOf(android.content.Context c, String peer) {
+        return com.yuegchat.app.yec.YecDisplayName.note(c, peer);
+    }
+
+    /** 1.0.53：隐藏会话开关供主会话列表读取（全局会话设置同源） */
+    public static boolean hiddenOf(android.content.Context c, String peer) {
         try {
             return c.getSharedPreferences("yuegchat_chat_info", android.content.Context.MODE_PRIVATE)
-                    .getString(P_NOTE + peer, "");
-        } catch (Throwable t) { return ""; }
+                    .getBoolean(P_EXT + peer + "_hidden", false);
+        } catch (Throwable t) { return false; }
     }
 
     private void askNote() {
@@ -330,10 +399,9 @@ public class ChatInfoActivity extends BaseActivity {
                 .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String v = et.getText() == null ? "" : et.getText().toString().trim();
-                        pref.edit().putString(P_NOTE + peer, v).apply();
-                        com.yuegchat.app.yec.YecUiContract.noteAction("note");
-                        com.yuegchat.app.yec.YecStore.get().commit(
-                                com.yuegchat.app.yec.YecStore.FRIEND);
+                        // 1.0.53：统一走全局显示名门面（写偏好 + 全 App 刷新 + YEC 版本事件）
+                        com.yuegchat.app.yec.YecDisplayName.setNote(
+                                ChatInfoActivity.this, peer, v);
                         UiKit.toast(ChatInfoActivity.this, "备注已保存");
                         sendResult(ACT_NOTE);
                         if (noteSub != null) noteSub.setText("当前：" + v);  // 局部刷新，不重建整页

@@ -48,6 +48,8 @@ public final class YecUiContract {
         if ("media".equals(action) || "album".equals(action)) return MEDIA;
         if ("cloud".equals(action) || "favorite".equals(action)) return CLOUD;
         if ("notify".equals(action)) return NOTICE;
+        if ("location".equals(action) || "card".equals(action)) return MEDIA;
+        if ("forward".equals(action) || "favorite".equals(action)) return CLOUD;
         return BACK;
     }
 

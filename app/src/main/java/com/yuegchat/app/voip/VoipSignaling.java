@@ -31,28 +31,49 @@ public final class VoipSignaling {
     }
 
     /**
+     * 1.0.53：extra 再增第 4 段「通话形态」：;A=语音 / ;V=视频。
+     * 旧版主叫把 video 存在本机变量里却不随 INVITE 发出，被叫永远按语音来电渲染，
+     * 于是「点视频通话，对方收到的还是加密语音通话页」（图一异常的核心）。
+     *
      * 1.0.45：extra 从「ip:port」扩展为「ip:port;X25519公钥hex」。
      * 用 ; 而非 | 是因为信令本身以 | 分帧。公钥随呼叫信令交换，对端
      * 用 X25519 派生同一会话密钥，通话无需事先手工导入密钥 ——
      * 这是真机「加密通话没有声音」最常见的根因（无共享密钥 → 音频不启动）。
      */
     public static String extraOf(String host, int port, String pubHex) {
-        return (host == null ? "" : host) + ":" + port + ";" + (pubHex == null ? "" : pubHex);
+        return extraOf(host, port, pubHex, "A");
     }
 
-    /** 返回 [ip, port, pubHex]，任何字段异常都不抛异常 */
+    /** 1.0.53：;A=语音 / ;V=视频，随 INVITE / ACCEPT 一起交换，两端形态一致 */
+    public static String extraOf(String host, int port, String pubHex, String mode) {
+        return (host == null ? "" : host) + ":" + port + ";" + (pubHex == null ? "" : pubHex)
+                + ";" + ("V".equals(mode) ? "V" : "A");
+    }
+
+    /** 返回 [ip, port, pubHex, mode]，任何字段异常都不抛异常；旧 3 段码默认语音 */
     public static String[] splitExtra(String extra) {
-        String[] out = {"", "", ""};
+        String[] out = {"", "", "", "A"};
         if (extra == null || extra.isEmpty()) return out;
         try {
-            int semi = extra.indexOf(';');
-            String addr = semi >= 0 ? extra.substring(0, semi) : extra;
-            if (semi >= 0) out[2] = extra.substring(semi + 1);
+            String[] parts = extra.split(";", -1);
+            String addr = parts[0];
+            if (parts.length > 1) out[2] = parts[1];
+            if (parts.length > 2 && "V".equals(parts[2])) out[3] = "V";
             int k = addr.lastIndexOf(':');
             if (k > 0) { out[0] = addr.substring(0, k); out[1] = addr.substring(k + 1); }
             else out[0] = addr;
         } catch (Throwable ignored) {}
         return out;
+    }
+
+    /** 自检用纯判据：形态往返 + 旧码兼容 */
+    public static boolean selfTest() {
+        String[] v = splitExtra(extraOf("192.168.1.9", AUDIO_PORT, "abcd", "V"));
+        String[] a = splitExtra(extraOf("192.168.1.9", AUDIO_PORT, "abcd"));
+        String[] old = splitExtra("192.168.1.9:47836;abcd");
+        return "V".equals(v[3]) && "A".equals(a[3]) && "A".equals(old[3])
+                && "192.168.1.9".equals(v[0]) && "47836".equals(v[1])
+                && "abcd".equals(v[2]);
     }
 
     public static boolean isSignal(String payload) {

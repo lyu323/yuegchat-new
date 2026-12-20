@@ -46,7 +46,9 @@ public final class NotifyHelper {
             PendingIntent pi = PendingIntent.getActivity(c, id, i, flags);
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, App.CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(name == null || name.isEmpty() ? "新消息" : name)
+                    // 1.0.53：通知标题也用备注名（会话列表/聊天页/资料/通话同源）
+                    .setContentTitle(name == null || name.isEmpty() ? "新消息"
+                            : com.yuegchat.app.yec.YecDisplayName.of(c, from, name))
                     .setContentText(text == null ? "" : text)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(text == null ? "" : text))
                     .setAutoCancel(true)

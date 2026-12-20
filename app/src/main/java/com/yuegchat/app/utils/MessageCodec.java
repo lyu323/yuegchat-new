@@ -36,6 +36,15 @@ public final class MessageCodec {
 
     public static String decode(String stored) { return decode(stored, ""); }
 
+    /**
+     * 1.0.53：聊天页专用解码 —— 保留 YECC1 卡片原文供渲染成红包/转账/位置气泡；
+     * 会话列表、通知、搜索继续用 decode() 拿到 controlPlaceholder 收敛后的可读摘要。
+     * 其余控制报文（YECT1/YECV1/收款码）仍按 decodeRaw 既有规则收敛，不显示乱码。
+     */
+    public static String decodeForChat(String stored, String peer) {
+        return decodeRaw(stored, peer);
+    }
+
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
         String decoded = decodeRaw(stored, peer);
@@ -54,6 +63,15 @@ public final class MessageCodec {
         if (s.startsWith("YECV1:")) return "[资料同步]";
         if (s.startsWith("YUEGVOIP1:")) return "[通话信令]";
         if (s.startsWith("YEC1I:") || s.startsWith("YEC1N:")) return "[YEC 认证报文]";
+        // 1.0.53：图三那一大段 YUEGPAY2:… 是签名收款码被当普通文本落库/发出。
+        // 会话里只显示可读标签，码文本身仍可在钱包「扫码/粘贴付款」里使用。
+        if (s.startsWith("YUEGPAY2:") || s.startsWith("YUEGPAY:")
+                || s.startsWith("YEC1PAY:")) return "[收款码]";
+        // 1.0.53：结构化卡片在会话列表/通知/搜索里显示摘要，不暴露 base64
+        if (s.startsWith(com.yuegchat.app.yec.YecChatCard.PREFIX)) {
+            String sum = com.yuegchat.app.yec.YecChatCard.summary(s);
+            return sum.isEmpty() ? "[卡片消息]" : sum;
+        }
         return s;
     }
 
@@ -62,6 +80,9 @@ public final class MessageCodec {
         if (stored.startsWith("YECT1:")) return "[转账通知]";
         if (stored.startsWith("YECV1:")) return "[资料同步]";
         if (stored.startsWith("YUEGVOIP1:")) return "[通话信令]";
+        // 1.0.53：历史明文落库的收款码也收敛成标签（不解密、不外发）
+        if (stored.startsWith("YUEGPAY2:") || stored.startsWith("YUEGPAY:")
+                || stored.startsWith("YEC1PAY:")) return "[收款码]";
         // 1.0.35 YEC1V 本地保管库密文（全工程消息存储统一格式）
         if (stored.startsWith(com.yuegchat.app.yec.YecCipher.VAULT_PREFIX)) return decodeVault(stored);
         // 1.0.34 YEC/1 自研加密信封（优先于旧格式）

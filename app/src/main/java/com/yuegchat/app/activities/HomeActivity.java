@@ -1335,6 +1335,9 @@ public class HomeActivity extends BaseActivity {
                 String peer = (sender != null && sender.equals(this.currentAccount))
                         ? lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_RECEIVER_ID)) : sender;
                 String name = lastMessages.getString(lastMessages.getColumnIndex(DatabaseHelper.COL_USERNAME));
+                // 1.0.53：备注优先（会话列表与聊天页同源）；隐藏会话不在列表显示
+                name = com.yuegchat.app.yec.YecDisplayName.of(this, peer, name);
+                if (com.yuegchat.app.ui.ChatInfoActivity.hiddenOf(this, peer)) continue;
                 String stored = lastMessages.getString(lastMessages.getColumnIndex("content"));
                 long ts = lastMessages.getLong(lastMessages.getColumnIndex(DatabaseHelper.COL_TIMESTAMP));
                 String preview = com.yuegchat.app.utils.MessageCodec.decode(stored, peer);
@@ -1581,10 +1584,15 @@ public class HomeActivity extends BaseActivity {
             String name = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_USERNAME));
             String sig = friends.getString(friends.getColumnIndex(DatabaseHelper.COL_SIGNATURE));
             if (sig == null || sig.isEmpty()) sig = "这个人很懒，什么都没写";
+            // 1.0.53：联系人搜索同时匹配备注；列表展示名与全局显示名门面一致
+            String shown = com.yuegchat.app.yec.YecDisplayName.of(this, id, name);
+            String note = com.yuegchat.app.yec.YecDisplayName.note(this, id);
             if (contactQuery != null && contactQuery.length() > 0
                     && !(name != null && name.contains(contactQuery))
+                    && !(shown != null && shown.contains(contactQuery))
+                    && !(note != null && note.contains(contactQuery))
                     && !(id != null && id.contains(contactQuery))) return;
-            this.contactLayout.addView(makeContactItem(name, sig, 0L, id));
+            this.contactLayout.addView(makeContactItem(shown, sig, 0L, id));
         } catch (Throwable ignored) {}
     }
 
@@ -1664,6 +1672,12 @@ public class HomeActivity extends BaseActivity {
                 HomeActivity.this.m71xaf72ed5b(str3, str, view);
             }
         });
+        // 1.0.53：QQ/微信式会话长按菜单（置顶/免打扰/已读/删除）
+        linearLayout.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showConversationMenu(str3, str); return true;
+            }
+        });
         // 1.0.46：会话/联系人行按「对端账号」取头像，旧版一律渲染 currentAccount，
         // 于是每个会话都顶着自己的头像，对方头像永远不显示。
         int av = com.yuegchat.app.ui.UiKit.dp(this, 48);
@@ -1714,6 +1728,30 @@ public class HomeActivity extends BaseActivity {
             linearLayout.addView(textView3);
         }
         return linearLayout;
+    }
+
+    /** 1.0.53：会话长按操作，与「聊天信息页」共用 ChatStore 设置，同源生效 */
+    private void showConversationMenu(final String peer, String name) {
+        if (peer == null || peer.isEmpty()) return;
+        final com.yuegchat.app.utils.ChatStore cs =
+                com.yuegchat.app.utils.ChatStore.get(this);
+        final String[] items = {
+                cs.pinned(peer) ? "取消置顶" : "置顶会话",
+                cs.muted(peer) ? "关闭免打扰" : "消息免打扰",
+                "标记已读", "删除聊天记录"};
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle(name)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (w == 0) { cs.setPinned(peer, !cs.pinned(peer)); UiKit.toast(HomeActivity.this, "已更新置顶"); }
+                        else if (w == 1) { cs.setMuted(peer, !cs.muted(peer)); UiKit.toast(HomeActivity.this, "已更新免打扰"); }
+                        else if (w == 2) { cs.clearUnread(peer); UiKit.toast(HomeActivity.this, "已标记已读"); }
+                        else if (w == 3) {
+                            com.yuegchat.app.data.DataHub.get(HomeActivity.this).clearChat(peer);
+                            UiKit.toast(HomeActivity.this, "已删除本机聊天记录");
+                        }
+                        refreshChatList();
+                    }
+                }).setNegativeButton("取消", null).show();
     }
 
     /* renamed from: lambda$makeContactItem$26$com-yuegchat-app-activities-HomeActivity, reason: not valid java name */

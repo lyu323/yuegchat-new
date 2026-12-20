@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.52";
+    public static final String VERSION = "YUS/1.0.53";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -134,6 +134,15 @@ public final class YuShield {
                         com.yuegchat.app.yec.MessageReliability.status(c),
                         YuShieldPolicy.W_BACKEND, false));
             } catch (Throwable ignored) {}
+            // 1.0.53：会话能力（全局显示名/卡片/位置/VoIP 形态）也纳入同一份报告
+            try {
+                out.add(new YuShieldReport.Item("YEC 1.0.53 会话能力联动",
+                        com.yuegchat.app.yec.YecDisplayName.status()
+                        + " · " + com.yuegchat.app.yec.YecChatCard.status()
+                        + " · " + com.yuegchat.app.yec.YecLocation.status()
+                        + " · " + com.yuegchat.app.voip.VoipManager.get().modeStatus(),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
             // 1.0.52：UI 契约（分色/动作分发）也是两系统在界面层的结合点，写进同一份报告
             try {
                 out.add(new YuShieldReport.Item("YEC UI 契约联动",
@@ -212,7 +221,7 @@ public final class YuShield {
     }
 
     /**
-     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.52"，org.json 会把 '/' 写成 "\/"，
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.53"，org.json 会把 '/' 写成 "\/"，
      * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
      * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
      * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，
