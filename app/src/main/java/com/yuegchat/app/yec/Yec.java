@@ -178,7 +178,8 @@ public final class Yec {
 
         // 轻量模糊测试：随机翻转/截断信封字节，open 绝不返回正确明文
         int fuzz = 0;
-        java.security.SecureRandom fr = new java.security.SecureRandom(seed);
+        java.security.SecureRandom fr = new java.security.SecureRandom();
+        fr.setSeed(seed);
         for (int i = 0; i < 192; i++) {
             if (cipher.isEmpty()) break;
             try {
