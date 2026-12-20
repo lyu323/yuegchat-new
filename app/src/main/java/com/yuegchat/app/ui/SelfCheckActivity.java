@@ -21,6 +21,8 @@ import java.util.List;
 
 /** 架构自检：把「从未做真机运行测试」这一验证缺口用运行时自检部分补上。 */
 public class SelfCheckActivity extends BaseActivity {
+    /** 1.0.37：本轮自检报告缓存，多个检查项复用，避免重复跑模糊测试造成卡顿 */
+    private volatile com.yuegchat.app.yec.Yec.Report cachedReport;
 
     private final List<String> lines = new ArrayList<String>();
     private LinearLayout box;
@@ -33,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.36-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.37-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -77,6 +79,7 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-crypto", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.Yec.Report r = com.yuegchat.app.yec.Yec.get().selfTest();
+            cachedReport = r;
             check("YEC/1 自研加密系统", r.fail == 0,
                     r.pass + "/" + (r.pass + r.fail) + " 项密码学自检通过 · "
                     + com.yuegchat.app.yec.YecCipher.metrics()
@@ -84,14 +87,15 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-arch", new Runnable() { @Override public void run() {
             String st = com.yuegchat.app.yec.Yec.get().status();
-            boolean ok = st.contains("YEC/1.0.36") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.37") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecStore.get().version("yec.selftest") > 0
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
         }});
         safe("yec-stack", new Runnable() { @Override public void run() {
-            com.yuegchat.app.yec.Yec.Report r = com.yuegchat.app.yec.Yec.get().selfTest();
-            boolean ok = r.fail == 0 && r.pass >= 20
+            com.yuegchat.app.yec.Yec.Report r = cachedReport != null
+                    ? cachedReport : com.yuegchat.app.yec.Yec.get().selfTest();
+            boolean ok = r.fail == 0 && r.pass >= 35
                     && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
                     && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
                     && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
@@ -128,6 +132,32 @@ public class SelfCheckActivity extends BaseActivity {
             check("不退出契约：意图守卫与审计", ok,
                     com.yuegchat.app.yec.YecGuard.get().status() + " · "
                     + com.yuegchat.app.yec.YecGuard.get().auditTrail());
+        }});
+        safe("yec-review", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.Yec.Report a = com.yuegchat.app.yec.Yec.get().selfTest();
+            com.yuegchat.app.yec.Yec.Report b = com.yuegchat.app.yec.Yec.get().selfTest();
+            boolean ok = a.fail == 0 && b.fail == 0 && a.pass == b.pass
+                    && com.yuegchat.app.yec.YecRuntime.get().ready()
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 9
+                    && com.yuegchat.app.yec.YecMetrics.get().installFailures() == 0
+                    && com.yuegchat.app.yec.YecReplayWindow.get().status().contains("持久化已启用");
+            check("评审整改：自检幂等/安装留痕/窗口持久化", ok,
+                    "连跑两次 " + a.pass + "/" + b.pass + " 项 · 安装 "
+                    + com.yuegchat.app.yec.YecRuntime.get().installedCount() + "/10 组件 · "
+                    + com.yuegchat.app.yec.YecReplayWindow.get().status() + " · "
+                    + com.yuegchat.app.yec.YecMetrics.get().summary());
+        }});
+        safe("yec-kat-fuzz", new Runnable() { @Override public void run() {
+            String d = (cachedReport != null ? cachedReport
+                    : com.yuegchat.app.yec.Yec.get().selfTest()).detail.toString();
+            boolean ok = d.contains("✔ KAT · HKDF-SHA256 固定向量")
+                    && d.contains("✔ KAT · 棘轮一步向量")
+                    && d.contains("✔ 信封模糊测试（192 例全拒绝）")
+                    && d.contains("✔ 乱序到达滑动窗口接受")
+                    && d.contains("✔ 同方向重放拦截");
+            check("固定测试向量与信封模糊测试", ok,
+                    "KAT 3 项 · 模糊 192 例 · 乱序窗口 · 同方向真重放 · "
+                    + com.yuegchat.app.yec.YecReplayWindow.get().status());
         }});
         safe("yec-global", new Runnable() { @Override public void run() {
             String cover = com.yuegchat.app.yec.Yec.get().coverage();

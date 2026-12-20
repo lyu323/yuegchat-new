@@ -56,11 +56,12 @@ import javax.crypto.spec.SecretKeySpec;
  *   每推进一个 epoch 立即丢弃旧 chain；解密侧保留最近 3 个 epoch 的 chain
  *   以容忍乱序到达的消息，超出窗口直接拒绝。根密钥永不直接加密数据。
  *
- * 四、重放防御（四道）
+ * 四、重放防御（五道）
  *   1) 时间窗 ±300s（信封 ts，且 ts 参与 AAD 认证）
  *   2) Rust 核心 sealCheck(tag, ts) —— (epoch|seq|ct 前16B摘要) 5 分钟窗口去重
  *   3) Java 侧 seq 水位：同一会话接受严格递增序号，回退即拒
- *   4) GCM 认证 + 常数时间比较（RustCore.ctEq）
+ *   4) Java 侧 64 位滑动窗口（支持乱序、持久化、GCM 认证通过才推进）
+ *   5) GCM 认证 + 常数时间比较（RustCore.ctEq）
  *
  * 五、身份
  *   fingerprint(pubHex) = SHA-256(pub)[0..16] 分组显示，人工核对
@@ -89,12 +90,7 @@ public final class YecCipher {
     private static final String DOMAIN = "YEC/1|";
 
     private static final SecureRandom RND = new SecureRandom();
-    private static final java.util.Map<String, Long> SEQ_WATER =
-            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Long>(64, 0.75f, true) {
-                @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Long> e) {
-                    return size() > 256;
-                }
-            });
+    // 1.0.37：严格递增水位已由 YecReplayWindow 的 64 位滑动窗口取代（支持乱序 + 持久化）
     private static volatile int sealed = 0, opened = 0, rejected = 0, crossChecked = 0;
 
     private YecCipher() {}
@@ -253,16 +249,20 @@ public final class YecCipher {
             String tag = ctx + "|" + epoch + "|" + seq + "|" + ts + "|" + sb;
             if (!vaultCtx && !RustCore.sealCheck(tag, ts)) { rejected++; throw new YecException("重放包已拦截"); }
             String waterKey = ctx + "|" + secret.hashCode();
-            Long last = SEQ_WATER.get(waterKey);
-            // 保管库是本地随机读写，不做会话序号水位；其完整性由 GCM 保证
-            if (!vaultCtx && last != null && seq <= last) { rejected++; throw new YecException("序号回退，拒绝乱序重放"); }
+            // 1.0.37：64 位滑动窗口，窗口内乱序到达可接受，滑出窗口/窗口内重放一律拒绝
+            if (!vaultCtx && !YecReplayWindow.get().accept(waterKey, seq)) {
+                rejected++; throw new YecException("序号滑出窗口或窗口内重放");
+            }
 
             byte[] key = derive(secret, salt, purpose, epoch, ctx);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, iv));
             c.updateAAD(aad(Arrays.copyOf(all, HEAD), purpose, ctx));
             byte[] pt = c.doFinal(all, HEAD + 4, ctLen);
-            if (!vaultCtx) SEQ_WATER.put(waterKey, seq);   // 认证通过才推进水位
+            // 认证通过才推进窗口（失败包绝不推高水位造成自我拒绝服务）
+            if (!vaultCtx && !YecReplayWindow.get().commit(waterKey, seq)) {
+                rejected++; throw new YecException("窗口内重放（并发竞争），拒绝");
+            }
             opened++;
             return new Open(new String(pt, "UTF-8"), epoch, seq, ts, flags);
         } catch (YecException e) { rejected++; throw e; }
@@ -321,7 +321,7 @@ public final class YecCipher {
 
     public static String metrics() {
         return "封装 " + sealed + " · 解封 " + opened + " · 拒绝 " + rejected
-                + " · 序号水位 " + SEQ_WATER.size() + " · 链交叉校验 " + crossChecked;
+                + " · " + YecReplayWindow.get().status() + " · 链交叉校验 " + crossChecked;
     }
 
     // ---------------------------------------------------------------- 工具

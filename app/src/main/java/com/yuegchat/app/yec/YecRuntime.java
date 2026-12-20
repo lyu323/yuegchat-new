@@ -1,0 +1,103 @@
+package com.yuegchat.app.yec;
+
+import android.content.Context;
+
+/**
+ * YEC 1.0.37 · 运行时门面（评审 P1-5 修复）。
+ *
+ * 旧版 Yec 一个 final 单例同时承担「加密协议入口」与「UI 帧调度入口」：
+ * onTouch 里直接调用 GlassClock，加密域与渲染域混在一起，职责过宽。
+ * 现在拆成两个入口：
+ *   YecCrypto  → 安全域（身份 / 近场 / IM / 棘轮，1.0.36 已有）
+ *   YecRuntime → 渲染与调度域（总线 / 帧预算 / 生命周期 / 触摸 / 安装 / 可观测）
+ * Yec 退化为薄兼容门面，只做委托，不再持有任何调度逻辑。
+ *
+ * 评审 P1-4：install() 逐个组件独立 try，任一失败都写 AppLog 并计入
+ * YecMetrics.installFailure()，不再用一个大 catch(Throwable ignored) 吞掉 ——
+ * 否则某个组件没起来时 App 表面正常、实际调度链断开，且没有任何 trace。
+ */
+public final class YecRuntime {
+
+    private static final YecRuntime I = new YecRuntime();
+    public static YecRuntime get() { return I; }
+
+    private volatile boolean ready = false;
+    private volatile int installed = 0;
+
+    private YecRuntime() {}
+
+    /** 由 Application 最早安装：幂等，逐组件留痕 */
+    public void install(Context app) {
+        if (ready) return;
+        ready = true;   // 就绪与"是否跑过自检"解耦（评审 P0-3）
+        init("YecGuard", new Runnable() { @Override public void run() { YecGuard.get(); } });
+        init("YecStore", new Runnable() { @Override public void run() { YecStore.get(); } });
+        init("YecBus", new Runnable() { @Override public void run() { YecBus.get(); } });
+        init("YecDispatcher", new Runnable() { @Override public void run() { YecDispatcher.get(); } });
+        init("YecReplayWindow", new Runnable() { @Override public void run() {
+            YecReplayWindow.get().init(app);
+        } });
+        init("YecArch", new Runnable() { @Override public void run() { YecArch.get(); } });
+        init("YecIm", new Runnable() { @Override public void run() { YecIm.get(); } });
+        init("YecDiscovery", new Runnable() { @Override public void run() { YecDiscovery.get(); } });
+        init("YecCrypto", new Runnable() { @Override public void run() { YecCrypto.metrics(); } });
+        try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
+                + installed + "/10 组件"); } catch (Throwable ignored) {}
+    }
+
+    private void init(String name, Runnable r) {
+        try {
+            r.run();
+            installed++;
+        } catch (Throwable t) {
+            try { com.yuegchat.app.core.AppLog.e("YecRuntime.install." + name, t); }
+            catch (Throwable ignored) {}
+            try { YecMetrics.get().installFailure(); } catch (Throwable ignored) {}
+        }
+    }
+
+    public boolean ready() { return ready; }
+    public int installedCount() { return installed; }
+
+    /** 全局覆盖度：就绪判定不再依赖 selfTest 写过的版本号，且明确输出帧预算状态 */
+    public String coverage() {
+        if (!ready) return "未初始化";
+        return YecBus.get().status() + " · " + YecCrypto.metrics()
+                + " · " + YecDispatcher.get().status()          // 帧预算状态
+                + "\n" + YecArch.get().status() + "\n" + YecIm.get().status()
+                + "\n" + YecDiscovery.get().status()
+                + "\n" + YecReplayWindow.get().status()
+                + "\n" + YecGuard.get().auditTrail();
+    }
+
+    public String status() {
+        return Yec.VERSION + "\n" + YecCipher.metrics() + "\n" + YecCrypto.metrics() + "\n"
+                + YecBus.get().status() + "\n" + YecDispatcher.get().status() + "\n"
+                + YecArch.get().status() + "\n" + YecIm.get().status() + "\n"
+                + YecDiscovery.get().status() + "\n" + YecReplayWindow.get().status() + "\n"
+                + YecGuard.get().status();
+    }
+
+    public boolean isForegroundHost(android.app.Activity a) {
+        return YecGuard.get().isForegroundHost(a);
+    }
+
+    /** 触摸事件统一入口：帧调度 + 玻璃时钟（渲染域，与加密域完全隔离） */
+    public void onTouch(android.view.MotionEvent e) {
+        try { YecDispatcher.get().onTouch(e); }
+        catch (Throwable t) { guarded("YecRuntime.onTouch.dispatcher", t); }
+        try { com.yuegchat.app.ui.GlassClock.get().onTouch(e); }
+        catch (Throwable t) { guarded("YecRuntime.onTouch.clock", t); }
+    }
+
+    /** 1.0.37：吞异常必留痕（AppLog + 指标），杜绝「表面正常、实际断链」 */
+    public void guarded(String where, Throwable t) {
+        try { com.yuegchat.app.core.AppLog.e(where, t); } catch (Throwable ignored) {}
+        try { YecMetrics.get().silentCatch(); YecMetrics.get().isolated(); } catch (Throwable ignored) {}
+    }
+
+    public YecStore store() { return YecStore.get(); }
+    public YecBus bus() { return YecBus.get(); }
+    public YecDispatcher dispatcher() { return YecDispatcher.get(); }
+    public YecGuard guard() { return YecGuard.get(); }
+}

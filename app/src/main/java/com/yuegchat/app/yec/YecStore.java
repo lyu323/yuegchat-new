@@ -19,6 +19,15 @@ public final class YecStore {
 
     private YecStore() {}
 
+    /** 1.0.37：强类型 topic 重载（编译期可查，拼错不再静默多出一路版本号） */
+    public void commit(YecTopic topic) { if (topic != null) commit(topic.key); }
+    public void commitCritical(YecTopic topic) { if (topic != null) commitCritical(topic.key); }
+    public void commitQuiet(YecTopic topic) { if (topic != null) commitQuiet(topic.key); }
+    public long version(YecTopic topic) { return topic == null ? 0L : version(topic.key); }
+    public void subscribe(Object host, YecTopic topic, YecBus.Subscriber s) {
+        if (topic != null) subscribe(host, topic.key, s);
+    }
+
     /** 事务提交后的唯一通知出口：同时桥接三架构事件总线，让 MVC/MVP/MVVM 同步感知 */
     public void commit(String topic) {
         YecBus.get().commit(topic, YecDispatcher.NORMAL);
@@ -32,11 +41,19 @@ public final class YecStore {
 
     /** RefreshBus 旧类型 → YEC topic，令全工程所有写入自动进入 YEC 版本号流水线 */
     public static String topicOf(int refreshType) {
+        YecTopic t = topic(refreshType);
+        return t == null ? ALL : t.key;
+    }
+
+    /** 1.0.37：RefreshBus 旧类型 → 强类型 YecTopic */
+    public static YecTopic topic(int refreshType) {
         switch (refreshType) {
-            case 1: return MESSAGE;   case 2: return FRIEND;   case 3: return PROFILE;
-            case 4: return GROUP;     case 5: return SECURE_LOCAL; case 6: return NETWORK;
-            case 7: return TOPIC;     case 8: return FILE;     case 9: return APPEARANCE;
-            default: return ALL;
+            case 1: return YecTopic.MESSAGE;   case 2: return YecTopic.FRIEND;
+            case 3: return YecTopic.PROFILE;   case 4: return YecTopic.GROUP;
+            case 5: return YecTopic.SECURE_LOCAL; case 6: return YecTopic.NETWORK;
+            case 7: return YecTopic.TOPIC;     case 8: return YecTopic.FILE;
+            case 9: return YecTopic.APPEARANCE;
+            default: return YecTopic.ALL;
         }
     }
 
