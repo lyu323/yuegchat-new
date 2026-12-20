@@ -4,8 +4,8 @@ import android.content.Context;
 
 import com.yuegchat.app.net.LocalNetworkClient;
 import com.yuegchat.app.net.LocalNetworkServer;
-import com.yuegchat.app.net.LanHub;
-import com.yuegchat.app.net.BtHub;
+import com.yuegchat.app.nearby.LanHub;
+import com.yuegchat.app.nearby.BtHub;
 import com.yuegchat.app.net.OfflineQueue;
 import com.yuegchat.app.utils.TransferLedger;
 
