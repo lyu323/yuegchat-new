@@ -107,9 +107,9 @@ public final class VoipAudioEngine {
                 + " · 抖动缓冲 " + jitterDepth() + " / PLC " + plcFrames
                 + " / 迟到 " + lateFrames
                 + " · 输出 " + routeLabel
-                + " · AEC " + (aecOn ? "平台" : (swAecOn ? "软件NLMS" : (platformFx ? "平台内置" : "未提供")))
-                + " NS " + (nsOn ? "平台" : (swNsOn ? "软件抑制" : "未提供"))
-                + " AGC " + (agcOn ? "平台" : (swAgcOn ? "软件自适应" : "未提供"))
+                + " · AEC " + (aecOn ? "平台" : (swAecOn ? "软件NLMS" : (platformFx ? "平台内置" : "平台未提供")))
+                + " NS " + (nsOn ? "平台" : (swNsOn ? "软件抑制" : "平台未提供"))
+                + " AGC " + (agcOn ? "平台" : (swAgcOn ? "软件自适应" : "平台未提供"))
                 + " / 回声抑制 " + echoSuppressed
                 + " · 焦点 " + (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "已获得" : "未获得(" + focus + ")")
                 + " · 通话音量 " + volume + "/" + volumeMax
