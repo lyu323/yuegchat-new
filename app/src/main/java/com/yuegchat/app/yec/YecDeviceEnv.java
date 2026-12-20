@@ -43,6 +43,8 @@ public final class YecDeviceEnv {
     private volatile boolean scanned = false, scannedOk = false;
     private volatile int risk = RISK_NONE;
     private volatile boolean rooted = false, anomaly = false, rootManager = false;
+    /** 1.0.49：命中的 root 方案/注入痕迹明细（YU盾 高危红字与报告用） */
+    private volatile String rootDetail = "";
     private volatile String fingerprint = "";
     private volatile long scannedAt = 0L;
     private final Map<String, String> findings = new java.util.concurrent.ConcurrentHashMap<String, String>();
@@ -91,6 +93,7 @@ public final class YecDeviceEnv {
 
     private void detectEnvironment(Context c) {
         risk = RISK_NONE; rooted = false; anomaly = false; rootManager = false;
+        rootDetail = "";
         // 调试 / 开发态
         try { if (Debug.isDebuggerConnected()) mark("调试器已连接", RISK_NOTICE); }
         catch (Throwable ignored) {}
@@ -151,7 +154,9 @@ public final class YecDeviceEnv {
         } catch (Throwable ignored) {}
         String[] rootPkgs = {"com.topjohnwu.magisk", "eu.chainfire.supersu",
                 "com.noshufou.android.su", "com.koushikdutta.superuser",
-                "me.weishu.kernelsu", "com.resukisu.resukisu"};
+                "me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.nova",
+                "com.sukisu.ultra", "com.resukisu.resukisu", "df.supicker",
+                "com.sukisu.suki", "com.dergoogler.mmagisk", "io.github.vvb2060.magisk"};
         try {
             PackageManager pm = c.getPackageManager();
             for (String pkg : rootPkgs) {
@@ -162,6 +167,12 @@ public final class YecDeviceEnv {
                 catch (Throwable ignored) {}
             }
         } catch (Throwable ignored) {}
+        // 1.0.49 深度 root 检测：KernelSU / APatch / SukiSU 的 LKM 模式不落
+        // /system/bin/su，也不一定留 /data/adb 可读痕迹，旧版完全检不出（真机 KernelSU
+        // 「工作中[越狱模式]」却显示「安全·5/100」）。三层被动探测，全程不执行 su、不提权：
+        // ① 已安装包名关键字  ② /proc/self/maps 注入痕迹  ③ 扩展路径与挂载特征
+        detectRootDeep(c);
+
         // 多开 / 分身（启发式：数据目录路径含多开特征、或 uid 与常见分身段）
         try {
             String dp = c.getFilesDir().getAbsolutePath();
@@ -207,6 +218,69 @@ public final class YecDeviceEnv {
                 || Debug.isDebuggerConnected();
     }
 
+    /** 深度 root 探测：只读取包名字符串与自身进程只读映射，不申请权限、不提权 */
+    private void detectRootDeep(Context c) {
+        java.util.List<String> hits = new java.util.ArrayList<String>();
+        // ① 已安装包名：root 管理器/配套工具（超级用户列表里的 KSU、SukiSU、自选管理器…）
+        try {
+            PackageManager pm = c.getPackageManager();
+            java.util.List<android.content.pm.PackageInfo> ps =
+                    pm.getInstalledPackages(0);
+            String[] keys = {"kernelsu", "ksunext", "sukisu", "resukisu", "magisk",
+                    "apatch", "supicker", "superuser", "supersu", "shizuku.runner",
+                    "zygisk", "lsposed"};
+            for (android.content.pm.PackageInfo pi : ps) {
+                String n = pi.packageName == null ? "" : pi.packageName.toLowerCase(
+                        java.util.Locale.US);
+                for (String k : keys) {
+                    if (n.contains(k)) {
+                        if (!hits.contains("root 管理应用 " + pi.packageName))
+                            hits.add("root 管理应用 " + pi.packageName);
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        // ② /proc/self/maps：LKM/注入型 root 常把 ksud/zygisk 映射到本进程或 zygote
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.FileReader("/proc/self/maps"), 8192);
+            String l; int n = 0;
+            String[] keys = {"libksud", "ksud", "kernelsu", "sukisu", "zygisk",
+                    "magisk", "apatch", "lsposed", "shamiko", "riru", "suhide"};
+            while ((l = r.readLine()) != null && n < 3) {
+                String low = l.toLowerCase(java.util.Locale.US);
+                for (String k : keys) {
+                    if (low.contains(k)) {
+                        if (!hits.contains("进程映射注入 " + k)) hits.add("进程映射注入 " + k);
+                        n++; break;
+                    }
+                }
+            }
+            r.close();
+        } catch (Throwable ignored) {}
+        // ③ 扩展痕迹路径（存在性判断，无权限时自然返回 false，不绕过 SELinux）
+        String[] ext = {"/data/adb/ksu/.version", "/data/adb/ksud", "/data/adb/ksu/bin/ksud",
+                "/data/adb/apatch/version", "/data/adb/sukisu", "/data/adb/ksu/modules",
+                "/dev/ksu", "/dev/kernelsu", "/system/lib/libksud.so",
+                "/vendor/lib64/libksud.so", "/data/adb/magisk.db", "/cache/su",
+                "/dev/su", "/system/etc/init/magisk.rc"};
+        for (String p : ext) {
+            try { if (new File(p).exists()) {
+                if (!hits.contains("root 方案痕迹 " + p)) hits.add("root 方案痕迹 " + p);
+                break;
+            } } catch (Throwable ignored) {}
+        }
+        if (hits.isEmpty()) return;
+        rooted = true; rootManager = true;
+        StringBuilder b = new StringBuilder();
+        for (String h : hits) { if (b.length() > 0) b.append(" / "); b.append(h); }
+        rootDetail = b.toString();
+        mark("检出 root 环境（KernelSU/Magisk/APatch 类方案）", RISK_HIGH);
+        findings.put("root 方案明细(" + hits.size() + " 项)", "高风险");
+        try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
+    }
+
     private void mark(String what, int level) {
         findings.put(what, level == RISK_HIGH ? "高风险" : "提示");
         if (level > risk) risk = level;
@@ -237,6 +311,8 @@ public final class YecDeviceEnv {
     public boolean rooted() { return rooted; }
     /** 是否存在 root 管理方案（Magisk/KSU/APatch 等） */
     public boolean rootManager() { return rootManager; }
+    /** 1.0.49：命中的 root 方案/注入痕迹明细，供 YU盾 红字高危与报告 */
+    public String rootDetail() { return rootDetail; }
     /** 环境是否异常（供 YU盾 与自检页统一显示） */
     public boolean anomaly() { return anomaly; }
     public String riskLabel() {
@@ -251,7 +327,7 @@ public final class YecDeviceEnv {
                 + " · 指纹 " + (fingerprint.isEmpty() ? "?" : fingerprint)
                 + " · 风险 " + (risk == RISK_HIGH ? "高" : risk == RISK_NOTICE ? "提示" : "无")
                 + " · " + riskLabel()
-                + (rooted ? " · 设备有 Root" : "")
+                + (rooted ? " · 高危环境 root" : "")
                 + " · 命中 " + findings.size() + " 项"
                 + (scannedOk ? "" : " · 扫描未完成");
     }
@@ -273,7 +349,8 @@ public final class YecDeviceEnv {
             JSONObject o = new JSONObject();
             o.put("ok", scannedOk).put("risk", risk).put("fp", fingerprint)
              .put("at", scannedAt).put("rooted", rooted)
-             .put("anomaly", anomaly).put("label", riskLabel());
+             .put("anomaly", anomaly).put("label", riskLabel())
+             .put("rootManager", rootManager).put("rootDetail", rootDetail);
             for (Map.Entry<String, String> e : device.entrySet()) o.put("d_" + e.getKey(), e.getValue());
             JSONObject f = new JSONObject();
             for (Map.Entry<String, String> e : findings.entrySet()) f.put(e.getKey(), e.getValue());

@@ -47,6 +47,8 @@ public final class MessageCodec {
     public static String controlPlaceholder(String s) {
         if (s == null || s.isEmpty()) return "";
         if (s.startsWith("YECT1:")) return "[转账通知]";
+        if (s.startsWith("YECTA1:")) return "[到账确认]";
+        if (s.startsWith("YECTR1:")) return "[收款请求]";
         if (s.startsWith("YECV1R:")) return "[资料同步]";
         if (s.startsWith("YECV1:")) return "[资料同步]";
         if (s.startsWith("YUEGVOIP1:")) return "[通话信令]";

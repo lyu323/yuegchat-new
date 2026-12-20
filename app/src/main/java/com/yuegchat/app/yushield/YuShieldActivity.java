@@ -64,6 +64,16 @@ public class YuShieldActivity extends BaseActivity {
         summary = UiKit.text(this, y.status(), 15, UiKit.TEXT);
         summary.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
         card.addView(summary);
+        // 1.0.49：检出 root 环境 → 红色字体明确「高危环境 root」，不再显示成「安全」
+        if (y.rooted()) {
+            TextView danger = UiKit.text(this, "高危环境 root", 18, 0xFFFF3C4D);
+            danger.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            danger.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 4));
+            card.addView(danger);
+            TextView why = UiKit.text(this, "检出 " + y.rootDetail(), 11, 0xFFFF3C4D);
+            card.addView(why);
+            summary.setTextColor(0xFFFF3C4D);
+        }
         findings = UiKit.text(this, y.report(), 12, UiKit.TEXT_SUB);
         card.addView(findings);
         box.addView(card);
@@ -103,7 +113,7 @@ public class YuShieldActivity extends BaseActivity {
         }));
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 检测到 root / 调试注入 / 加密内核异常时明确显示「设备环境异常」\n"
+                "· 检出 root 环境时以红色字体明确显示「高危环境 root」\n"
               + "· 启发式检测有误报也可能被绕过，只做提示与留痕，不阻断业务、不提权\n"
               + "· 后端接口已预留在 YEC（YecBackendApi），本版暂未启用\n"
               + "· 报告只在本机生成，不上传设备标识、账号或密钥", 11, UiKit.TEXT_SUB));

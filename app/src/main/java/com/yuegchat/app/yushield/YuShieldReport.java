@@ -25,6 +25,8 @@ public final class YuShieldReport {
          .append("等级 ").append(YuShieldPolicy.levelName(level))
          .append(" · 风险分 ").append(score).append("/100\n")
          .append("YEC ").append(yecStatus == null ? "" : yecStatus).append('\n');
+        if (level >= YuShieldPolicy.LEVEL_HIGH)
+            b.append("⚠ 高危环境 root：本机检出 root 方案或注入痕迹\n");
         if (items.isEmpty()) b.append("· 未发现异常项\n");
         for (Item i : items) {
             b.append("· [").append(i.abnormal ? "异常" : "提示").append("] ")
@@ -36,7 +38,7 @@ public final class YuShieldReport {
     public static String json(int score, int level, List<Item> items) {
         try {
             JSONObject o = new JSONObject();
-            o.put("system", "YU盾").put("version", "YUS/1.0.48");
+            o.put("system", "YU盾").put("version", YuShield.VERSION);
             o.put("score", score).put("level", level)
              .put("levelName", YuShieldPolicy.levelName(level));
             JSONArray a = new JSONArray();

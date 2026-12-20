@@ -91,6 +91,13 @@ public final class VoipAudioEngine {
     private volatile boolean playReady = false;
     private volatile boolean[] seenWindow = new boolean[REORDER_WINDOW];
     private volatile float hpX = 0f, hpY = 0f;
+    /** 1.0.49：采集/播放各自独立的滤波器状态（旧版共用一套 → 串扰引入金属嘈杂声） */
+    private float capHpX = 0f, capHpY = 0f, playHpX = 0f, playHpY = 0f;
+    private volatile float noiseFloor = 40f, agcGain = 1f;
+    /** 软件回声消除：平台没给 AEC 时由播放参考帧驱动 NLMS 自适应滤波 */
+    private final SoftwareAec echoCancel = new SoftwareAec();
+    private volatile boolean swAecOn = false, swNsOn = false, swAgcOn = false;
+    private volatile long echoSuppressed = 0;
 
     public String lastError() { return lastError; }
     public String status() {
@@ -100,9 +107,10 @@ public final class VoipAudioEngine {
                 + " · 抖动缓冲 " + jitterDepth() + " / PLC " + plcFrames
                 + " / 迟到 " + lateFrames
                 + " · 输出 " + routeLabel
-                + " · AEC " + (aecOn ? "开" : (platformFx ? "平台内置" : "平台未提供"))
-                + " NS " + (nsOn ? "开" : "平台未提供")
-                + " AGC " + (agcOn ? "开" : "平台未提供")
+                + " · AEC " + (aecOn ? "平台" : (swAecOn ? "软件NLMS" : (platformFx ? "平台内置" : "未提供")))
+                + " NS " + (nsOn ? "平台" : (swNsOn ? "软件抑制" : "未提供"))
+                + " AGC " + (agcOn ? "平台" : (swAgcOn ? "软件自适应" : "未提供"))
+                + " / 回声抑制 " + echoSuppressed
                 + " · 焦点 " + (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "已获得" : "未获得(" + focus + ")")
                 + " · 通话音量 " + volume + "/" + volumeMax
                 + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
@@ -197,7 +205,10 @@ public final class VoipAudioEngine {
         sendSeq = 0; lastRecvSeq = -1; lastError = "";
         framesSent = 0; framesRecv = 0; framesRejected = 0;
         plcFrames = 0; lateFrames = 0; playedSeq = -1; playReady = false;
-        hpX = 0f; hpY = 0f; seenWindow = new boolean[REORDER_WINDOW];
+        hpX = 0f; hpY = 0f; capHpX = capHpY = playHpX = playHpY = 0f;
+        noiseFloor = 40f; agcGain = 1f; echoSuppressed = 0;
+        echoCancel.reset();
+        seenWindow = new boolean[REORDER_WINDOW];
         synchronized (jitter) { jitter.clear(); }
 
         int minRec = AudioRecord.getMinBufferSize(SAMPLE_RATE,
@@ -309,7 +320,7 @@ public final class VoipAudioEngine {
                         }
                         if (n < FRAME_BYTES) Arrays.fill(pcm, n, FRAME_BYTES, (byte) 0);
                         if (muted) Arrays.fill(pcm, (byte) 0);
-                        else enhance(pcm, true);       // 发送侧也去直流/限幅，减少嘈杂
+                        else enhanceCapture(pcm);   // 1.0.49 软件AEC + NS + AGC
                         byte[] frame = sealFrame(pcm);
                         if (frame != null && socket != null && remote != null) {
                             socket.send(new DatagramPacket(frame, frame.length, remote, remotePort));
@@ -360,9 +371,12 @@ public final class VoipAudioEngine {
                             plcFrames++;
                         } else pcm = new byte[FRAME_BYTES];
                     } else {
-                        enhance(pcm, false);
+                        enhancePlayback(pcm);
                         prev = pcm;
                     }
+                    // 1.0.49：播放帧作为回声参考信号喂给 NLMS，
+                    // 采集侧据此把「扬声器漏回麦克风的对端语音」减掉。
+                    echoCancel.offer(pcm);
                     try {
                         AudioTrack at = track;
                         if (at != null) at.write(pcm, 0, pcm.length);
@@ -398,29 +412,124 @@ public final class VoipAudioEngine {
         }
     }
 
-    /** 一阶高通去直流 + 静音门 + 软限幅（跨帧保留滤波器状态） */
-    private void enhance(byte[] pcm, boolean capture) {
-        float alpha = 0.962f;   // ~100Hz @16kHz
-        float sum = 0f;
-        for (int i = 0; i < pcm.length; i += 2) {
-            int raw = (short) ((pcm[i] & 0xFF) | (pcm[i + 1] << 8));
-            float x = raw;
-            hpY = alpha * (hpY + x - hpX);
-            hpX = x;
-            float y = hpY;
-            if (y > 32767f) y = 32767f; else if (y < -32768f) y = -32768f;
-            // 软限幅：超过 24000 幅度压回，防削波爆音
-            if (Math.abs(y) > 24000f) y = Math.signum(y) * (24000f + (Math.abs(y) - 24000f) * 0.25f);
-            sum += y * y;
-            int v = (int) y;
-            pcm[i] = (byte) (v & 0xFF); pcm[i + 1] = (byte) (v >> 8);
+    /** 1.0.49 采集侧前处理链：软件AEC → 高通 → 噪声抑制 → AGC → 软限幅。
+     *  真机平台不提供 AEC/NS/AGC 时（诊断里全是「平台未提供」），回音与底噪全靠这一层。 */
+    private void enhanceCapture(byte[] pcm) {
+        int n = pcm.length / 2;
+        float[] x = new float[n];
+        for (int i = 0; i < n; i++)
+            x[i] = (short) ((pcm[i * 2] & 0xFF) | (pcm[i * 2 + 1] << 8));
+        // ① 软件 NLMS 回声消除（参考 = 最近播放帧），平台 AEC 生效时也做轻度兜底
+        float refEnergy = echoCancel.cancel(x, aecOn ? 0.12f : 0.55f);
+        swAecOn = true;
+        // ② 一阶高通去直流（采集独立状态）
+        float alpha = 0.962f;
+        double sum = 0;
+        for (int i = 0; i < n; i++) {
+            capHpY = alpha * (capHpY + x[i] - capHpX);
+            capHpX = x[i];
+            x[i] = capHpY;
+            sum += x[i] * x[i];
         }
-        // 静音门：极低能量帧按 0.3 衰减，压掉底噪（不制造硬切爆音）
-        float rms = (float) Math.sqrt(sum / (pcm.length / 2));
-        if (rms < 60f) for (int i = 0; i < pcm.length; i += 2) {
-            int v = (short) ((pcm[i] & 0xFF) | (pcm[i + 1] << 8));
-            v = (int) (v * 0.3f);
-            pcm[i] = (byte) (v & 0xFF); pcm[i + 1] = (byte) (v >> 8);
+        float rms = (float) Math.sqrt(sum / Math.max(1, n));
+        // ③ 噪声底跟踪 + 平滑谱减（比旧版固定 0.3 静音门更不容易「抽气/断续」）
+        if (rms < noiseFloor * 1.6f) noiseFloor = noiseFloor * 0.98f + rms * 0.02f;
+        else noiseFloor = noiseFloor * 0.999f + rms * 0.001f;
+        if (noiseFloor < 8f) noiseFloor = 8f;
+        if (noiseFloor > 600f) noiseFloor = 600f;
+        float nsGain = 1f;
+        if (rms < noiseFloor * 2.2f) {
+            nsGain = Math.max(0.08f, (rms - noiseFloor * 0.8f) / Math.max(1f, rms));
+        }
+        swNsOn = true;
+        // ④ 半双工回声兜底：对端正在大声播放时压低本端发送，防止啸叫/回环
+        if (refEnergy > rms * 1.4f && refEnergy > 200f) {
+            nsGain *= 0.35f;
+            echoSuppressed++;
+        }
+        // ⑤ 软件 AGC：向目标 RMS 缓慢收敛，增益上限 3 倍，避免忽大忽小
+        float target = 2600f;
+        float want = rms > 60f ? Math.min(3f, Math.max(0.35f, target / rms)) : agcGain;
+        agcGain = agcGain * 0.9f + want * 0.1f;
+        swAgcOn = !agcOn;
+        float g = nsGain * (agcOn ? 1f : agcGain);
+        for (int i = 0; i < n; i++) {
+            float y = x[i] * g;
+            // 软限幅：>24000 压回，防削波爆音
+            if (Math.abs(y) > 24000f) y = Math.signum(y) * (24000f + (Math.abs(y) - 24000f) * 0.25f);
+            if (y > 32767f) y = 32767f; else if (y < -32768f) y = -32768f;
+            int v = (int) y;
+            pcm[i * 2] = (byte) (v & 0xFF); pcm[i * 2 + 1] = (byte) (v >> 8);
+        }
+    }
+
+    /** 播放侧只去直流 + 软限幅：绝不做静音门（旧版共用 enhance 会压掉对端语音） */
+    private void enhancePlayback(byte[] pcm) {
+        int n = pcm.length / 2;
+        float alpha = 0.962f;
+        for (int i = 0; i < n; i++) {
+            float x = (short) ((pcm[i * 2] & 0xFF) | (pcm[i * 2 + 1] << 8));
+            playHpY = alpha * (playHpY + x - playHpX);
+            playHpX = x;
+            float y = playHpY;
+            if (Math.abs(y) > 24000f) y = Math.signum(y) * (24000f + (Math.abs(y) - 24000f) * 0.25f);
+            if (y > 32767f) y = 32767f; else if (y < -32768f) y = -32768f;
+            int v = (int) y;
+            pcm[i * 2] = (byte) (v & 0xFF); pcm[i * 2 + 1] = (byte) (v >> 8);
+        }
+    }
+
+    /**
+     * 1.0.49 · 软件回声消除：NLMS 自适应 FIR。
+     * 播放参考信号进环形缓冲，采集帧逐样本用滤波器估回声并从麦克风信号中减去，
+     * 再按参考/残差能量比做非线性处理（NLP），压掉残余回声与啸叫。
+     * 纯 DSP，无第三方依赖；不申请权限、不改帧格式。
+     */
+    private static final class SoftwareAec {
+        private static final int TAPS = 320;          // 20ms @16kHz 回声尾
+        private static final int RING = TAPS * 2;
+        private final float[] h = new float[TAPS];
+        private final float[] ring = new float[RING];
+        private int pos = 0;
+        private volatile boolean enabled = true;
+
+        synchronized void reset() {
+            java.util.Arrays.fill(h, 0f);
+            java.util.Arrays.fill(ring, 0f);
+            pos = 0; enabled = true;
+        }
+        synchronized void offer(byte[] pcm) {
+            if (!enabled) return;
+            for (int i = 0; i < pcm.length; i += 2) {
+                ring[pos] = (short) ((pcm[i] & 0xFF) | (pcm[i + 1] << 8));
+                pos = (pos + 1) % RING;
+            }
+        }
+        /** 返回参考信号能量，供上游做半双工抑制判据 */
+        synchronized float cancel(float[] mic, float strength) {
+            if (!enabled) return 0f;
+            double ref = 0;
+            for (int k = 0; k < mic.length; k++) {
+                // 参考窗口随样本滑动，与采集帧时间对齐（不重复推进 pos）
+                double y = 0, px = 0;
+                int base = (pos - TAPS - mic.length + k + RING * 2) % RING;
+                for (int t = 0; t < TAPS; t++) {
+                    float x = ring[(base + t) % RING];
+                    y += h[t] * x;
+                    px += x * x;
+                }
+                // 每帧推进一次参考（与采集帧对齐），实际逐样本用滑动窗口近似
+                float e = (float) (mic[k] - y * strength);
+                double mu = 0.28 / (1e4 + px);
+                for (int t = 0; t < TAPS; t++) {
+                    float x = ring[(base + t) % RING];
+                    h[t] += (float) (mu * e * x);
+                    if (h[t] > 1.2f) h[t] = 1.2f; else if (h[t] < -1.2f) h[t] = -1.2f;
+                }
+                mic[k] = e;
+                ref += y * y;
+            }
+            return (float) Math.sqrt(ref / Math.max(1, mic.length));
         }
     }
 

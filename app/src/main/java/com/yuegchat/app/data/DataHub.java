@@ -114,9 +114,59 @@ public final class DataHub {
             try {
                 String receipt = com.yuegchat.app.utils.WalletStore
                         .applyTransferNotice(ctx, from, text);
+                // 1.0.49：入账（或幂等已入账）后立刻回 YECTA1 确认，
+                // 付款方据此结束在途台账，不再无限重投或超时冲正。
+                org.json.JSONObject o = com.yuegchat.app.utils.WalletStore.parseControl(text);
+                if (o != null) {
+                    String no = o.optString("no", ""), payer = o.optString("from", "");
+                    if (!no.isEmpty() && !payer.isEmpty()
+                            && (receipt != null && (receipt.startsWith("收到转账")
+                                || receipt.contains("已处理")))) {
+                        String ack = com.yuegchat.app.utils.WalletStore.transferAck(
+                                no, com.yuegchat.app.utils.SessionManager
+                                        .getInstance(ctx).getAccountId(), payer);
+                        if (!ack.isEmpty())
+                            com.yuegchat.app.yec.YecSend.submitControl(ctx, payer, ack);
+                    }
+                }
                 if (receipt != null && receipt.startsWith("收到转账"))
                     com.yuegchat.app.yec.YecStore.get().commit(
                             com.yuegchat.app.yec.YecStore.WALLET);
+            } catch (Throwable ignored) {}
+            return;
+        }
+        // 1.0.49：到账确认 → 结束在途台账（离线补领闭环）
+        if (text.startsWith("YECTA1:")) {
+            try {
+                org.json.JSONObject o = com.yuegchat.app.utils.WalletStore.parseControl(text);
+                if (o != null && o.optInt("v", 0) == 1) {
+                    String to = o.optString("to", "");
+                    String me = com.yuegchat.app.utils.SessionManager
+                            .getInstance(ctx).getAccountId();
+                    if (me.equals(to)) {
+                        boolean hit = com.yuegchat.app.utils.TransferLedger.get(ctx)
+                                .confirm(o.optString("no", ""));
+                        if (hit) com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.WALLET);
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return;
+        }
+        // 1.0.49：收款请求（对方扫了我的付款码）→ 登记待确认，钱包页由本人确认扣款
+        if (text.startsWith("YECTR1:")) {
+            try {
+                org.json.JSONObject o = com.yuegchat.app.utils.WalletStore.parseControl(text);
+                String me = com.yuegchat.app.utils.SessionManager
+                        .getInstance(ctx).getAccountId();
+                if (o != null && o.optInt("v", 0) == 1 && me.equals(o.optString("to", ""))
+                        && o.optLong("fen", 0) > 0) {
+                    com.yuegchat.app.utils.TransferLedger.get(ctx).addRequest(
+                            o.optString("from", ""), me, o.optLong("fen", 0),
+                            o.optString("note", ""), text);
+                    com.yuegchat.app.yec.YecStore.get().commit(
+                            com.yuegchat.app.yec.YecStore.WALLET);
+                }
             } catch (Throwable ignored) {}
             return;
         }

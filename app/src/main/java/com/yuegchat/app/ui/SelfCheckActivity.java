@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.48-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.49-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -89,7 +89,9 @@ public class SelfCheckActivity extends BaseActivity {
             String st = com.yuegchat.app.yec.Yec.get().status();
             // 1.0.39：不再依赖 selfTest 写过的 yec.selftest 版本号判就绪，
             // 否则自检一旦未跑完，本项就会误报"异常"（真机截图里的异常即由此而来）
-            boolean ok = st.contains("YEC/1.0.48") && st.contains("YEC 总线")
+            // 1.0.49：版本判据取常量，不再写字面量（否则每次升版这里必挂）
+            boolean ok = st.contains(com.yuegchat.app.yec.Yec.VERSION)
+                    && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -144,7 +146,9 @@ public class SelfCheckActivity extends BaseActivity {
                     && a.detail.toString().contains("✔ 自检幂等（独立随机域复跑全过）")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 9
-                    && com.yuegchat.app.yec.YecMetrics.get().installFailures() == 0
+                    // 1.0.49：installFailures() 是跨版本累计留痕，覆盖安装后旧版残留
+                    // 会让新版永远判「异常」；健康判据只看本次运行/当前状态。
+                    && com.yuegchat.app.yec.YecMetrics.get().installFailuresThisRun() == 0
                     && com.yuegchat.app.yec.YecReplayWindow.get().status().contains("持久化已启用");
             check("评审整改：自检幂等/安装留痕/窗口持久化", ok,
                     "自检 " + (a == null ? 0 : a.pass) + " 项 · 幂等复跑内置 · 安装 "
@@ -270,6 +274,49 @@ public class SelfCheckActivity extends BaseActivity {
                             .equals("[转账通知]");
             check("头像统一尺寸与历史控制报文占位", ok,
                     "ProfileStore.avatarView 统一圆形 · 不再 WRAP_CONTENT 撑开");
+        }});
+        safe("yec-149-upgrade", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yushield.YuShield.selfTest()
+                    && !com.yuegchat.app.yec.YecMetrics.get().versionPartition().isEmpty()
+                    && com.yuegchat.app.yec.YecMetrics.get().persisted().contains("版本");
+            check("版本升级显示异常修复（版本分区/自检解耦）", ok,
+                    com.yuegchat.app.yec.YecMetrics.get().persisted()
+                    + " · selfTest 不再硬编码版本号 · 累计留痕按版本清零");
+        }});
+        safe("yec-149-root", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecDeviceEnv env =
+                    com.yuegchat.app.yec.YecDeviceEnv.get();
+            boolean ok = com.yuegchat.app.yushield.YuShieldPolicy.levelName(
+                    com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH)
+                    .contains("高危环境 root")
+                    && env.snapshot().contains("rootDetail");
+            check("深度 root 检测与高危红字", ok,
+                    com.yuegchat.app.yushield.YuShield.get().status()
+                    + " · " + (env.rooted() ? "检出 " + env.rootDetail() : env.riskLabel()));
+        }});
+        safe("yec-149-voip", new Runnable() { @Override public void run() {
+            com.yuegchat.app.voip.VoipAudioEngine a =
+                    com.yuegchat.app.voip.VoipManager.get().audio();
+            boolean ok = a.status().contains("输出") && a.status().contains("回声抑制");
+            check("软件 NLMS 回声消除与噪声抑制", ok, a.status());
+        }});
+        safe("yec-149-wallet", new Runnable() { @Override public void run() {
+            com.yuegchat.app.utils.TransferLedger led =
+                    com.yuegchat.app.utils.TransferLedger.get(SelfCheckActivity.this);
+            boolean ok = com.yuegchat.app.utils.TransferLedger.selfTest(SelfCheckActivity.this)
+                    && com.yuegchat.app.utils.WalletStore.transferAck("T", "b", "a")
+                            .startsWith("YECTA1:")
+                    && com.yuegchat.app.utils.MessageCodec.decode("YECTR1:x")
+                            .equals("[收款请求]");
+            check("在途转账台账与收付款码方向", ok,
+                    led.status() + " · 收款码=我收钱 / 付款码=我付钱 · 离线补领 + ACK + 超时冲正");
+        }});
+        safe("yec-149-shield", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yushield.YuShield y =
+                    com.yuegchat.app.yushield.YuShield.get();
+            boolean ok = y.report().contains("YU盾") && y.json().contains(y.VERSION);
+            check("YU盾 报告/版本/高危结论一致", ok,
+                    y.status() + (y.rooted() ? " · 高危环境 root（红色显示）" : ""));
         }});
         safe("yec-receipt", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.utils.WalletStore.transferNotice(

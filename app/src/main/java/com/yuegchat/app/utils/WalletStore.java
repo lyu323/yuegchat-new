@@ -403,6 +403,52 @@ public final class WalletStore {
         } catch (Throwable t) { return "到账通知解析失败"; }
     }
 
+    /**
+     * 1.0.49：按原交易号幂等红冲（在途转账超时/手动撤回时返还付款方）。
+     * 用原单号 + "-REV" 作为退款单号，重复调用只会成功一次。
+     */
+    public synchronized boolean reverseByTradeNo(String no, long fen, String peer, String note) {
+        if (no == null || no.isEmpty() || fen <= 0) return false;
+        return transact(KIND_REFUND, fen, peer == null ? "" : peer,
+                "在途未到账自动冲正 " + (note == null ? "" : note),
+                "在途冲正", no + "-REV");
+    }
+
+    /** 1.0.49：到账确认报文 YECTA1（接收侧入账后回给付款方，结束在途台账） */
+    public static String transferAck(String tradeNo, String from, String to) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("v", 1).put("no", tradeNo).put("from", from).put("to", to);
+            return "YECTA1:" + android.util.Base64.encodeToString(
+                    o.toString().getBytes("UTF-8"),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 1.0.49：收款请求报文 YECTR1（收款方扫对方付款码后发出，等对方确认扣款） */
+    public static String transferRequest(String no, String from, String to,
+                                         long fen, String note) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("v", 1).put("no", no).put("from", from).put("to", to)
+             .put("fen", fen).put("note", note == null ? "" : note);
+            return "YECTR1:" + android.util.Base64.encodeToString(
+                    o.toString().getBytes("UTF-8"),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 解析确认/请求报文（只取结构，不入账） */
+    public static org.json.JSONObject parseControl(String body) {
+        if (body == null) return null;
+        int i = body.indexOf(':');
+        if (i < 0) return null;
+        try {
+            byte[] b = android.util.Base64.decode(body.substring(i + 1), android.util.Base64.URL_SAFE);
+            return new org.json.JSONObject(new String(b, "UTF-8"));
+        } catch (Throwable t) { return null; }
+    }
+
     /** 收款：扫到别人的 YUEGPAY 码后，把信息码当作收款确认记一笔收入（不结算） */
     public boolean receive(String peer, long fen, String note, String tradeNo) {
         if (fen <= 0) return false;

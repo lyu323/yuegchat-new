@@ -53,12 +53,17 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         try {
             String to = getIntent().getStringExtra("transfer_to");
             String code = getIntent().getStringExtra("scan_code");
-            if (to != null && !to.isEmpty()) askTransferTo(to);
-            else if (code != null && !code.isEmpty()) {
-                // 1.0.47：扫一扫带码直达 → 直接完成本机记账，不再只弹一句提示让人重新粘贴
-                applyScanCode(code);
-            }
+            String payCode = getIntent().getStringExtra("pay_code");
+            String reqFrom = getIntent().getStringExtra("request_from");
+            if (payCode != null && !payCode.isEmpty()) applyScanCode(payCode);
+            else if (reqFrom != null && !reqFrom.isEmpty()) askReceiveFrom(reqFrom);
+            else if (to != null && !to.isEmpty()) askTransferTo(to);
+            else if (code != null && !code.isEmpty()) applyScanCode(code);
         } catch (Throwable ignored) {}
+        // 1.0.49：进钱包立刻补投在途到账通知（App 被滑后台/不在线时对方发的转账，
+        // 上线后由这里补领；超时未确认的自动冲正返还）
+        try { com.yuegchat.app.utils.TransferLedger.get(this).retry(this); }
+        catch (Throwable ignored) {}
     }
 
     @Override protected void onDestroy() {
@@ -111,8 +116,16 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         quick.addView(quickBtn("付款码", new Runnable() { @Override public void run() {
             UiKit.go(WalletActivity.this, PaymentCodeActivity.class);
         } }));
-        quick.addView(quickBtn("扫码收款", new Runnable() { @Override public void run() { askScanReceive(); } }));
+        quick.addView(quickBtn("扫码付款", new Runnable() { @Override public void run() { askScanReceive(); } }));
         box.addView(quick);
+        // 1.0.49：在途转账 / 待确认收款请求（离线补领可观测、可重试、可撤回）
+        final com.yuegchat.app.utils.TransferLedger led =
+                com.yuegchat.app.utils.TransferLedger.get(this);
+        box.addView(UiKit.iconRow(this, "在途转账与收款请求",
+                led.status() + " · 上线自动补投，24h 未确认自动冲正", "管理",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    showPending(led);
+                }}));
 
         box.addView(UiKit.iconRow(this, "会员中心", "等级 / 积分兑换套餐 / 权益", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
@@ -457,51 +470,136 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                         final String to = peer;
                         com.yuegchat.app.utils.WalletSecurity.authorizeOutgoing(WalletActivity.this, fen,
                                 "转账确认", new Runnable() { @Override public void run() {
-                            // 1.0.45：不再给本机「对方账户行」加钱、不再复制收款码让自己加钱。
-                            // 只扣本机一笔支出，再用 YECT1 到账通知把入账投递到对方设备。
-                            String no = ws.transferWithReceipt(to, fen, note);
+                            // 1.0.49：扣款 + 落「在途台账」+ 可重投的 YECT1 到账通知。
+                            // 旧版即发即忘，对方离线/后台被滑时钱扣了却永远不到账。
+                            String no = com.yuegchat.app.utils.TransferLedger.get(
+                                    WalletActivity.this).submit(WalletActivity.this,
+                                            ws.account(), to, fen, note);
                             if (no.isEmpty()) { UiKit.toast(WalletActivity.this, "余额不足或账号无效"); return; }
-                            String me = ws.account();
-                            String notice = WalletStore.transferNotice(no, me, to, fen, note);
-                            boolean sent = !notice.isEmpty()
-                                    && com.yuegchat.app.yec.YecSend.submitControl(
-                                            WalletActivity.this, to, notice);
-                            UiKit.toast(WalletActivity.this, sent
-                                    ? "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知已发给 " + to
-                                    : "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知未发出（可稍后重试）");
+                            UiKit.toast(WalletActivity.this,
+                                    "已扣款 ¥" + WalletStore.yuan(fen) + "（在途 · 等待 " + to
+                                    + " 接收）；对方上线会自动补投到账通知，24h 未确认自动返还");
                         }});
                     }
                 }).setNegativeButton("取消", null).show();
     }
 
     private void askScanReceive() {
-        final EditText code = textEdit("粘贴对方 YUEGPAY:… 收款码内容");
-        new CyberBuilder(this).setTitle("扫码 / 粘贴收款").setMessage("解析收款码后按信息码记一笔本机收入，不结算。")
+        final EditText code = textEdit("粘贴对方 YEC1PAY:… 收款码内容");
+        new CyberBuilder(this).setTitle("扫码 / 粘贴付款")
+                .setMessage("对方收款码 = 你向对方付钱；解析后扣本机余额并投递到账通知，不结算。")
                 .setView(form(code))
-                .setPositiveButton("确认收款", new android.content.DialogInterface.OnClickListener() {
+                .setPositiveButton("确认付款", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         applyScanCode(code.getText().toString().trim());
                     }
                 }).setNegativeButton("取消", null).show();
     }
 
-    /** 1.0.47：扫码/粘贴收款码统一执行口（扫码直达、扫码收款表单共用） */
+    /** 1.0.49：扫到对方「收款码」→ 我是付款方，按码上金额走标准在途转账 */
     private void applyScanCode(String raw) {
         WalletStore.PayInfo p = WalletStore.parsePayCode(raw == null ? "" : raw.trim());
         if (!p.valid()) { UiKit.toast(this, p.error.isEmpty() ? "收款码无效" : p.error); return; }
-        if (p.account.equals(ws.account())) { UiKit.toast(this, "不能向自己收款"); return; }
+        if (p.account.equals(ws.account())) { UiKit.toast(this, "不能向自己付款"); return; }
         if (p.fen <= 0 && "付款码".equals(p.note)) {
-            UiKit.toast(this, "已识别 " + p.account + " 的付款码，请填写转账金额");
-            askTransferTo(p.account);
+            // 对方出示的是付款码：我是收款方，走收款请求而非扣自己钱
+            askReceiveFrom(p.account);
             return;
         }
+        if (p.fen <= 0) { UiKit.toast(this, "收款码未带金额，请改用转账"); return; }
         final WalletStore.PayInfo pi = p;
-        com.yuegchat.app.utils.WalletSecurity.authorize(this, 0,
-                "收款确认", new Runnable() { @Override public void run() {
-            boolean ok = ws.receive(pi.account, pi.fen, pi.note, pi.tradeNo);
-            UiKit.toast(WalletActivity.this, ok ? "已记收入 ¥" + WalletStore.yuan(pi.fen)
-                    : "重复单号或收款失败");
+        com.yuegchat.app.utils.WalletSecurity.authorizeOutgoing(this, pi.fen,
+                "付款确认", new Runnable() { @Override public void run() {
+            String no = com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
+                    .submit(WalletActivity.this, ws.account(), pi.account, pi.fen, pi.note);
+            UiKit.toast(WalletActivity.this, no.isEmpty()
+                    ? "余额不足或付款失败"
+                    : "已付款 ¥" + WalletStore.yuan(pi.fen) + "（在途 · 等待对方接收）");
         }});
+    }
+
+    /** 1.0.49：扫到对方「付款码」→ 我是收款方，填金额后发收款请求等 TA 确认 */
+    private void askReceiveFrom(final String payer) {
+        final EditText a = amountEdit("向 TA 收款金额（元）");
+        final EditText n = textEdit("备注（可选）");
+        new CyberBuilder(this).setTitle("发起收款")
+                .setMessage(payer + " 出示了付款码（TA 向你付钱）。\n"
+                        + "填写金额后向 TA 发出收款请求，TA 确认扣款后到账通知回传本机入账。")
+                .setView(form(a, n))
+                .setPositiveButton("发出收款请求", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        long fen = WalletStore.parseYuan(a.getText().toString());
+                        if (fen <= 0) { UiKit.toast(WalletActivity.this, "请填写金额"); return; }
+                        String me = ws.account();
+                        String no = "REQR-" + System.currentTimeMillis();
+                        String body = WalletStore.transferRequest(no, me, payer, fen,
+                                n.getText().toString().trim());
+                        com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
+                                .addRequest(payer, me, fen, n.getText().toString().trim(), body);
+                        com.yuegchat.app.yec.YecSend.submitControl(
+                                WalletActivity.this, payer, body);
+                        UiKit.toast(WalletActivity.this,
+                                "已向 " + payer + " 发出 ¥" + WalletStore.yuan(fen) + " 收款请求");
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
+    /** 1.0.49：在途台账管理（补投 / 撤回 / 确认收款请求） */
+    private void showPending(final com.yuegchat.app.utils.TransferLedger led) {
+        java.util.List<com.yuegchat.app.utils.TransferLedger.Rec> pend =
+                led.list(com.yuegchat.app.utils.TransferLedger.PENDING);
+        final java.util.List<com.yuegchat.app.utils.TransferLedger.Rec> reqs =
+                led.list(com.yuegchat.app.utils.TransferLedger.REQUEST);
+        StringBuilder msg = new StringBuilder(led.status()).append("\n\n");
+        if (pend.isEmpty()) msg.append("暂无在途转账\n");
+        for (com.yuegchat.app.utils.TransferLedger.Rec r : pend)
+            msg.append("· ").append(r.to).append(" ¥").append(WalletStore.yuan(r.fen))
+               .append(" · 单号 ").append(r.no).append(" · 投递 ").append(r.tries).append(" 次\n");
+        if (!reqs.isEmpty()) {
+            msg.append("\n待确认收款请求（对方扫了你的付款码）：\n");
+            for (com.yuegchat.app.utils.TransferLedger.Rec r : reqs)
+                msg.append("· ").append(r.from).append(" 请你收款 ¥")
+                   .append(WalletStore.yuan(r.fen)).append("\n");
+        }
+        android.content.DialogInterface.OnClickListener retry =
+                new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int w) {
+                UiKit.toast(WalletActivity.this,
+                        com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
+                                .retry(WalletActivity.this));
+                lastFingerprint = ""; requestRefresh();
+            }
+        };
+        CyberBuilder b = new CyberBuilder(this).setTitle("在途转账与收款请求")
+                .setMessage(msg.toString())
+                .setPositiveButton("立即补投", retry)
+                .setNeutralButton("撤回最早一笔", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        java.util.List<com.yuegchat.app.utils.TransferLedger.Rec> ps =
+                                led.list(com.yuegchat.app.utils.TransferLedger.PENDING);
+                        if (ps.isEmpty()) { UiKit.toast(WalletActivity.this, "没有在途转账"); return; }
+                        boolean ok = led.cancel(WalletActivity.this, ps.get(0).no);
+                        UiKit.toast(WalletActivity.this, ok ? "已撤回并返还余额" : "撤回失败（可能已到账）");
+                        lastFingerprint = ""; requestRefresh();
+                    }
+                });
+        if (!reqs.isEmpty()) b.setNegativeButton("确认首笔付款", new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int w) {
+                final com.yuegchat.app.utils.TransferLedger.Rec r = reqs.get(0);
+                com.yuegchat.app.utils.WalletSecurity.authorizeOutgoing(
+                        WalletActivity.this, r.fen, "确认付款", new Runnable() {
+                    @Override public void run() {
+                        String no = com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
+                                .submit(WalletActivity.this, ws.account(), r.from, r.fen, r.note);
+                        UiKit.toast(WalletActivity.this, no.isEmpty()
+                                ? "余额不足或付款失败" : "已付款（在途 · 等待对方接收）");
+                        com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
+                                .dismissRequest(r.no);
+                    }
+                });
+            }
+        });
+        b.show();
     }
 
     @Override public void onRefresh(int type) {

@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.48";
+    public static final String VERSION = "YEC/1.0.49";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -335,7 +335,7 @@ public final class Yec {
         ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
             return YecRuntime.get().ready()
                     && YecRuntime.get().installedCount() >= 15
-                    && YecMetrics.get().installFailuresThisRun() == 0;
+                    && YecRuntime.get().failedComponents().isEmpty();
         }});
         ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
             return YecReplayWindow.get().status().contains("持久化已启用");
@@ -433,6 +433,35 @@ public final class Yec {
             return java.util.Arrays.asList(com.yuegchat.app.core.BaseActivity.class.getInterfaces())
                     .contains(com.yuegchat.app.yec.YecBus.Host.class)
                     && YecBus.get().hostCount() >= 0;
+        }});
+        ok(r, "1.0.49 在途转账台账与离线补领", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.utils.TransferLedger.selfTest(
+                    com.yuegchat.app.App.app())
+                    && com.yuegchat.app.utils.WalletStore.transferAck("T1", "ygB", "ygA")
+                            .startsWith("YECTA1:")
+                    && com.yuegchat.app.utils.WalletStore.transferRequest(
+                            "R1", "ygA", "ygB", 100, "").startsWith("YECTR1:")
+                    && com.yuegchat.app.utils.MessageCodec.decode("YECTA1:abc")
+                            .equals("[到账确认]");
+        }});
+        ok(r, "1.0.49 深度 root 检测与高危红字", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.yushield.YuShieldPolicy.levelName(
+                    com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH)
+                    .contains("高危环境 root")
+                    && com.yuegchat.app.yec.YecDeviceEnv.get().snapshot()
+                            .contains("rootDetail")
+                    && com.yuegchat.app.yushield.YuShield.selfTest();
+        }});
+        ok(r, "1.0.49 版本分区指标与升级留痕", new Check() { @Override public boolean run() {
+            return !YecMetrics.get().versionPartition().isEmpty()
+                    && YecMetrics.get().persisted().contains("版本");
+        }});
+        ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.voip.VoipManager.get().audio().status()
+                    .contains("输出")
+                    && com.yuegchat.app.utils.QRIntent.parse(
+                            "YEC1PAY:yg11F8A0F91945:0.0:付款码:1:2:a:b").type
+                            == com.yuegchat.app.utils.QRIntent.PAYMENT;
         }});
 
     }

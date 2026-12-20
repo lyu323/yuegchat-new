@@ -52,7 +52,8 @@ public final class QRIntent {
             if (q.startsWith("YEC1PAY:") || q.startsWith("YUEGPAY2:")) {
                 p.type = PAYMENT; p.text = q; return p;
             }
-            if (q.startsWith("YECT1:") || q.startsWith("YECV1:")
+            if (q.startsWith("YECT1:") || q.startsWith("YECTA1:")
+                    || q.startsWith("YECTR1:") || q.startsWith("YECV1:")
                     || q.startsWith("YECF1:") || q.startsWith("YUEGVOIP1:")) {
                 p.type = CONTROL; p.text = q; return p;
             }
@@ -245,19 +246,25 @@ public final class QRIntent {
                     null, null);
             return true;
         }
+        // 1.0.49 方向修正（用户口径）：
+        //  收款码 = 出码方向别人收钱 → 扫码方是付款方，应向出码方付款
+        //  付款码 = 出码方向别人付钱 → 扫码方是收款方，应向出码方发起收款
+        // 旧版两者完全反了：扫收款码给自己记收入、扫付款码让自己转账给对方。
         boolean payerCode = pi.fen <= 0 && "付款码".equals(pi.note);
-        final String title = payerCode ? "识别到付款码" : "识别到收款码";
+        final String title = payerCode ? "对方出示付款码" : "对方请求收款";
         final String msg = payerCode
-                ? pi.account + " 出示了付款码。\n点「向 TA 转账」填金额，本机记账并把到账通知投递给对方。"
-                : pi.account + " 请求收款 ¥" + com.yuegchat.app.utils.WalletStore.yuan(pi.fen)
-                  + "。\n点「去扫码收款」直接完成本机记账（不结算）。";
-        final String btn = payerCode ? "向 TA 转账" : "去扫码收款";
+                ? pi.account + " 已出示付款码（TA 向你付钱）。\n"
+                  + "点「填写收款金额」向 TA 发起收款请求，TA 确认后到账通知回传本机入账。"
+                : pi.account + " 请求向你收款 ¥"
+                  + com.yuegchat.app.utils.WalletStore.yuan(pi.fen)
+                  + "。\n点「确认付款」扣本机余额并投递到账通知（不结算）。";
+        final String btn = payerCode ? "填写收款金额" : "确认付款";
         com.yuegchat.app.ui.CyberDialog.show(a,
                 com.yuegchat.app.core.Icons.CROWN, title, msg,
                 btn, new Runnable() { @Override public void run() {
                     android.os.Bundle b = new android.os.Bundle();
-                    if (payerCode) b.putString("transfer_to", pi.account);
-                    else b.putString("scan_code", code);
+                    if (payerCode) b.putString("request_from", pi.account);
+                    else b.putString("pay_code", code);
                     com.yuegchat.app.core.Router.go(a,
                             com.yuegchat.app.ui.WalletActivity.class, b);
                 }}, "关闭", new Runnable() { @Override public void run() { resumeScan(a); } });

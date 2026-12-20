@@ -15,6 +15,8 @@ public final class YecMetrics {
             keyVaultFailures = 0, rustLoadFailures = 0, rustCryptoFallbacks = 0,
             envScanFailures = 0, envRiskHigh = 0;
     private volatile SharedPreferences sp;
+    /** 1.0.49：指标按构建版本分区；升级后旧版失败留痕不再污染新版健康结论 */
+    private volatile String buildVersion = "";
     /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
     private volatile long installFailuresThisRun = 0;
     private YecMetrics() {}
@@ -26,6 +28,25 @@ public final class YecMetrics {
             SharedPreferences p = c.getApplicationContext()
                     .getSharedPreferences("yec_metrics_v1", Context.MODE_PRIVATE);
             sp = p;
+            String ver = "";
+            try { ver = com.yuegchat.app.BuildConfig.VERSION_NAME; } catch (Throwable ignored) {}
+            buildVersion = ver == null ? "" : ver;
+            String seen = p.getString("build_version", "");
+            boolean upgraded = !buildVersion.isEmpty() && !buildVersion.equals(seen);
+            if (upgraded) {
+                // 覆盖安装后：失败类「历史累计」归零，业务量累计保留；
+                // 这样自检页的「安装失败 3 / 生产失败 12」不会跟着新版本一直显示。
+                p.edit().putString("build_version", buildVersion)
+                        .putLong("installFailures", 0L)
+                        .putLong("productionFailures", 0L)
+                        .putLong("keyVaultFailures", 0L)
+                        .putLong("rustLoadFailures", 0L)
+                        .putLong("envScanFailures", 0L)
+                        .putLong("envRiskHigh", 0L)
+                        .putLong("sendFailed", 0L)
+                        .putLong("transferFailed", 0L)
+                        .apply();
+            }
             installFailures = p.getLong("installFailures", 0L);
             silentCatches = p.getLong("silentCatches", 0L);
             productionFailures = p.getLong("productionFailures", 0L);
@@ -105,7 +126,11 @@ public final class YecMetrics {
     }
     public long productionChecks() { return productionChecks; }
     public long productionFailures() { return productionFailures; }
-    public String persisted() { return sp == null ? "内存模式" : "已持久化"; }
+    public String persisted() {
+        return sp == null ? "内存模式" : "已持久化 · 版本 " + buildVersion;
+    }
+    /** 当前构建版本分区（自检页可观测，升级后失败留痕自动清零） */
+    public String versionPartition() { return buildVersion; }
     public void event() { events++; }
     public void isolated() { isolated++; }
     public void guarded() { guarded++; }

@@ -30,7 +30,7 @@ public final class YuShieldPolicy {
 
     public static String levelName(int level) {
         switch (level) {
-            case LEVEL_HIGH: return "高危 · 设备环境异常";
+            case LEVEL_HIGH: return "高危环境 root（设备环境异常）";
             case LEVEL_ABNORMAL: return "异常 · 设备环境异常";
             case LEVEL_NOTICE: return "注意";
             default: return "安全";
@@ -60,7 +60,7 @@ public final class YuShieldPolicy {
     /** 高价值动作的风险提示（只提示，不阻断业务，沿用 YEC 不阻断契约） */
     public static String advice(String action, int level) {
         if (level < LEVEL_ABNORMAL) return "";
-        return "YU盾：当前设备环境异常，" + (action == null ? "该操作" : action)
+        return "YU盾：" + (level >= LEVEL_HIGH ? "检测到高危环境 root" : "当前设备环境异常") + "，" + (action == null ? "该操作" : action)
                 + "建议在可信设备上进行（本机记账与加密链路仍按 YEC 契约运行）";
     }
 

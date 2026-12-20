@@ -286,7 +286,8 @@ public final class TransportHub {
     /** 控制/协议内部报文：不附带资料卡、不进应答风暴 */
     private static boolean isControl(String t) {
         if (t == null) return true;
-        return t.startsWith("YECT1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
+        return t.startsWith("YECT1:") || t.startsWith("YECTA1:")
+                || t.startsWith("YECTR1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
                 || t.startsWith("YECF1:") || t.startsWith("YUEGVOIP1:")
                 || t.startsWith("YEC1I:") || t.startsWith("YEC1N:");
     }

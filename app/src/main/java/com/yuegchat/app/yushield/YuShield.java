@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.48";
+    public static final String VERSION = "YUS/1.0.49";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -38,6 +38,9 @@ public final class YuShield {
     private volatile int score = 0, level = YuShieldPolicy.LEVEL_SAFE;
     /** 1.0.48：环境异常与「运行时未就绪」分离，避免把组件状态误报成设备环境异常 */
     private volatile boolean envAnomaly = false, runtimeNotice = false;
+    /** 1.0.49：检出 root 环境（YU盾 控制台红色高危显示） */
+    private volatile boolean rootDetected = false;
+    private volatile String rootDetail = "";
     private volatile long scannedAt = 0L, scanCount = 0L;
     private volatile String lastReport = "";
     private final List<YuShieldReport.Item> items = new ArrayList<YuShieldReport.Item>();
@@ -50,7 +53,8 @@ public final class YuShield {
     public synchronized void scan(Context c) {
         List<YuShieldReport.Item> out = new ArrayList<YuShieldReport.Item>();
         int s = 0;
-        boolean anomalyHit = false, runtimeHit = false;
+        boolean anomalyHit = false, runtimeHit = false, rootHit = false;
+        String rootWhy = "";
         try {
             YecDeviceEnv env = YecDeviceEnv.get();
             if (!env.scanned() || !env.scannedOk()) {
@@ -61,12 +65,16 @@ public final class YuShield {
             int risk = env.risk();
             String findings = env.findings();
             // root 痕迹 / root 管理应用 → 明确「设备有 root，设备环境异常」
-            boolean rooted = findings.contains("root 痕迹") || findings.contains("root 管理应用");
+            boolean rooted = env.rooted()
+                    || findings.contains("root 痕迹") || findings.contains("root 管理应用")
+                    || findings.contains("检出 root 环境");
             if (rooted) {
-                out.add(new YuShieldReport.Item("设备有 Root（临时/永久）",
-                        findings, YuShieldPolicy.W_ROOT, true));
-                anomalyHit = true;
-                s += YuShieldPolicy.W_ROOT;
+                rootWhy = env.rootDetail().isEmpty() ? findings : env.rootDetail();
+                out.add(new YuShieldReport.Item("高危环境 root（KernelSU/Magisk/APatch 类）",
+                        rootWhy, YuShieldPolicy.W_ROOT, true));
+                anomalyHit = true; rootHit = true;
+                // root 直接定为高危，不再被「提示项」加权稀释成「注意」
+                s += YuShieldPolicy.W_ROOT + YuShieldPolicy.W_TAMPER;
             }
             if (risk == YecDeviceEnv.RISK_HIGH && !rooted) {
                 out.add(new YuShieldReport.Item("高风险环境痕迹", findings,
@@ -116,14 +124,16 @@ public final class YuShield {
         }
         if (s > 100) s = 100;
         score = s; level = YuShieldPolicy.levelOf(s);
+        if (rootHit && level < YuShieldPolicy.LEVEL_HIGH) level = YuShieldPolicy.LEVEL_HIGH;
         envAnomaly = anomalyHit; runtimeNotice = runtimeHit;
+        rootDetected = rootHit; rootDetail = rootWhy;
         items.clear(); items.addAll(out);
         scannedAt = System.currentTimeMillis(); scanCount++;
         try {
             lastReport = YuShieldReport.text(score, level, items,
                     "就绪=" + YecRuntime.get().ready() + " · " + YecRuntime.get().installDetail()
                     + " · 主密钥=" + YecKeyVault.available()
-                    + (abnormal() ? " · 设备环境异常" : " · 环境正常"));
+                    + (rootDetected ? " · 高危环境 root" : " · 环境正常"));
         } catch (Throwable ignored) {}
     }
 
@@ -136,13 +146,16 @@ public final class YuShield {
     public int itemCount() { return items.size(); }
     public boolean abnormal() { return envAnomaly || level >= YuShieldPolicy.LEVEL_HIGH; }
     public boolean runtimeNotice() { return runtimeNotice; }
+    /** 1.0.49：是否检出 root 环境（控制台红色高危显示） */
+    public boolean rooted() { return rootDetected; }
+    public String rootDetail() { return rootDetail; }
     public String advice(String action) { return YuShieldPolicy.advice(action, level); }
 
     public String status() {
         return "YU盾 " + VERSION + " · " + YuShieldPolicy.levelName(level)
                 + " · 风险分 " + score + "/100 · 命中 " + itemCount()
                 + " 项 · 扫描 " + scanCount + " 次"
-                + (abnormal() ? " · 设备环境异常" : "")
+                + (rootDetected ? " · 高危环境 root" : (abnormal() ? " · 设备环境异常" : ""))
                 + (runtimeNotice ? " · 运行时状态提示（非环境异常）" : "");
     }
 
@@ -162,10 +175,14 @@ public final class YuShield {
 
     public static boolean selfTest() {
         YuShield y = get();
-        return y.json().contains("YUS/1.0.47")
+        // 1.0.49：绝不能把版本号字面量写进 selfTest —— 每次升版自检必然失败，
+        // 还会经 productionCheck 连锁污染「生产轻量自检 / YEC 全栈自检」等一批展示项。
+        return y.json().contains(VERSION)
                 && y.status().contains("YU盾")
                 && YuShieldPolicy.levelOf(100) == YuShieldPolicy.LEVEL_HIGH
                 && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_ABNORMAL).contains("设备环境异常")
+                && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_HIGH).contains("高危环境 root")
+                && YuShieldPolicy.levelOf(100) == YuShieldPolicy.LEVEL_HIGH
                 && YuShieldReport.json(0, 0, new ArrayList<YuShieldReport.Item>()).contains("YU盾");
     }
 }
