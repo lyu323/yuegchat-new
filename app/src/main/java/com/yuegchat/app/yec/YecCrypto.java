@@ -118,7 +118,7 @@ public final class YecCrypto {
         // 旧版只校验时间窗，同一封身份信封在窗口内可无限重放；near 域已有
         // 持久水位，identity 域补齐同一口径（与发送侧 nextSeq("identity") 对齐）。
         synchronized (NEAR_SEQ) {
-            Long last = IDENT_SEQ.get();
+            Long last = IDENT_SEQ.get("identity");
             if (last != null && o.seq <= last)
                 throw new YecCipher.YecException("身份信封序号重放");
             IDENT_SEQ.clear();

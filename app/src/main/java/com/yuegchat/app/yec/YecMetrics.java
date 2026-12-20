@@ -45,8 +45,8 @@ public final class YecMetrics {
     /** 1.0.42：媒体导入/拒绝计数（随关键失败指标一起持久化） */
     public void mediaImported() { mediaImported++; flush(); }
     public void mediaRejected() { mediaRejected++; flush(); }
-    public long mediaImported() { return mediaImported; }
-    public long mediaRejected() { return mediaRejected; }
+    public long mediaImportedCount() { return mediaImported; }
+    public long mediaRejectedCount() { return mediaRejected; }
 
     /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
     public void productionResult(boolean ok) {
