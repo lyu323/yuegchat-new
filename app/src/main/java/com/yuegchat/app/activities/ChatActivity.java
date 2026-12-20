@@ -50,6 +50,8 @@ public class ChatActivity extends BaseActivity {
     private String pendingQuote = "";
     private String searchKey = "";
     private TextView replyHint;
+    /** 1.0.52：标题视图引用，备注变更 / 回前台时局部刷新，不重建视图树 */
+    private TextView titleView;
     /** 1.0.42：图片 / 视频 / 文件三条独立选择入口 */
     private static final int REQ_IMAGE = 100, REQ_VIDEO = 101, REQ_FILE = 102,
             REQ_CAMERA = 104;
@@ -122,9 +124,9 @@ public class ChatActivity extends BaseActivity {
         linearLayout2.setBackgroundColor(UiKit.C_141A26);
         TextView textView = new TextView(this);
         textView.setText("←");
-        textView.setTextColor(UiKit.C_00E5FF);
+        textView.setTextColor(com.yuegchat.app.yec.YecUiContract.BACK);
         textView.setTextSize(22.0f);
-        textView.setPadding(dp(8), 0, dp(12), 0);
+        textView.setPadding(dp(8), 0, dp(10), 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda4
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -144,10 +146,8 @@ public class ChatActivity extends BaseActivity {
         linearLayout3.setOrientation(1);
         linearLayout3.setPadding(dp(10), 0, 0, 0);
         TextView textView2 = new TextView(this);
-        String str = this.friendName;
-        if (str == null) {
-            str = this.friendId;
-        }
+        this.titleView = textView2;
+        String str = displayTitle();
         textView2.setText(str);
         textView2.setTextColor(-1);
         textView2.setTextSize(15.0f);
@@ -155,14 +155,20 @@ public class ChatActivity extends BaseActivity {
         linearLayout3.addView(textView2);
         TextView textView3 = new TextView(this);
         textView3.setText("在线");
-        textView3.setTextColor(UiKit.C_00E676);
+        textView3.setTextColor(com.yuegchat.app.yec.YecUiContract.OK);
         textView3.setTextSize(11.0f);
         linearLayout3.addView(textView3);
         linearLayout2.addView(linearLayout3, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView4 = new TextView(this);
         textView4.setText("📞");
-        textView4.setTextSize(20.0f);
-        textView4.setPadding(dp(8), 0, dp(4), 0);
+        textView4.setTextColor(com.yuegchat.app.yec.YecUiContract.VOICE);
+        textView4.setTextSize(18.0f);
+        textView4.setGravity(android.view.Gravity.CENTER);
+        textView4.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("voice"), 16, this));
+        int ib = dp(32);
+        textView4.setLayoutParams(new LinearLayout.LayoutParams(ib, ib));
+        textView4.setPadding(dp(4), 0, dp(4), 0);
         textView4.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda6
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -172,7 +178,14 @@ public class ChatActivity extends BaseActivity {
         linearLayout2.addView(textView4);
         TextView textView5 = new TextView(this);
         textView5.setText("📹");
-        textView5.setTextSize(20.0f);
+        textView5.setTextColor(com.yuegchat.app.yec.YecUiContract.VIDEO);
+        textView5.setTextSize(18.0f);
+        textView5.setGravity(android.view.Gravity.CENTER);
+        textView5.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("video"), 16, this));
+        textView5.setLayoutParams(new LinearLayout.LayoutParams(ib, ib));
+        LinearLayout.LayoutParams lp5 = (LinearLayout.LayoutParams) textView5.getLayoutParams();
+        lp5.leftMargin = dp(6); lp5.rightMargin = dp(6);
         textView5.setPadding(dp(4), 0, dp(4), 0);
         textView5.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda7
             @Override // android.view.View.OnClickListener
@@ -184,8 +197,11 @@ public class ChatActivity extends BaseActivity {
         TextView more = new TextView(this);
         more.setText("⋮");
         more.setTextSize(22.0f);
-        more.setTextColor(UiKit.accent(this));
-        more.setPadding(dp(6), 0, dp(4), 0);
+        more.setTextColor(com.yuegchat.app.yec.YecUiContract.MORE);
+        more.setGravity(android.view.Gravity.CENTER);
+        more.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("more"), 16, this));
+        more.setLayoutParams(new LinearLayout.LayoutParams(ib, ib));
         more.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showChatMenu(); }
         });
@@ -205,21 +221,54 @@ public class ChatActivity extends BaseActivity {
 
     /* renamed from: lambda$buildHeader$2$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m43lambda$buildHeader$2$comyuegchatappactivitiesChatActivity(View view) {
-        openSecureCall();
+        startVoip(false);
     }
 
     /* renamed from: lambda$buildHeader$3$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m44lambda$buildHeader$3$comyuegchatappactivitiesChatActivity(View view) {
-        openSecureCall();
+        startVoip(true);
     }
 
-    /** 📞/📹 统一打开加密通话会话：端到端加密消息通道 */
-    private void openSecureCall() {
+    /**
+     * 1.0.52 修复「点击语音通话跳转到加密通话（会话）」：
+     * 旧版 📞/📹 与面板通话格都跳 SecureCallActivity（端到端加密消息页，标题"加密通话"），
+     * 不是真正的通话界面。现在统一走 VoipManager 主叫信令 + VoipCallActivity 三态通话页，
+     * 语音/视频分别带 video 标识，且经 YEC UI 契约记分发事件、YU盾 结论只提示不阻断。
+     */
+    private void startVoip(boolean video) {
         try {
-            Intent i = new Intent(ChatActivity.this, com.yuegchat.app.ui.SecureCallActivity.class);
-            i.putExtra("peer", friendId);
-            com.yuegchat.app.core.Router.start(ChatActivity.this, i);
-        } catch (Throwable t) { UiKit.toast(ChatActivity.this, "打开加密会话失败"); }
+            com.yuegchat.app.yec.YecUiContract.noteAction(video ? "video" : "voice");
+            com.yuegchat.app.yushield.YuShield y =
+                    com.yuegchat.app.yushield.YuShield.get();
+            if (y.abnormal())
+                UiKit.toast(this, y.rooted()
+                        ? "高危环境 root：仍可发起加密通话，建议在可信设备进行"
+                        : "YU盾 提示：设备环境异常，通话建议在可信设备进行");
+            com.yuegchat.app.voip.VoipManager.get().startCall(this, friendId, video);
+            com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecTopic.IM_DELIVERY);
+        } catch (Throwable t) { UiKit.toast(this, "发起加密通话失败"); }
+    }
+
+    /** 1.0.52：位置格不再是「跳nearby页」的假动作，发一条结构化位置消息走 ACK 驱动台账 */
+    private void sendLocation() {
+        try {
+            String ip = com.yuegchat.app.nearby.LanHub.get(this).localIp();
+            String body = "📍 [位置] 本机近场地址 " + (ip == null ? "未知" : ip)
+                    + " · 由 YEC 可靠投递";
+            long r = com.yuegchat.app.yec.YecSend.submit(this, friendId, body);
+            UiKit.toast(this, r < 0 ? "位置发送失败（本机加密不可用）" : "已发送位置");
+            lastMsgSignature = ""; loadMessages();
+        } catch (Throwable t) { UiKit.toast(this, "位置发送失败"); }
+    }
+
+    /** 1.0.52：红包/转账带目标账号进钱包，钱包页已支持 transfer_to 预填 */
+    private void openWalletWithPeer() {
+        try {
+            Intent i = new Intent(this, com.yuegchat.app.ui.WalletActivity.class);
+            i.putExtra("transfer_to", friendId);
+            com.yuegchat.app.core.Router.start(this, i);
+        } catch (Throwable t) { UiKit.toast(this, "打开钱包失败"); }
     }
 
     private void buildInputBar(LinearLayout linearLayout) {
@@ -230,8 +279,13 @@ public class ChatActivity extends BaseActivity {
         linearLayout2.setGravity(16);
         TextView textView = new TextView(this);
         textView.setText("📎");
-        textView.setTextSize(22.0f);
-        textView.setPadding(dp(8), 0, dp(8), 0);
+        textView.setTextSize(20.0f);
+        textView.setTextColor(com.yuegchat.app.yec.YecUiContract.ATTACH);
+        textView.setGravity(android.view.Gravity.CENTER);
+        textView.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("attach"), 18, this));
+        int ab = dp(38);
+        textView.setLayoutParams(new LinearLayout.LayoutParams(ab, ab));
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda8
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -269,7 +323,9 @@ public class ChatActivity extends BaseActivity {
         textView2.setTextColor(UiKit.BG_DEEP);
         textView2.setTextSize(14.0f);
         textView2.setPadding(dp(16), dp(10), dp(16), dp(10));
-        textView2.setBackground(UiKit.gradient(UiKit.CYAN, UiKit.BLUE, 18, this));
+        textView2.setBackground(UiKit.gradient(
+                com.yuegchat.app.yec.YecUiContract.MEDIA,
+                com.yuegchat.app.yec.YecUiContract.ATTACH, 18, this));
         textView2.setTypeface(null, 1);
         textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda9
             @Override // android.view.View.OnClickListener
@@ -300,6 +356,20 @@ public class ChatActivity extends BaseActivity {
     /* renamed from: lambda$buildInputBar$5$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m46lambda$buildInputBar$5$comyuegchatappactivitiesChatActivity(View view) {
         sendMessage();
+    }
+
+    /** 1.0.52：会话备注优先于好友名，读聊天信息页本机偏好 */
+    private String displayTitle() {
+        try {
+            String note = com.yuegchat.app.ui.ChatInfoActivity.noteOf(this, friendId);
+            if (note != null && !note.isEmpty()) return note;
+        } catch (Throwable ignored) {}
+        return friendName == null ? friendId : friendName;
+    }
+
+    private void refreshTitle() {
+        if (titleView != null) try { titleView.setText(displayTitle()); }
+        catch (Throwable ignored) {}
     }
 
     private void loadFriendInfo() {
@@ -669,15 +739,13 @@ public class ChatActivity extends BaseActivity {
                     case com.yuegchat.app.ui.MediaPanel.CAMERA: startCamera(); break;
                     case com.yuegchat.app.ui.MediaPanel.VIDEO: startPicker(REQ_VIDEO); break;
                     case com.yuegchat.app.ui.MediaPanel.FILE: startPicker(REQ_FILE); break;
-                    case com.yuegchat.app.ui.MediaPanel.VOICE_CALL:
-                    case com.yuegchat.app.ui.MediaPanel.VIDEO_CALL: openSecureCall(); break;
-                    case com.yuegchat.app.ui.MediaPanel.LOCATION:
-                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.NearbyActivity.class); break;
+                    case com.yuegchat.app.ui.MediaPanel.VOICE_CALL: startVoip(false); break;
+                    case com.yuegchat.app.ui.MediaPanel.VIDEO_CALL: startVoip(true); break;
+                    case com.yuegchat.app.ui.MediaPanel.LOCATION: sendLocation(); break;
                     case com.yuegchat.app.ui.MediaPanel.FILE_HUB:
                         UiKit.go(ChatActivity.this, com.yuegchat.app.ui.FileTransferActivity.class); break;
                     case com.yuegchat.app.ui.MediaPanel.RED_PACK:
-                    case com.yuegchat.app.ui.MediaPanel.TRANSFER:
-                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.WalletActivity.class); break;
+                    case com.yuegchat.app.ui.MediaPanel.TRANSFER: openWalletWithPeer(); break;
                     case com.yuegchat.app.ui.MediaPanel.FAVORITE:
                         UiKit.go(ChatActivity.this, com.yuegchat.app.ui.CollectionActivity.class); break;
                     default:
@@ -715,6 +783,7 @@ public class ChatActivity extends BaseActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        refreshTitle();
         // 1.0.51：回前台 / 被滑后台后重新进聊天页，定向索要该会话的离线消息
         try { com.yuegchat.app.yec.MessageReliability.sync(this, friendId); }
         catch (Throwable ignored) {}
@@ -736,6 +805,7 @@ public class ChatActivity extends BaseActivity {
                     com.yuegchat.app.ui.ChatInfoActivity.ACT);
             if (com.yuegchat.app.ui.ChatInfoActivity.ACT_PROFILE.equals(act)) showFriendProfile();
             else if (com.yuegchat.app.ui.ChatInfoActivity.ACT_SEARCH.equals(act)) askSearch();
+            else if (com.yuegchat.app.ui.ChatInfoActivity.ACT_NOTE.equals(act)) refreshTitle();
             else loadMessages();
             return;
         }

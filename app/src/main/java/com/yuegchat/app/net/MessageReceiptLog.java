@@ -140,10 +140,31 @@ public final class MessageReceiptLog {
         catch (Throwable t) { return 0; }
     }
 
+    /**
+     * 1.0.52 根因修复：旧版用固定 msgId 做「首次/重复」断言，Yec.selfTest 先跑一次写入，
+     * 自检页再跑时 firstSeen 已为 false → 整项「异常」（图一截图即此）。
+     * 现在每次用独立随机域，测完 forget() 清掉，任意多次调用幂等且不污染持久化表。
+     */
     public static boolean selfTest(Context c) {
-        return get().status(c).contains("跨重启收件去重")
-                && get().firstSeen(c, "selftest-never-used-msgid-150")
-                && !get().firstSeen(c, "selftest-never-used-msgid-150")
+        if (c == null) return false;
+        String id = "selftest-" + java.util.UUID.randomUUID().toString();
+        boolean ok = get().status(c).contains("跨重启收件去重")
+                && get().firstSeen(c, id)
+                && !get().firstSeen(c, id)
                 && get().ackPendingCount(c) >= 0;
+        get().forget(c, id);
+        return ok;
+    }
+
+    /** 删除一条去重记录（自检收尾 / 会话清空时用），不改变其它条目 */
+    public synchronized void forget(Context c, String msgId) {
+        if (c == null || msgId == null || msgId.isEmpty()) return;
+        try {
+            SharedPreferences sp = p(c);
+            Set<String> all = new LinkedHashSet<String>(
+                    sp.getStringSet(KEY, new LinkedHashSet<String>()));
+            if (all.remove(msgId))
+                sp.edit().putStringSet(KEY, all).remove("t_" + msgId).apply();
+        } catch (Throwable ignored) {}
     }
 }

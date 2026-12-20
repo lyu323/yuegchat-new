@@ -47,7 +47,10 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         sv.addView(box, new ScrollView.LayoutParams(-1, -2));
         setContentView(sv);
 
-        TextView title = UiKit.text(this, "加密语音通话", 15, UiKit.TEXT_SUB);
+        boolean video = getIntent().getBooleanExtra("video", false);
+        TextView title = UiKit.text(this, video ? "加密视频通话" : "加密语音通话",
+                15, video ? com.yuegchat.app.yec.YecUiContract.VIDEO
+                          : com.yuegchat.app.yec.YecUiContract.VOICE);
         title.setPadding(0, 0, 0, UiKit.dp(this, 26));
         box.addView(title);
 

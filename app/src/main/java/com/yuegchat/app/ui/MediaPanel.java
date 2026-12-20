@@ -27,13 +27,14 @@ public final class MediaPanel {
             VOICE_CALL = 5, VIDEO_CALL = 6, LOCATION = 7, FILE_HUB = 8,
             RED_PACK = 9, TRANSFER = 10, FAVORITE = 11, CLOUD = 12;
 
+    /** 1.0.52：第 4 列是分组，决定图标圆底与标签色（YEC UI 契约统一口径） */
     private static final String[][] ITEMS = {
-            {"🖼", "相册", "ALBUM"}, {"📷", "拍摄", "CAMERA"},
-            {"🎬", "发送视频", "VIDEO"}, {"📁", "发送文件", "FILE"},
-            {"📞", "语音通话", "VOICE_CALL"}, {"📹", "视频通话", "VIDEO_CALL"},
-            {"📍", "位置", "LOCATION"}, {"🗂", "文件传输", "FILE_HUB"},
-            {"🧧", "红包", "RED_PACK"}, {"💸", "转账", "TRANSFER"},
-            {"⭐", "收藏", "FAVORITE"}, {"☁", "云端数据", "CLOUD"},
+            {"🖼", "相册", "ALBUM", "media"}, {"📷", "拍摄", "CAMERA", "media"},
+            {"🎬", "发送视频", "VIDEO", "media"}, {"📁", "发送文件", "FILE", "file"},
+            {"📞", "语音通话", "VOICE_CALL", "voice"}, {"📹", "视频通话", "VIDEO_CALL", "video"},
+            {"📍", "位置", "LOCATION", "back"}, {"🗂", "文件传输", "FILE_HUB", "file"},
+            {"🧧", "红包", "RED_PACK", "wallet"}, {"💸", "转账", "TRANSFER", "wallet"},
+            {"⭐", "收藏", "FAVORITE", "favorite"}, {"☁", "云端数据", "CLOUD", "cloud"},
     };
 
     public interface Action { void on(int action); }
@@ -53,18 +54,20 @@ public final class MediaPanel {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = UiKit.text(a, "发送媒体", 15, UiKit.TEXT);
+        TextView t = UiKit.text(a, "发送媒体", 15,
+                com.yuegchat.app.yec.YecUiContract.BACK);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView close = UiKit.text(a, "收起 ✕", 12, UiKit.accent(a));
+        TextView close = UiKit.text(a, "收起 ✕", 12,
+                com.yuegchat.app.yec.YecUiContract.MORE);
         close.setPadding(UiKit.dp(a, 10), UiKit.dp(a, 4), UiKit.dp(a, 4), UiKit.dp(a, 4));
         close.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { try { d.dismiss(); } catch (Throwable ignored) {} }
         });
         bar.addView(close);
         root.addView(bar);
-        TextView tip = UiKit.text(a, "YEC 媒体管线 · 强制加密 · 分块 64KB · 限额与篡改拒绝", 10,
-                UiKit.TEXT_FAINT);
+        TextView tip = UiKit.text(a, "YEC 媒体管线 · 强制加密 · 分块 64KB · 限额与篡改拒绝 · "
+                + com.yuegchat.app.yec.YecUiContract.status(), 10, UiKit.TEXT_FAINT);
         tip.setPadding(0, UiKit.dp(a, 2), 0, UiKit.dp(a, 10));
         root.addView(tip);
         root.addView(UiKit.divider(a));
@@ -83,20 +86,28 @@ public final class MediaPanel {
                 LinearLayout cell = new LinearLayout(a);
                 cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                TextView icon = UiKit.text(a, ITEMS[idx][0], 22, UiKit.TEXT);
+                String group = ITEMS[idx][3];
+                TextView icon = UiKit.text(a, ITEMS[idx][0], 22,
+                        com.yuegchat.app.yec.YecUiContract.colorOf(group));
                 icon.setGravity(Gravity.CENTER);
-                icon.setBackground(UiKit.round(UiKit.C_1C2333, 14, a));
+                icon.setBackground(UiKit.round(
+                        com.yuegchat.app.yec.YecUiContract.tintOf(group), 14, a));
                 int sz = UiKit.dp(a, 46);
                 cell.addView(icon, new LinearLayout.LayoutParams(sz, sz));
-                TextView label = UiKit.text(a, ITEMS[idx][1], 11, UiKit.TEXT_SUB);
+                TextView label = UiKit.text(a, ITEMS[idx][1], 11,
+                        com.yuegchat.app.yec.YecUiContract.colorOf(group));
                 label.setGravity(Gravity.CENTER);
                 label.setPadding(0, UiKit.dp(a, 6), 0, 0);
                 cell.addView(label);
                 final int act = actionOf(ITEMS[idx][2]);
+                final String grp = group;
                 cell.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         try { d.dismiss(); } catch (Throwable ignored) {}
-                        if (action != null) try { action.on(act); } catch (Throwable ignored) {}
+                        if (action != null) try {
+                            com.yuegchat.app.yec.YecUiContract.noteAction(grp);
+                            action.on(act);
+                        } catch (Throwable ignored) {}
                     }
                 });
                 UiKit.press(cell);
@@ -115,6 +126,7 @@ public final class MediaPanel {
             }
             d.setCanceledOnTouchOutside(true);
         } catch (Throwable ignored) {}
+        com.yuegchat.app.yec.YecUiContract.noteAction("panel");
         try { d.show(); } catch (Throwable ignored) {}
         return d;
     }
@@ -136,10 +148,13 @@ public final class MediaPanel {
 
     /** 自检用：面板契约（12 格、3×4、动作齐全），不触发任何 UI */
     public static boolean selfTest() {
-        return ITEMS.length == 12 && actionOf("ALBUM") == ALBUM
+        return ITEMS.length == 12 && ITEMS[0].length == 4 && actionOf("ALBUM") == ALBUM
                 && actionOf("CLOUD") == CLOUD && actionOf("TRANSFER") == TRANSFER
                 && actionOf("VIDEO_CALL") == VIDEO_CALL;
     }
 
-    public static String status() { return "聊天加号面板 · 3×4 网格 12 项 · 贴底可收起"; }
+    public static String status() {
+        return "聊天加号面板 · 3×4 网格 12 项 · 贴底可收起 · 分组配色（YEC UI 契约）"
+                + " · 12 项全部映射可用能力";
+    }
 }

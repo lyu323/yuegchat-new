@@ -57,8 +57,12 @@ public final class VoipManager {
     public synchronized void setListener(Listener l) { listener = l; }
 
     /** 主叫：发 INVITE（带本机音频地址候选），30 秒无应答自动结束 */
-    public void startCall(Context c, String to) {
+    public void startCall(Context c, String to) { startCall(c, to, false); }
+
+    /** 1.0.52：带通话形态（语音/视频）的主叫，UI 标题据此区分 */
+    public void startCall(Context c, String to, final boolean video) {
         if (c == null || to == null || to.isEmpty()) return;
+        videoCall = video;
         synchronized (this) {
             if (state != IDLE) { notify(VoipSignaling.BUSY, "已在通话中"); return; }
             state = OUTGOING; peer = to; callId = VoipSignaling.newCallId();
@@ -321,6 +325,9 @@ public final class VoipManager {
     }
 
     /** 来电/去电拉起通话页：用 Application + NEW_TASK，避免持有已销毁 Activity */
+    private volatile boolean videoCall = false;
+    public boolean isVideoCall() { return videoCall; }
+
     private void openUi(Context c) {
         Context app = c == null ? App.app() : c.getApplicationContext();
         if (app == null) return;
@@ -329,6 +336,7 @@ public final class VoipManager {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             com.yuegchat.app.yec.YecGuard.get().guardIntent(i, "voip.incoming");
             i.putExtra("peer", peer);
+            i.putExtra("video", videoCall);
             app.startActivity(i);
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("VoipManager.openUi", t); }
     }

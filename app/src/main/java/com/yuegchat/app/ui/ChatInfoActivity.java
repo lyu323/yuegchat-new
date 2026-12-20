@@ -33,12 +33,14 @@ public class ChatInfoActivity extends BaseActivity {
     public static final String ACT = "action";
     public static final String ACT_PROFILE = "profile";
     public static final String ACT_SEARCH = "search";
+    public static final String ACT_NOTE = "note";       // 1.0.52：备注变更，聊天页刷新标题
+    private static final String P_NOTE = "note_", P_COMPLAINT = "complaint_";
 
     private String peer, name, me;
     private LinearLayout box;
     private ChatStore chat;
     private SharedPreferences pref;
-    private TextView tvYec, tvYu;
+    private TextView tvYec, tvYu, tvRisk, noteSub;
 
     private static final String P_EXT = "chat_info_ext_";
     private static final String P_BG = "chat_bg_";
@@ -65,9 +67,10 @@ public class ChatInfoActivity extends BaseActivity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = UiKit.text(this, "👤", 24, UiKit.TEXT);
+        TextView av = UiKit.text(this, "👤", 24, com.yuegchat.app.yec.YecUiContract.BACK);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(UiKit.round(UiKit.C_1C2333, 22, this));
+        av.setBackground(UiKit.round(
+                com.yuegchat.app.yec.YecUiContract.tintOf("back"), 22, this));
         int avsz = UiKit.dp(this, 44);
         top.addView(av, new LinearLayout.LayoutParams(avsz, avsz));
         LinearLayout names = new LinearLayout(this);
@@ -76,7 +79,7 @@ public class ChatInfoActivity extends BaseActivity {
         names.addView(UiKit.text(this, name, 15, UiKit.TEXT));
         names.addView(UiKit.text(this, "账号 " + peer, 10, UiKit.TEXT_FAINT));
         top.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView add = UiKit.text(this, "＋", 24, UiKit.accent(this));
+        TextView add = UiKit.text(this, "＋", 24, com.yuegchat.app.yec.YecUiContract.OK);
         add.setPadding(UiKit.dp(this, 8), 0, UiKit.dp(this, 4), 0);
         add.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -86,15 +89,50 @@ public class ChatInfoActivity extends BaseActivity {
         });
         top.addView(add);
         card.addView(top);
+        // 1.0.52：账号一键复制（YEC UI 契约记分发事件）
+        TextView copyAcc = UiKit.text(this, "复制账号 ›", 11,
+                com.yuegchat.app.yec.YecUiContract.BACK);
+        copyAcc.setPadding(0, UiKit.dp(this, 8), 0, 0);
+        copyAcc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.yec.YecUiContract.noteAction("copy");
+                UiKit.copy(ChatInfoActivity.this, "账号", peer);
+            }
+        });
+        card.addView(copyAcc);
         box.addView(card);
 
         box.addView(UiKit.section(this, "会话"));
 
         // ② 查找聊天记录（QQ/微信共同首项）
-        box.addView(UiKit.iconRow(this, "查找聊天记录", "图片、视频、文件与文字", "›",
+        LinearLayout rowSearch = UiKit.iconRow(this, "查找聊天记录", "图片、视频、文件与文字", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { askSearch(); }
-                }));
+                });
+        tintRow(rowSearch, "media"); box.addView(rowSearch);
+
+        // 1.0.52：本会话媒体统计 + 文件传输入口（不是空壳，直接查 messages 表）
+        LinearLayout rowMedia = UiKit.iconRow(this, "图片、视频与文件",
+                "本会话媒体 " + countMedia() + " 条 · 分块 64KB 认证", "打开 ›",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        com.yuegchat.app.yec.YecUiContract.noteAction("file");
+                        UiKit.go(ChatInfoActivity.this, com.yuegchat.app.ui.FileTransferActivity.class);
+                    }
+                });
+        tintRow(rowMedia, "file"); box.addView(rowMedia);
+
+        // 1.0.52：会话备注（本地偏好，聊天页标题实时读取）
+        LinearLayout rowNote = UiKit.iconRow(this, "设置备注",
+                "当前：" + noteOf(this, peer), "编辑 ›",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { askNote(); }
+                });
+        tintRow(rowNote, "more"); box.addView(rowNote);
+        try { noteSub = (TextView) rowNote.findViewById(com.yuegchat.app.R.id.row_sub); }
+        catch (Throwable ignored) {}
+
+        box.addView(UiKit.section(this, "会话开关"));
 
         // ③ 开关组（微信「消息免打扰/置顶/提醒」+ QQ「特别关心/隐藏会话/自动下载」）
         box.addView(switchRow("消息免打扰", "开启后新消息不弹通知", chat.muted(peer),
@@ -112,36 +150,45 @@ public class ChatInfoActivity extends BaseActivity {
         box.addView(switchRow("接收文件后自动下载", "媒体分块 64KB 校验后落本地", flag("autodl", false),
                 new OnToggle() { @Override public void on(boolean v) { setFlag("autodl", v); }}));
 
-        box.addView(UiKit.iconRow(this, "消息通知设置", "通知预览、提示音等", "›",
+        LinearLayout rowNotify = UiKit.iconRow(this, "消息通知设置",
+                "通知预览、提示音等 · " + (UiKit.notificationGranted(this) ? "通知已授权" : "通知未授权"), "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
+                        com.yuegchat.app.yec.YecUiContract.noteAction("notify");
                         UiKit.go(ChatInfoActivity.this, com.yuegchat.app.ui.SettingsActivity.class);
                     }
-                }));
-        box.addView(UiKit.iconRow(this, "设置当前聊天背景", "仅本会话生效，跟随 YEC 静态主题", "›",
+                });
+        tintRow(rowNotify, "notify"); box.addView(rowNotify);
+        LinearLayout rowBg = UiKit.iconRow(this, "设置当前聊天背景", "仅本会话生效，跟随 YEC 静态主题", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { askBackground(); }
-                }));
-        box.addView(UiKit.iconRow(this, "查看对方资料", "资料卡头像/昵称由 YEC 同步", "›",
+                });
+        tintRow(rowBg, "cloud"); box.addView(rowBg);
+        LinearLayout rowProfile = UiKit.iconRow(this, "查看对方资料", "资料卡头像/昵称由 YEC 同步", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         sendResult(ACT_PROFILE); finish();
                     }
-                }));
-        box.addView(UiKit.iconRow(this, "云端数据", "把会话设置与权益快照同步到自己的后端", "›",
+                });
+        tintRow(rowProfile, "back"); box.addView(rowProfile);
+        LinearLayout rowCloud = UiKit.iconRow(this, "云端数据", "把会话设置与权益快照同步到自己的后端", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         com.yuegchat.app.core.Nav.go(ChatInfoActivity.this, "云端数据");
                     }
-                }));
+                });
+        tintRow(rowCloud, "cloud"); box.addView(rowCloud);
 
         box.addView(UiKit.section(this, "YEC 链路 / YU盾 环境"));
-        tvYec = UiKit.text(this, "", 10, UiKit.TEXT_MUTED);
+        tvYec = UiKit.text(this, "", 10, com.yuegchat.app.yec.YecUiContract.BACK);
         tvYec.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 4), UiKit.dp(this, 4), UiKit.dp(this, 6));
         box.addView(tvYec);
         tvYu = UiKit.text(this, "", 10, UiKit.TEXT_MUTED);
         tvYu.setPadding(UiKit.dp(this, 4), 0, UiKit.dp(this, 4), UiKit.dp(this, 8));
         box.addView(tvYu);
+        tvRisk = UiKit.text(this, "", 11, com.yuegchat.app.yec.YecUiContract.FAIL);
+        tvRisk.setPadding(UiKit.dp(this, 4), 0, UiKit.dp(this, 4), UiKit.dp(this, 8));
+        box.addView(tvRisk);
         box.addView(UiKit.primaryButton(this, "立即同步补投（上线握手）",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -158,14 +205,16 @@ public class ChatInfoActivity extends BaseActivity {
                 }));
 
         box.addView(UiKit.section(this, "管理"));
-        box.addView(UiKit.iconRow(this, "清空聊天记录", "只删本机记录，不影响好友关系", "›",
+        LinearLayout rowClear = UiKit.iconRow(this, "清空聊天记录", "只删本机记录，不影响好友关系", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { confirmClear(); }
-                }));
-        box.addView(UiKit.iconRow(this, "投诉 / 举报", "本机留痕，不上传聊天内容", "›",
+                });
+        tintRow(rowClear, "more"); box.addView(rowClear);
+        LinearLayout rowComplaint = UiKit.iconRow(this, "投诉 / 举报", "本机留痕，不上传聊天内容", "›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { askComplaint(); }
-                }));
+                });
+        tintRow(rowComplaint, "video"); box.addView(rowComplaint);
         TextView tail = UiKit.text(this,
                 "YUegChat 1.0.51 · " + com.yuegchat.app.yec.Yec.VERSION
                         + " · " + com.yuegchat.app.yushield.YuShield.VERSION
@@ -179,8 +228,33 @@ public class ChatInfoActivity extends BaseActivity {
     private void refreshStatus() {
         try { tvYec.setText(com.yuegchat.app.yec.MessageReliability.status(this)); }
         catch (Throwable t) { tvYec.setText("YEC 可靠投递 · 状态不可读"); }
-        try { tvYu.setText("YU盾 · " + com.yuegchat.app.yushield.YuShield.get().status()); }
-        catch (Throwable t) { tvYu.setText("YU盾 · 状态不可读"); }
+        try {
+            com.yuegchat.app.yushield.YuShield y =
+                    com.yuegchat.app.yushield.YuShield.get();
+            tvYu.setText("YU盾 · " + y.status() + "\n"
+                    + com.yuegchat.app.yec.YecUiContract.status());
+            int c = com.yuegchat.app.yushield.YuShieldPolicy.levelColor(y.level());
+            tvYu.setTextColor(c);
+            if (y.abnormal()) {
+                tvRisk.setText(y.rooted()
+                        ? "高危环境 root：本机检出 root 方案，通话/转账建议在可信设备上进行"
+                        : "YU盾：设备环境异常，通话/转账建议在可信设备上进行");
+                tvRisk.setTextColor(c);
+                tvRisk.setVisibility(View.VISIBLE);
+            } else tvRisk.setVisibility(View.GONE);
+        } catch (Throwable t) { tvYu.setText("YU盾 · 状态不可读"); }
+    }
+
+    /** 1.0.52：行右侧值染色，让不同功能一眼可分（页内统一走 YEC UI 契约） */
+    private void tintRow(LinearLayout row, String action) {
+        try {
+            TextView v = (TextView) row.findViewById(com.yuegchat.app.R.id.row_value);
+            if (v != null) v.setTextColor(com.yuegchat.app.yec.YecUiContract.colorOf(action));
+            if (row.getChildCount() > 0 && row.getChildAt(0) instanceof android.widget.ImageView)
+                ((android.widget.ImageView) row.getChildAt(0)).setColorFilter(
+                        com.yuegchat.app.yec.YecUiContract.colorOf(action),
+                        android.graphics.PorterDuff.Mode.SRC_IN);
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onResume() {
@@ -232,6 +306,59 @@ public class ChatInfoActivity extends BaseActivity {
             return c.getSharedPreferences("yuegchat_chat_info", android.content.Context.MODE_PRIVATE)
                     .getInt(P_BG + peer, 0);
         } catch (Throwable t) { return 0; }
+    }
+
+    /** 供 ChatActivity 读取会话备注；空串表示用好友名 */
+    public static String noteOf(android.content.Context c, String peer) {
+        try {
+            return c.getSharedPreferences("yuegchat_chat_info", android.content.Context.MODE_PRIVATE)
+                    .getString(P_NOTE + peer, "");
+        } catch (Throwable t) { return ""; }
+    }
+
+    private void askNote() {
+        final EditText et = new EditText(this);
+        et.setHint("输入备注名（仅本机）");
+        et.setText(noteOf(this, peer));
+        et.setTextColor(UiKit.TEXT); et.setHintTextColor(UiKit.TEXT_MUTED);
+        et.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+        et.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 10), UiKit.dp(this, 12), UiKit.dp(this, 10));
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 8), UiKit.dp(this, 16), 0);
+        wrap.addView(et, new LinearLayout.LayoutParams(-1, -2));
+        new CyberBuilder(this).setTitle("设置备注").setView(wrap)
+                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        String v = et.getText() == null ? "" : et.getText().toString().trim();
+                        pref.edit().putString(P_NOTE + peer, v).apply();
+                        com.yuegchat.app.yec.YecUiContract.noteAction("note");
+                        com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.FRIEND);
+                        UiKit.toast(ChatInfoActivity.this, "备注已保存");
+                        sendResult(ACT_NOTE);
+                        if (noteSub != null) noteSub.setText("当前：" + v);  // 局部刷新，不重建整页
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
+    /** 统计本会话的媒体消息条数（YECF1 元数据信封 / 媒体占位） */
+    private int countMedia() {
+        Cursor c = null;
+        try {
+            c = DatabaseHelper.getInstance(this).getReadableDatabase().rawQuery(
+                    "SELECT content FROM " + DatabaseHelper.TABLE_MESSAGES
+                            + " WHERE (sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)",
+                    new String[]{me, peer, peer, me});
+            int n = 0;
+            while (c != null && c.moveToNext()) {
+                String s = c.getString(0);
+                if (s == null) continue;
+                if (s.startsWith("YECF1:") || s.startsWith("[图片]")
+                        || s.startsWith("[视频]") || s.startsWith("[文件]")) n++;
+            }
+            return n;
+        } catch (Throwable t) { return 0; }
+        finally { try { if (c != null) c.close(); } catch (Throwable ignored) {} }
     }
 
     private void askBackground() {
@@ -301,6 +428,8 @@ public class ChatInfoActivity extends BaseActivity {
                                     "(sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)",
                                     new String[]{me, peer, peer, me});
                             RefreshBus.emit(RefreshBus.MESSAGE);
+                            // 1.0.52：收件去重日志按 msgId 记，不随清记录删除 ——
+                            // 保留水位可避免历史补投重新落库成重复气泡
                             UiKit.toast(ChatInfoActivity.this, "聊天记录已清空");
                         } catch (Throwable t) { UiKit.toast(ChatInfoActivity.this, "清空失败"); }
                     }
@@ -311,7 +440,16 @@ public class ChatInfoActivity extends BaseActivity {
         new CyberBuilder(this).setTitle("投诉 / 举报")
                 .setMessage("本机仅记录投诉意向，不上传聊天内容、账号或设备标识；"
                         + "如需正式处理请通过「云端数据」配置的自有后端留痕。")
-                .setPositiveButton("我知道了", null).setNegativeButton("取消", null).show();
+                .setPositiveButton("记录意向", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        int n = pref.getInt(P_COMPLAINT + peer, 0) + 1;
+                        pref.edit().putInt(P_COMPLAINT + peer, n).apply();
+                        com.yuegchat.app.yec.YecUiContract.noteAction("complaint");
+                        com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.FRIEND);
+                        UiKit.toast(ChatInfoActivity.this, "已本机留痕 " + n + " 次（未上传任何内容）");
+                    }
+                }).setNegativeButton("取消", null).show();
     }
 
     private void sendResult(String act) {
@@ -322,10 +460,12 @@ public class ChatInfoActivity extends BaseActivity {
     /** 自检用纯契约 */
     public static boolean selfTest() {
         return REQ_CHAT_INFO == 103 && ACT_PROFILE.equals("profile")
-                && ACT_SEARCH.equals("search");
+                && ACT_SEARCH.equals("search") && ACT_NOTE.equals("note")
+                && com.yuegchat.app.yec.YecUiContract.selfTest();
     }
 
     public static String status() {
-        return "聊天信息页 · 资料卡/查找记录/5 开关/背景/清空/投诉 · YEC 与 YU盾 状态内嵌";
+        return "聊天信息页 · 资料卡/查找记录/媒体统计/备注/5 开关/背景/清空/投诉留痕"
+                + " · YEC 与 YU盾 状态内嵌、行项按 YEC UI 契约分色";
     }
 }

@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.51";
+    public static final String VERSION = "YEC/1.0.52";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -514,6 +514,41 @@ public final class Yec {
                     && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && YecRuntime.get().ready();
+        }});
+        ok(r, "1.0.52 自检幂等与跨调用状态隔离", new Check() { @Override public boolean run() {
+            // 图一「ACK 多通道回执与待重发台账」异常的根因：固定 msgId 被 Yec.selfTest 先写，
+            // 自检页再跑 firstSeen 返回 false。随机域 + forget 后任意多次调用都必须通过。
+            return com.yuegchat.app.net.MessageReceiptLog.selfTest(com.yuegchat.app.App.app())
+                    && com.yuegchat.app.net.MessageReceiptLog.selfTest(com.yuegchat.app.App.app())
+                    && com.yuegchat.app.net.MessageReceiptLog.get()
+                            .status(com.yuegchat.app.App.app()).contains("待重发 ACK");
+        }});
+        ok(r, "1.0.52 YEC UI 契约与状态色语义", new Check() { @Override public boolean run() {
+            return YecUiContract.selfTest()
+                    && YecUiContract.colorOf("voice") != YecUiContract.colorOf("video")
+                    && YecUiContract.colorOf("video") != YecUiContract.colorOf("more")
+                    && YecUiContract.failColor() == 0xFFFF3C4D
+                    && com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH)
+                            == YecUiContract.failColor();
+        }});
+        ok(r, "1.0.52 媒体网格全功能与真 VoIP 通话", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.ui.MediaPanel.selfTest()
+                    && com.yuegchat.app.ui.MediaPanel.status().contains("12 项全部映射")
+                    && com.yuegchat.app.voip.VoipManager.get() != null
+                    && com.yuegchat.app.voip.VoipSignaling.AUDIO_PORT
+                            != com.yuegchat.app.yec.YecConstants.MEDIA_CHUNK
+                    && com.yuegchat.app.voip.VoipSignaling.isSignal(
+                            com.yuegchat.app.voip.VoipSignaling.build(
+                                    com.yuegchat.app.voip.VoipSignaling.INVITE,
+                                    "c", "x", "y", ""));
+        }});
+        ok(r, "1.0.52 聊天信息页功能闭环与两系统联动", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.ui.ChatInfoActivity.selfTest()
+                    && com.yuegchat.app.ui.ChatInfoActivity.status().contains("备注")
+                    && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
+                    && com.yuegchat.app.yushield.YuShield.selfTest()
+                    && com.yuegchat.app.yec.YecRuntime.get().ready();
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

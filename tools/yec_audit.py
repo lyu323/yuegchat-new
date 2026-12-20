@@ -91,7 +91,7 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.51-ui" in selfcheck and "Yec.VERSION" in selfcheck)
+ok("自检页版本一致", "1.0.52-ui" in selfcheck and "Yec.VERSION" in selfcheck)
 ok("自检项阈值与报告数一致", "r.pass >= 49" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
@@ -217,7 +217,7 @@ ok("SAS 绑定交换公钥指纹", "YecCipher.fingerprint(pkMe)" in kx
    and "YecCipher.fingerprint(pkPeer)" in kx)
 ok("组件/自检/版本同步", '"/17 组件' in rt and "installed >= 17" in rt
    and "YecKeyVault" in rt and "r.pass >= 49" in selfcheck
-   and "YEC/1.0.51" in yec_main)
+   and "YEC/1.0.52" in yec_main)
 ok("CI 拦截硬编码与直接杀进程", "YEC-DEVICE-MASTER" in read(
         os.path.join(ROOT, ".github", "workflows", "build.yml"))
    and "Process.killProcess(" not in strip_comments(java_all)
@@ -277,8 +277,8 @@ ok("头像跨设备同步", "YECV1:" in pc and "peer_avatars" in pc
 ok("主叫端麦克风权限与音频诊断", "ensureAudioPermission" in va2
    and "retryAudio" in vm2 and "audioDiag" in vm2
    and "麦克风权限未授予" in vm2 and "focus" in va)
-ok("组件/自检/版本同步(1.0.51)", '"/17 组件' in rt and "installed >= 17" in rt
-   and "YecProfileCard" in rt and "1.0.51-ui" in sc and "YEC/1.0.51" in yec_main)
+ok("组件/自检/版本同步(1.0.52)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YecProfileCard" in rt and "1.0.52-ui" in sc and "YEC/1.0.52" in yec_main)
 
 # 11) 1.0.47：后端接口预留 / YU盾 / 收付款码 / 头像 / 连续扫码 / 音质
 be = read(os.path.join(YEC, "YecBackend.java"))
@@ -292,7 +292,7 @@ ok("后端接口预留在 YEC 且未启用", "interface YecBackendApi" in bea
    and "implements YecBackendApi" in be and "return false" in be
    and 'init("YecBackend"' in rt and "YecBackend.selfTest" in yec_main
    and "YEC 后端接口预留（暂未启用）" in sc)
-ok("YU盾 系统落地", 'VERSION = "YUS/1.0.51"' in ysh and "高危环境 root" in ysp
+ok("YU盾 系统落地", 'VERSION = "YUS/1.0.52"' in ysh and "高危环境 root" in ysp
    and 'init("YuShield"' in rt and "installed >= 17" in rt
    and "YU盾 防护系统（设备异常/Root 显示）" in sc
    and "YuShieldActivity" in read(os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml")))
@@ -306,8 +306,8 @@ ok("头像双向同步与扫码连续识别", "YECV1R:" in pc and "answerTo" in 
    and "resumeScanning" in cs and "pauseScanning" in cs and "resumeScan" in qi)
 ok("VoIP 音质链路", "AcousticEchoCanceler" in vao and "JITTER_TARGET" in vao
    and "plcFrames" in vao and "enhance" in vao and "REORDER_WINDOW" in vao)
-ok("组件/自检/版本同步(1.0.51)", '"/17 组件' in rt and "installed >= 17" in rt
-   and "YuShield" in rt and "1.0.51-ui" in sc and "YEC/1.0.51" in yec_main)
+ok("组件/自检/版本同步(1.0.52)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YuShield" in rt and "1.0.52-ui" in sc and "YEC/1.0.52" in yec_main)
 
 # 12) 1.0.48：通话收尾/蓝牙路由/头像统一/就绪可观测/YU盾 状态分离
 vm3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipManager.java"))
@@ -372,7 +372,7 @@ rl50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "MessageReceiptL
 dh50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
 app50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "App.java"))
 ok("报告版本转义误判修复", 'optString("version"' in ys50 and "versionConsistent" in ys50
-   and "Yec.VERSION" in sc49 and "YUS/1.0.51" in ys50)
+   and "Yec.VERSION" in sc49 and "YUS/1.0.52" in ys50)
 ok("ACK 驱动消息在途台账", "confirm" in oq50 and "retry" in oq50
    and "OfflineQueue.get().enqueue" in th50 and "OfflineQueue.get().confirm" in th50
    and "MessageReliability.retry" in th50)
@@ -413,12 +413,51 @@ ok("QQ/微信 媒体网格面板", 'MediaPanel.show' in ca51 and 'ITEMS.length =
    and '3×4' in mp51 and 'startCamera' in ca51 and 'REQ_CAMERA' in ca51)
 ok("聊天信息页与两系统联动", 'ChatInfoActivity' in man51
    and 'startActivityForResult(i, com.yuegchat.app.ui.ChatInfoActivity.REQ_CHAT_INFO)' in ca51
-   and 'MessageReliability.status' in ci51 and 'YuShield.get().status' in ci51
+   and 'MessageReliability.status' in ci51 and 'y.status()' in ci51
    and 'switchRow' in ci51 and 'askBackground' in ci51 and 'REQ_CHAT_INFO' in ca51)
 ok("1.0.51 自检契约齐备", '1.0.51 上线同步握手与定向补投' in yec_main
    and '1.0.51 ACK 多通道回执与待重发台账' in yec_main
    and '上线同步握手与定向补投' in sc49 and 'QQ/微信 媒体网格面板' in sc49
    and '聊天信息页与 YEC / YU盾 联动' in sc49)
+
+# 16) 1.0.52：自检幂等修复 / 状态色 / UI 契约 / 真 VoIP / 聊天信息页闭环
+ui52 = read(os.path.join(YEC, "YecUiContract.java"))
+rl52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "MessageReceiptLog.java"))
+sc52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
+ca52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
+mp52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "MediaPanel.java"))
+ci52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "ChatInfoActivity.java"))
+vm52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipManager.java"))
+va52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipCallActivity.java"))
+ys52 = read(os.path.join(JAVA, "com", "yuegchat", "app", "yushield", "YuShield.java"))
+ok("自检幂等与跨调用状态隔离", 'UUID.randomUUID' in rl52 and 'forget' in rl52
+   and 'selftest-' in rl52 and 'selftest-never-used-msgid-150' not in rl52
+   and '自检幂等与跨调用状态隔离' in sc52 and '自检幂等与跨调用状态隔离' in yec_main)
+ok("通过绿异常红与 UI 契约", 'YecUiContract.okColor' in sc52
+   and 'YecUiContract.failColor' in sc52 and 'setTextColor(c)' in sc52
+   and 'tintOf' in ui52 and 'colorOf' in ui52 and 'noteAction' in ui52
+   and 'YEC UI 契约与状态色语义' in sc52)
+ok("聊天页顶栏与输入栏分色", 'YecUiContract.VOICE' in ca52
+   and 'YecUiContract.VIDEO' in ca52 and 'YecUiContract.MORE' in ca52
+   and 'YecUiContract.ATTACH' in ca52 and 'YecUiContract.BACK' in ca52
+   and 'displayTitle' in ca52 and 'refreshTitle' in ca52)
+ok("媒体网格全功能与真 VoIP 通话", 'ITEMS[0].length == 4' in mp52
+   and '分组配色' in mp52 and 'startVoip(false)' in ca52 and 'startVoip(true)' in ca52
+   and 'sendLocation' in ca52 and 'openWalletWithPeer' in ca52
+   and 'startCall(Context c, String to, final boolean video)' in vm52
+   and '加密视频通话' in va52
+   and 'new Intent(ChatActivity.this, com.yuegchat.app.ui.SecureCallActivity.class)' not in ca52)
+ok("聊天信息页功能闭环", 'askNote' in ci52 and 'noteOf' in ci52
+   and 'countMedia' in ci52 and 'P_COMPLAINT' in ci52 and 'tintRow' in ci52
+   and '备注' in ci52 and 'YecUiContract.status' in ci52)
+ok("1.0.52 YU盾 报告联动 UI 契约", 'YEC UI 契约联动' in ys52
+   and 'YecUiContract.status' in ys52 and 'YUS/1.0.52' in ys52)
+ok("1.0.52 自检契约齐备", '1.0.52 自检幂等与跨调用状态隔离' in yec_main
+   and '1.0.52 YEC UI 契约与状态色语义' in yec_main
+   and '1.0.52 媒体网格全功能与真 VoIP 通话' in yec_main
+   and '1.0.52 聊天信息页功能闭环与两系统联动' in yec_main
+   and '自检幂等与跨调用状态隔离' in sc52
+   and '聊天信息页功能闭环与两系统联动' in sc52)
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

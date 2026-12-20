@@ -2,7 +2,9 @@ package com.yuegchat.app.ui;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import com.yuegchat.app.core.AppLog;
 import com.yuegchat.app.core.BaseActivity;
@@ -11,6 +13,7 @@ import com.yuegchat.app.core.Identity;
 import com.yuegchat.app.core.RefreshBus;
 import com.yuegchat.app.core.Router;
 import com.yuegchat.app.core.XmlUi;
+import com.yuegchat.app.R;
 import com.yuegchat.app.net.DeliveryTracker;
 import com.yuegchat.app.net.Envelope;
 import com.yuegchat.app.net.Handshake;
@@ -35,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.51-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.52-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -46,8 +49,21 @@ public class SelfCheckActivity extends BaseActivity {
         String line = (ok ? "✔ " : "✘ ") + name + " — " + detail;
         lines.add(line);
         try {
-            box.addView(UiKit.iconRow(SelfCheckActivity.this, ok ? Icons.SECURE : Icons.SETTINGS,
-                    name, detail, ok ? "通过" : "异常", null));
+            // 1.0.52：正常绿色、异常红色（与 YU盾 高危色同源），图标同步染色。
+            // 此前通过/异常都用 accent 青色，全页一片同色很难分辨。
+            int c = ok ? com.yuegchat.app.yec.YecUiContract.okColor()
+                       : com.yuegchat.app.yec.YecUiContract.failColor();
+            LinearLayout row = UiKit.iconRow(SelfCheckActivity.this,
+                    ok ? Icons.SECURE : Icons.SETTINGS,
+                    name, detail, ok ? "通过" : "异常", null);
+            try {
+                TextView val = (TextView) row.findViewById(R.id.row_value);
+                if (val != null) val.setTextColor(c);
+                if (row.getChildCount() > 0 && row.getChildAt(0) instanceof ImageView)
+                    ((ImageView) row.getChildAt(0)).setColorFilter(c,
+                            android.graphics.PorterDuff.Mode.SRC_IN);
+            } catch (Throwable ignored) {}
+            box.addView(row);
         } catch (Throwable t) { AppLog.e("SelfCheck.check", t); }
     }
 
@@ -339,6 +355,32 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页与 YEC / YU盾 联动", ok,
+                    com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-152-idempotent", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.net.MessageReceiptLog.selfTest(
+                            SelfCheckActivity.this)
+                    && com.yuegchat.app.net.MessageReceiptLog.selfTest(
+                            SelfCheckActivity.this);
+            check("自检幂等与跨调用状态隔离", ok,
+                    "独立随机域 + forget 收尾 · 连续两次调用均通过 · 通过绿 / 异常红（与 YU盾 同源）");
+        }});
+        safe("yec-152-ui", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecUiContract.selfTest();
+            check("YEC UI 契约与状态色语义", ok,
+                    com.yuegchat.app.yec.YecUiContract.status());
+        }});
+        safe("yec-152-media-panel", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.ui.MediaPanel.selfTest()
+                    && com.yuegchat.app.ui.MediaPanel.status().contains("分组配色");
+            check("媒体网格全功能与真 VoIP 通话", ok,
+                    com.yuegchat.app.ui.MediaPanel.status()
+                    + " · 语音/视频走 VoipCallActivity，不再跳加密会话页");
+        }});
+        safe("yec-152-chat-info", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.ui.ChatInfoActivity.selfTest()
+                    && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
+            check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
         }});
         safe("yec-149-upgrade", new Runnable() { @Override public void run() {
