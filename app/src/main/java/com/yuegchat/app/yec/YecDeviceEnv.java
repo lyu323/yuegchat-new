@@ -42,6 +42,7 @@ public final class YecDeviceEnv {
 
     private volatile boolean scanned = false, scannedOk = false;
     private volatile int risk = RISK_NONE;
+    private volatile boolean rooted = false, anomaly = false, rootManager = false;
     private volatile String fingerprint = "";
     private volatile long scannedAt = 0L;
     private final Map<String, String> findings = new java.util.concurrent.ConcurrentHashMap<String, String>();
@@ -89,7 +90,7 @@ public final class YecDeviceEnv {
     }
 
     private void detectEnvironment(Context c) {
-        risk = RISK_NONE;
+        risk = RISK_NONE; rooted = false; anomaly = false; rootManager = false;
         // 调试 / 开发态
         try { if (Debug.isDebuggerConnected()) mark("调试器已连接", RISK_NOTICE); }
         catch (Throwable ignored) {}
@@ -112,16 +113,51 @@ public final class YecDeviceEnv {
                 "/system/xbin/su", "/data/local/xbin/su", "/data/local/bin/su",
                 "/system/sd/xbin/su", "/system/bin/failsafe/su", "/data/local/su"};
         for (String p : paths) {
-            try { if (new File(p).exists()) { mark("发现 root 痕迹 " + p, RISK_HIGH); break; } }
+            try { if (new File(p).exists()) {
+                rooted = true; mark("发现 root 痕迹 " + p, RISK_HIGH); break;
+            } }
             catch (Throwable ignored) {}
         }
+        // 1.0.47 加强：PATH 下 su 可执行文件、KSU/APatch/Magisk 特征路径与模块目录。
+        // 全部为只读存在性判断，不执行 su、不提权、不加载模块。
+        try {
+            String pathEnv = System.getenv("PATH");
+            if (pathEnv != null) for (String dir : pathEnv.split(":")) {
+                if (new File(dir, "su").exists() || new File(dir, "magisk").exists()) {
+                    rooted = true; mark("PATH 中发现 root 可执行文件 " + dir, RISK_HIGH); break;
+                }
+            }
+        } catch (Throwable ignored) {}
+        String[] rootTraces = {"/data/adb/magisk", "/data/adb/ksu", "/data/adb/ksud",
+                "/data/adb/apatch", "/data/adb/modules", "/dev/.magisk",
+                "/system/lib64/libksud.so", "/system/bin/ksud", "/system/bin/ksu"};
+        for (String p : rootTraces) {
+            try { if (new File(p).exists()) {
+                rooted = true; rootManager = true;
+                mark("发现 root 方案痕迹 " + p, RISK_HIGH); break;
+            } }
+            catch (Throwable ignored) {}
+        }
+        // 只读挂载表：root 方案常会留下可疑挂载项（不解析内容、不输出路径外信息）
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.FileReader("/proc/self/mounts"), 4096);
+            String l; int hits = 0;
+            while ((l = r.readLine()) != null) {
+                if (l.contains("magisk") || l.contains("ksu") || l.contains("apatch")) hits++;
+            }
+            r.close();
+            if (hits > 0) { rooted = true; mark("挂载表含 root 方案特征 " + hits + " 项", RISK_HIGH); }
+        } catch (Throwable ignored) {}
         String[] rootPkgs = {"com.topjohnwu.magisk", "eu.chainfire.supersu",
                 "com.noshufou.android.su", "com.koushikdutta.superuser",
                 "me.weishu.kernelsu", "com.resukisu.resukisu"};
         try {
             PackageManager pm = c.getPackageManager();
             for (String pkg : rootPkgs) {
-                try { pm.getPackageInfo(pkg, 0); mark("发现 root 管理应用 " + pkg, RISK_HIGH); }
+                try { pm.getPackageInfo(pkg, 0);
+                    rootManager = true;
+                    mark("发现 root 管理应用 " + pkg, RISK_HIGH); }
                 catch (PackageManager.NameNotFoundException expected) {}
                 catch (Throwable ignored) {}
             }
@@ -166,6 +202,9 @@ public final class YecDeviceEnv {
         if (risk >= RISK_HIGH) {
             try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
         }
+        // 1.0.47：设备异常结论显式化（root / test-keys / 调试注入 / 模拟器都算异常）
+        anomaly = risk >= RISK_HIGH || rooted || (tags != null && tags.contains("test-keys"))
+                || Debug.isDebuggerConnected();
     }
 
     private void mark(String what, int level) {
@@ -194,6 +233,15 @@ public final class YecDeviceEnv {
     public int risk() { return risk; }
     public String deviceFingerprint() { return fingerprint; }
     public int findingCount() { return findings.size(); }
+    /** 1.0.47：设备是否检出 root（含临时 root / 管理应用 / 挂载痕迹） */
+    public boolean rooted() { return rooted; }
+    /** 是否存在 root 管理方案（Magisk/KSU/APatch 等） */
+    public boolean rootManager() { return rootManager; }
+    /** 环境是否异常（供 YU盾 与自检页统一显示） */
+    public boolean anomaly() { return anomaly; }
+    public String riskLabel() {
+        return anomaly ? "设备环境异常" : risk == RISK_NOTICE ? "环境提示" : "环境正常";
+    }
 
     /** 设备与环境摘要（自检页 / 状态矩阵展示，纯本地字符串） */
     public String status() {
@@ -202,6 +250,8 @@ public final class YecDeviceEnv {
                 + device.get("sdk") + " / " + device.get("abi")
                 + " · 指纹 " + (fingerprint.isEmpty() ? "?" : fingerprint)
                 + " · 风险 " + (risk == RISK_HIGH ? "高" : risk == RISK_NOTICE ? "提示" : "无")
+                + " · " + riskLabel()
+                + (rooted ? " · 设备有 Root" : "")
                 + " · 命中 " + findings.size() + " 项"
                 + (scannedOk ? "" : " · 扫描未完成");
     }
@@ -222,7 +272,8 @@ public final class YecDeviceEnv {
         try {
             JSONObject o = new JSONObject();
             o.put("ok", scannedOk).put("risk", risk).put("fp", fingerprint)
-             .put("at", scannedAt);
+             .put("at", scannedAt).put("rooted", rooted)
+             .put("anomaly", anomaly).put("label", riskLabel());
             for (Map.Entry<String, String> e : device.entrySet()) o.put("d_" + e.getKey(), e.getValue());
             JSONObject f = new JSONObject();
             for (Map.Entry<String, String> e : findings.entrySet()) f.put(e.getKey(), e.getValue());

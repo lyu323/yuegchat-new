@@ -85,6 +85,14 @@ public final class TransportHub {
         final Envelope env = Envelope.routed(ctx, to, gid, text);
         if (cb != null) try { cb.onStarted(env.msgId); } catch (Throwable ignored) {}
         final String raw = env.encode();
+        // 1.0.47：资料卡在传输层统一附带，覆盖所有发送路径（不只是 YecSend.submit）。
+        // 控制报文/资料卡自身不附带，避免递归；shouldAttach 10 分钟节流。
+        if (!isControl(text) && com.yuegchat.app.yec.YecProfileCard.shouldAttach(ctx, to)) {
+            try {
+                String card = com.yuegchat.app.yec.YecProfileCard.build(ctx);
+                if (!card.isEmpty()) com.yuegchat.app.yec.YecSend.submitControl(ctx, to, card);
+            } catch (Throwable ignored) {}
+        }
         final long started = android.os.SystemClock.elapsedRealtime();
         AppExecutors.io(new Runnable() {
             @Override public void run() {
@@ -273,6 +281,14 @@ public final class TransportHub {
             }
             NotifyHelper.message(c, from, nm, shown);
         } catch (Throwable t) { AppLog.e("TransportHub.notify", t); }
+    }
+
+    /** 控制/协议内部报文：不附带资料卡、不进应答风暴 */
+    private static boolean isControl(String t) {
+        if (t == null) return true;
+        return t.startsWith("YECT1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
+                || t.startsWith("YECF1:") || t.startsWith("YUEGVOIP1:")
+                || t.startsWith("YEC1I:") || t.startsWith("YEC1N:");
     }
 
     /** 通信中心用的可读状态矩阵 */

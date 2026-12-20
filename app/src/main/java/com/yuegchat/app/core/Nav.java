@@ -20,7 +20,7 @@ public final class Nav {
             ACCOUNT_SETTINGS = 10, SECURE = 11, GROUP = 12, SCAN = 13,
             ADD_FRIEND = 14, INVITE = 15, BACKUP = 16, EDIT_PROFILE = 17,
             PROFILE = 18, SELFCHECK = 19, QR_LOGIN = 20, POST_MOMENT = 21,
-            TOPIC = 22, GROUP_CHAT = 23, LOGOUT = 24, CLOUD = 25, SECURITY = 26, KEY_EXCHANGE = 27;
+            TOPIC = 22, GROUP_CHAT = 23, LOGOUT = 24, CLOUD = 25, SECURITY = 26, KEY_EXCHANGE = 27, YU_SHIELD = 28;
 
     private Nav() {}
 
@@ -56,6 +56,7 @@ public final class Nav {
             case CLOUD: return com.yuegchat.app.ui.CloudDataActivity.class;
             case SECURITY: return com.yuegchat.app.ui.SecurityCenterActivity.class;
             case KEY_EXCHANGE: return com.yuegchat.app.ui.KeyExchangeActivity.class;
+            case YU_SHIELD: return com.yuegchat.app.yushield.YuShieldActivity.class;
             default: return null;
         }
     }

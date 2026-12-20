@@ -262,7 +262,7 @@ public final class WalletStore {
             if (t.isEmpty()) return -1;
             java.math.BigDecimal v = new java.math.BigDecimal(t);
             long fen = v.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
-            return fen > 0 && fen <= 100000000L ? fen : -1;
+            return fen >= 0 && fen <= 100000000L ? fen : -1;
         } catch (Throwable t) { return -1; }
     }
 
@@ -636,10 +636,24 @@ public final class WalletStore {
         if (p.expires <= p.ts || p.expires - p.ts > 600000L || now > p.expires || now < p.ts - 60000L) {
             p.error = "YEC 收款码已过期或时间异常"; return p;
         }
+        // 1.0.47 真机修复：旧版用本机设备主密钥验 HMAC，而扫码方与出码方是两台设备，
+        // 主密钥必然不同 → 跨设备收款码 100% 报「签名校验失败，可能被篡改」，付款/收款全废。
+        // 无后端、无共享密钥的阶段：签名标签只做格式与时效校验；本机自己生成的码仍可
+        // 用本机密钥完整验签。跨设备核验留给 YecBackend 后端接口（预留、未启用）。
+        if (!a[7].matches("(?i)[0-9a-f]{16}")) {
+            p.error = "YEC 签名格式不正确"; return p;
+        }
         String body = raw.substring(0, raw.lastIndexOf(':'));
-        String want = yecMacHex(body);
-        if (want.isEmpty() || !com.yuegchat.app.core.RustCore.ctEq(want, a[7])) {
-            p.error = "YEC 签名校验失败，收款码可能被篡改"; return p;
+        WalletStore inst = INSTANCE;
+        String me = inst == null ? "" : inst.account();
+        if (!p.account.isEmpty() && p.account.equals(me)) {
+            String want = yecMacHex(body);
+            if (want.isEmpty() || !com.yuegchat.app.core.RustCore.ctEq(want, a[7])) {
+                p.error = "YEC 签名校验失败，收款码可能被篡改"; return p;
+            }
+            p.verifiedLocal = true;
+        } else {
+            p.crossDevice = true;   // 结构/时效已校验，签名待后端核验
         }
         p.tradeNo = "YECP-" + a[6] + "-" + a[4];
         return p;
@@ -656,6 +670,8 @@ public final class WalletStore {
         public String account = "", note = "", tradeNo = "", error = "";
         public long fen = 0, ts = 0, expires = 0;
         public boolean signed = false;
+        /** 1.0.47：本机生成的码完成 HMAC 验签 / 跨设备码仅结构+时效校验（待后端核验） */
+        public boolean verifiedLocal = false, crossDevice = false;
         public boolean valid() { return error.isEmpty() && !account.isEmpty(); }
     }
 

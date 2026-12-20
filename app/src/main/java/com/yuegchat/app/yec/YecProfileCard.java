@@ -32,9 +32,13 @@ import java.io.FileOutputStream;
 public final class YecProfileCard {
 
     public static final String PREFIX = "YECV1:";
+    /** 1.0.47：资料卡请求（对端收到后立即回一张卡，实现双向头像同步） */
+    public static final String REQUEST = "YECV1R:";
     private static final long INTERVAL_MS = 600000L;
     private static final int THUMB = 96, MAX_BYTES = 64 * 1024;
     private static final java.util.Map<String, Long> LAST =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<String, Long>());
+    private static final java.util.Map<String, Long> LAST_ANSWER =
             java.util.Collections.synchronizedMap(new java.util.HashMap<String, Long>());
     private static final java.util.Map<String, String> SIGNATURE =
             java.util.Collections.synchronizedMap(new java.util.HashMap<String, String>());
@@ -125,13 +129,48 @@ public final class YecProfileCard {
             com.yuegchat.app.database.DatabaseHelper.getInstance(c)
                     .updateUserProfile(from, finalName, cur.signature, path);
             cardsApplied++;
-            try { YecStore.get().commitQuiet(YecStore.FRIEND); } catch (Throwable ignored) {}
+            try {
+                YecStore.get().commit(YecStore.FRIEND);
+                com.yuegchat.app.core.RefreshBus.emit(
+                        com.yuegchat.app.core.RefreshBus.FRIEND);
+                com.yuegchat.app.core.RefreshBus.emit(
+                        com.yuegchat.app.core.RefreshBus.MESSAGE);
+            } catch (Throwable ignored) {}
             return a.isEmpty() ? "资料已同步" : "头像已同步";
         } catch (Throwable t) {
             cardsRejected++;
             try { AppLog.e("YecProfileCard.apply", t); } catch (Throwable ignored) {}
             return "资料卡解析失败";
         }
+    }
+
+    /** 对端请求本机资料卡 */
+    public static boolean isRequest(String body) {
+        return body != null && body.startsWith(REQUEST);
+    }
+
+    public static String request() { return REQUEST + "1"; }
+
+    /** 收到请求/首次收到消息时强制回一张卡（绕过 10 分钟节流，用低频限流防风暴） */
+    public static void answerTo(final Context c, final String peer) {
+        if (c == null || peer == null || peer.isEmpty()) return;
+        try {
+            long now = System.currentTimeMillis();
+            Long last = LAST_ANSWER.get(peer);
+            if (last != null && now - last < 60000L) return;   // 防每条消息回一张卡的风暴
+            LAST_ANSWER.put(peer, now);
+            String card = build(c);
+            if (!card.isEmpty())
+                com.yuegchat.app.yec.YecSend.submitControl(c, peer, card);
+        } catch (Throwable t) {
+            try { AppLog.e("YecProfileCard.answerTo", t); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** 本机是否还没有对端头像（决定是否主动请求资料卡） */
+    public static boolean needsPeerAvatar(Context c, String peer) {
+        try { return ProfileStore.get(c, peer).avatar.isEmpty(); }
+        catch (Throwable t) { return false; }
     }
 
     public static String status() {

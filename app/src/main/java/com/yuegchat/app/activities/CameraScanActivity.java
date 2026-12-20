@@ -560,7 +560,10 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         Intent i = new Intent();
         i.putExtra(EXTRA_RESULT, text);
         setResult(RESULT_OK, i);
-        releaseCamera();
+        // 1.0.47：旧版 releaseCamera() 后 done 永远为 true，弹窗关闭/返回后页面
+        // 定格在最后一张二维码画面，再也不解码（用户截图四）。现在只暂停预览保留
+        // 相机对象，结果弹窗关闭后由 resumeScanning() 回到 QQ/微信式连续扫码。
+        pauseScanning();
         // 1.0.33：直接执行扫码结果（加好友/入群/导入密钥…），不再回落到中转页二次处理。
         // 结果是附着在本页的对话框，因此这里不能立刻 finish，否则弹窗跟着销毁看不到；
         // 用户点「去聊天/去群聊」跳走，或点左上 ✕ / 返回键离开扫码页。
@@ -572,6 +575,39 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
             } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("CameraScan.apply", t); }
         } else {
             UiKit.back(CameraScanActivity.this);
+        }
+    }
+
+    /** 识别成功：暂停预览保留相机，冻结最后一帧供结果弹窗展示 */
+    private void pauseScanning() {
+        try { if (camera != null) { camera.setPreviewCallback(null); camera.stopPreview(); } }
+        catch (Throwable ignored) {}
+    }
+
+    /** 结果弹窗关闭后恢复连续扫码：重置 done/状态文字/预览回调/扫描线 */
+    public void resumeScanning() {
+        if (isFinishing() || isDestroyed()) return;
+        done.set(false); decoding.set(false);
+        try { if (status != null) status.setText("将二维码放入框内，自动识别"); }
+        catch (Throwable ignored) {}
+        try {
+            if (camera != null) startPreview();
+            else if (surfaceReady) openCamera();
+        } catch (Throwable ignored) {}
+        try {
+            if (scanAnimator != null && !scanAnimator.isRunning()) scanAnimator.start();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 弹窗（独立 window）关闭后 Activity 重新获得焦点 → 回到扫码状态 */
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && done.get()) {
+            try {
+                ui.postDelayed(new Runnable() { @Override public void run() {
+                    if (done.get() && hasWindowFocus()) resumeScanning();
+                }}, 350L);
+            } catch (Throwable ignored) {}
         }
     }
 

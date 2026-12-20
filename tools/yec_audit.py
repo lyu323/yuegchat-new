@@ -91,7 +91,7 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.46-ui" in selfcheck and 'YEC/1.0.46' in selfcheck)
+ok("自检页版本一致", "1.0.47-ui" in selfcheck and 'YEC/1.0.47' in selfcheck)
 ok("自检项阈值与报告数一致", "r.pass >= 49" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
@@ -126,7 +126,7 @@ ft = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "FileTransferActivi
 base = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "BaseActivity.java"))
 crypto = read(os.path.join(YEC, "YecCrypto.java"))
 constants = read(os.path.join(YEC, "YecConstants.java"))
-ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 15" in rt)
+ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 17" in rt)
 ok("YecMedia 加密索引与限额", "vaultSeal" in media and "vaultOpen" in media
    and "MEDIA_MAX_IMAGE" in media and "YecMetrics.get().mediaImported" in media)
 ok("媒体消息体带篡改拒绝", "decode(PREFIX" in media and "selfTest" in media)
@@ -154,7 +154,7 @@ dh = read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
 chat = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
 env = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "Envelope.java"))
 ok("YecSend 作为第 12 组件接入", 'init("YecSend"' in rt
-   and "installed >= 15" in rt and '"/15 组件' in rt and "YecSend.init" in rt)
+   and "installed >= 17" in rt and '"/17 组件' in rt and "YecSend.init" in rt)
 ok("统一发送状态机与 ACK 回写", "STATE_SENDING" in send and "STATE_DELIVERED" in send
    and "onAck" in send and "cancel(" in send and "selfTest" in send)
 ok("发送不再落库即假标已发送", "YecSend.submit" in chat
@@ -215,14 +215,15 @@ ok("关键指标持久化", "keyVaultFailures" in read(os.path.join(YEC, "YecMet
 ok("近场不可信隔离不派生报文", "unverifiedSkipped" in disc and "if (!p.verified)" in disc)
 ok("SAS 绑定交换公钥指纹", "YecCipher.fingerprint(pkMe)" in kx
    and "YecCipher.fingerprint(pkPeer)" in kx)
-ok("组件/自检/版本同步", '"/15 组件' in rt and "installed >= 15" in rt
+ok("组件/自检/版本同步", '"/17 组件' in rt and "installed >= 17" in rt
    and "YecKeyVault" in rt and "r.pass >= 49" in selfcheck
-   and "YEC/1.0.46" in yec_main)
+   and "YEC/1.0.47" in yec_main)
 ok("CI 拦截硬编码与直接杀进程", "YEC-DEVICE-MASTER" in read(
         os.path.join(ROOT, ".github", "workflows", "build.yml"))
    and "Process.killProcess(" not in strip_comments(java_all)
    and "System.exit(" not in strip_comments(java_all))
 
+# 11) 1.0.47 新增系统
 # 10) 1.0.45 真机异常修复与功能加固
 wa = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "WalletActivity.java"))
 ws = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "WalletStore.java"))
@@ -250,13 +251,13 @@ ok("VoIP 音频密钥协商与状态校验", "extraOf" in vs and "splitExtra" in
 ok("活跃页面栈与退出收敛", "activeCount" in guard
    and "onActivityCreated" in read(os.path.join(JAVA, "com", "yuegchat", "app", "App.java"))
    and "lifecycleCrash" in guard and "唯一活页" in guard)
-ok("YEC 设备检测与环境检测", 'init("YecDeviceEnv"' in rt and "installed >= 15" in rt
+ok("YEC 设备检测与环境检测", 'init("YecDeviceEnv"' in rt and "installed >= 17" in rt
    and "deviceFingerprint" in env and "RISK_HIGH" in env
    and "YecDeviceEnv.selfTest" in yec_main and "YecDeviceEnv" in selfcheck)
 ok("不做提权与利用", "killProcess" not in strip_comments(env)
    and "insmod" not in env and "CVE-" not in env)
 
-# 11) 1.0.46 真机反馈修复
+# 11) 1.0.46 真机反馈修复（保留历史检查）
 qi = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "QRIntent.java"))
 qrs = read(os.path.join(ROOT, "rust", "yuegchat-core", "src", "qr.rs"))
 pc = read(os.path.join(YEC, "YecProfileCard.java"))
@@ -276,8 +277,37 @@ ok("头像跨设备同步", "YECV1:" in pc and "peer_avatars" in pc
 ok("主叫端麦克风权限与音频诊断", "ensureAudioPermission" in va2
    and "retryAudio" in vm2 and "audioDiag" in vm2
    and "麦克风权限未授予" in vm2 and "focus" in va)
-ok("组件/自检/版本同步(1.0.46)", '"/15 组件' in rt and "installed >= 15" in rt
-   and "YecProfileCard" in rt and "1.0.46-ui" in sc and "YEC/1.0.46" in yec_main)
+ok("组件/自检/版本同步(1.0.47)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YecProfileCard" in rt and "1.0.47-ui" in sc and "YEC/1.0.47" in yec_main)
+
+# 11) 1.0.47：后端接口预留 / YU盾 / 收付款码 / 头像 / 连续扫码 / 音质
+be = read(os.path.join(YEC, "YecBackend.java"))
+bea = read(os.path.join(YEC, "YecBackendApi.java"))
+ysh = read(os.path.join(JAVA, "com", "yuegchat", "app", "yushield", "YuShield.java"))
+ysp = read(os.path.join(JAVA, "com", "yuegchat", "app", "yushield", "YuShieldActivity.java"))
+ws = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "WalletStore.java"))
+cs = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "CameraScanActivity.java"))
+vao = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipAudioEngine.java"))
+ok("后端接口预留在 YEC 且未启用", "interface YecBackendApi" in bea
+   and "implements YecBackendApi" in be and "return false" in be
+   and 'init("YecBackend"' in rt and "YecBackend.selfTest" in yec_main
+   and "YEC 后端接口预留（暂未启用）" in sc)
+ok("YU盾 系统落地", "YUS/1.0.47" in ysh and "设备环境异常" in ysp
+   and 'init("YuShield"' in rt and "installed >= 17" in rt
+   and "YU盾 防护系统（设备异常/Root 显示）" in sc
+   and "YuShieldActivity" in read(os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml")))
+ok("Root 与环境异常显式显示", "rooted" in env and "riskLabel" in env
+   and "设备环境异常" in env and "PATH 下" in env and "/proc/self/mounts" in env
+   and "不尝试提权" in env)
+ok("跨设备收付款码修复", "fen >= 0" in ws and "verifiedLocal" in ws
+   and "crossDevice" in ws and "applyScanCode" in read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "WalletActivity.java")))
+ok("头像双向同步与扫码连续识别", "YECV1R:" in pc and "answerTo" in pc
+   and "needsPeerAvatar" in pc and "YecProfileCard.answerTo" in dh2
+   and "resumeScanning" in cs and "pauseScanning" in cs and "resumeScan" in qi)
+ok("VoIP 音质链路", "AcousticEchoCanceler" in vao and "JITTER_TARGET" in vao
+   and "plcFrames" in vao and "enhance" in vao and "REORDER_WINDOW" in vao)
+ok("组件/自检/版本同步(1.0.47)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YuShield" in rt and "1.0.47-ui" in sc and "YEC/1.0.47" in yec_main)
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

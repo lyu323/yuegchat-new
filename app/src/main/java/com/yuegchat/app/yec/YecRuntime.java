@@ -72,10 +72,21 @@ public final class YecRuntime {
             if (!YecProfileCard.selfTest())
                 throw new IllegalStateException("资料卡组件异常");
         } });
+        // 1.0.47：后端接口预留（只定义契约、不启用网络功能）作为第 16 组件
+        init("YecBackend", new Runnable() { @Override public void run() {
+            if (!YecBackend.selfTest())
+                throw new IllegalStateException("后端接口预留契约异常");
+        } });
+        // 1.0.47：YU盾 设备与环境防护系统作为第 17 组件（依赖前 16 个的检测结果）
+        init("YuShield", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yushield.YuShield.init(app);
+            if (!com.yuegchat.app.yushield.YuShield.selfTest())
+                throw new IllegalStateException("YU盾 自检未通过");
+        } });
         // 全部组件成功后才标记就绪（与"是否跑过自检"解耦，评审 P0-3）
-        if (installed >= 15 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
+        if (installed >= 17 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
         try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
-                + installed + "/15 组件 · ready=" + ready); } catch (Throwable ignored) {}
+                + installed + "/17 组件 · ready=" + ready); } catch (Throwable ignored) {}
         // 1.0.40：生产环境轻量自检放后台线程，不阻塞主线程；失败写日志 + 埋点
         try {
             new Thread(new Runnable() { @Override public void run() {
@@ -92,7 +103,7 @@ public final class YecRuntime {
         try {
             return YecConstants.consistent()
                     && YecTopic.duplicateCheck().isEmpty()
-                    && installed >= 15
+                    && installed >= 17
                     && YecReplayWindow.get().status().contains("持久化已启用")
                     && YecCrypto.nearSeqStatus().contains("持久化已启用")
                     && YecMetrics.get().installFailuresThisRun() == 0
@@ -100,6 +111,8 @@ public final class YecRuntime {
                     && com.yuegchat.app.net.YecTransfer.selfTest()
                     && YecKeyVault.selfTest() && YecKeyVault.available()
                     && YecDeviceEnv.selfTest() && YecProfileCard.selfTest()
+                    && YecBackend.selfTest()
+                    && com.yuegchat.app.yushield.YuShield.selfTest()
                     && com.yuegchat.app.core.RustCore.available();
         } catch (Throwable t) { guarded("YecRuntime.productionCheck", t); return false; }
     }
@@ -157,6 +170,10 @@ public final class YecRuntime {
             return YecDeviceEnv.get().status(); } }, "\n");
         appendPart(b, "YecProfileCard", new Part() { @Override public String get() {
             return YecProfileCard.status(); } }, "\n");
+        appendPart(b, "YecBackend", new Part() { @Override public String get() {
+            return YecBackend.status(); } }, "\n");
+        appendPart(b, "YuShield", new Part() { @Override public String get() {
+            return com.yuegchat.app.yushield.YuShield.get().status(); } }, "\n");
         appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().auditTrail(); } }, "\n");
         return b.toString();
     }
@@ -180,6 +197,10 @@ public final class YecRuntime {
                     + com.yuegchat.app.core.RustCore.loadStatus(); } }, "\n");
         appendPart(b, "YecDeviceEnv", new Part() { @Override public String get() {
             return YecDeviceEnv.get().status(); } }, "\n");
+        appendPart(b, "YecBackend", new Part() { @Override public String get() {
+            return YecBackend.status(); } }, "\n");
+        appendPart(b, "YuShield", new Part() { @Override public String get() {
+            return com.yuegchat.app.yushield.YuShield.get().status(); } }, "\n");
         appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().status(); } }, "\n");
         return b.toString();
     }

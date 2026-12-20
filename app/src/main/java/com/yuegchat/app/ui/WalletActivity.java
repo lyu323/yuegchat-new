@@ -55,9 +55,8 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
             String code = getIntent().getStringExtra("scan_code");
             if (to != null && !to.isEmpty()) askTransferTo(to);
             else if (code != null && !code.isEmpty()) {
-                WalletStore.PayInfo pi = WalletStore.parsePayCode(code);
-                if (pi.valid() && !pi.account.equals(ws.account()))
-                    UiKit.toast(this, "已带入 " + pi.account + " 的收款码，点「扫码收款」粘贴即可");
+                // 1.0.47：扫一扫带码直达 → 直接完成本机记账，不再只弹一句提示让人重新粘贴
+                applyScanCode(code);
             }
         } catch (Throwable ignored) {}
     }
@@ -481,26 +480,28 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 .setView(form(code))
                 .setPositiveButton("确认收款", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
-                        WalletStore.PayInfo p = WalletStore.parsePayCode(code.getText().toString().trim());
-                        if (!p.valid()) { UiKit.toast(WalletActivity.this, p.error.isEmpty() ? "收款码无效" : p.error); return; }
-                        if (p.account.equals(ws.account())) { UiKit.toast(WalletActivity.this, "不能向自己收款"); return; }
-                        // 1.0.45：扫到「付款码」（金额 0 的 YEC1PAY 身份码）→ 直接向该账号转账，
-                        // 到账通知投递给对方，不再误记成自己的一笔收入。
-                        if (p.fen <= 0 && "付款码".equals(p.note)) {
-                            final String who = p.account;
-                            UiKit.toast(WalletActivity.this, "已识别 " + who + " 的付款码，请填写转账金额");
-                            askTransferTo(who);
-                            return;
-                        }
-                        final WalletStore.PayInfo pi = p;
-                        com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, 0,
-                                "收款确认", new Runnable() { @Override public void run() {
-                            boolean ok = ws.receive(pi.account, pi.fen, pi.note, pi.tradeNo);
-                            UiKit.toast(WalletActivity.this, ok ? "已记收入 ¥" + WalletStore.yuan(pi.fen)
-                                    : "重复单号或收款失败");
-                        }});
+                        applyScanCode(code.getText().toString().trim());
                     }
                 }).setNegativeButton("取消", null).show();
+    }
+
+    /** 1.0.47：扫码/粘贴收款码统一执行口（扫码直达、扫码收款表单共用） */
+    private void applyScanCode(String raw) {
+        WalletStore.PayInfo p = WalletStore.parsePayCode(raw == null ? "" : raw.trim());
+        if (!p.valid()) { UiKit.toast(this, p.error.isEmpty() ? "收款码无效" : p.error); return; }
+        if (p.account.equals(ws.account())) { UiKit.toast(this, "不能向自己收款"); return; }
+        if (p.fen <= 0 && "付款码".equals(p.note)) {
+            UiKit.toast(this, "已识别 " + p.account + " 的付款码，请填写转账金额");
+            askTransferTo(p.account);
+            return;
+        }
+        final WalletStore.PayInfo pi = p;
+        com.yuegchat.app.utils.WalletSecurity.authorize(this, 0,
+                "收款确认", new Runnable() { @Override public void run() {
+            boolean ok = ws.receive(pi.account, pi.fen, pi.note, pi.tradeNo);
+            UiKit.toast(WalletActivity.this, ok ? "已记收入 ¥" + WalletStore.yuan(pi.fen)
+                    : "重复单号或收款失败");
+        }});
     }
 
     @Override public void onRefresh(int type) {

@@ -120,11 +120,25 @@ public final class DataHub {
             } catch (Throwable ignored) {}
             return;
         }
+        if (com.yuegchat.app.yec.YecProfileCard.isRequest(text)) {
+            try { com.yuegchat.app.yec.YecProfileCard.answerTo(ctx, from); }
+            catch (Throwable ignored) {}
+            return;
+        }
         if (text.startsWith(com.yuegchat.app.yec.YecProfileCard.PREFIX)) {
             try { com.yuegchat.app.yec.YecProfileCard.apply(ctx, from, text); }
             catch (Throwable ignored) {}
             return;
         }
+        // 1.0.47：收到普通消息时若本地还没有对方头像，主动请求资料卡并回一张自己的，
+        // 不依赖发送方是否走了 YecSend.submit（覆盖所有消息入口，双向同步）。
+        try {
+            if (com.yuegchat.app.yec.YecProfileCard.needsPeerAvatar(ctx, from)) {
+                com.yuegchat.app.yec.YecSend.submitControl(ctx, from,
+                        com.yuegchat.app.yec.YecProfileCard.request());
+            }
+            com.yuegchat.app.yec.YecProfileCard.answerTo(ctx, from);
+        } catch (Throwable ignored) {}
         if (text.startsWith("YUEGVOIP1:")) return;   // 呼叫信令由 TransportHub 直接交给 VoipManager
         try {
             boolean secure = text.startsWith("SECURE2:") || text.startsWith("SECURE1:")

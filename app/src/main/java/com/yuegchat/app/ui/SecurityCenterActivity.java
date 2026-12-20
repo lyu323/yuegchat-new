@@ -96,6 +96,10 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
         tvKeys = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
         box.addView(tvKeys);
 
+        box.addView(UiKit.iconRow(this, "YU盾 控制台", "设备与环境防护 · Root/异常显示 · 防护报告", "打开",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    com.yuegchat.app.core.Nav.go(SecurityCenterActivity.this, "YU盾");
+                }}));
         box.addView(UiKit.section(this, "工具入口"));
         box.addView(UiKit.iconRow(this, "架构自检", "纯 Rust 核心自检与 dex 断言", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {

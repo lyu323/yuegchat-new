@@ -142,7 +142,9 @@ public final class QRIntent {
                                 i.putExtra(DatabaseHelper.COL_FRIEND_ID, acc);
                                 i.putExtra(DatabaseHelper.COL_FRIEND_NAME, "扫码好友");
                                 com.yuegchat.app.core.Router.start(a, i);
-                            }}, "留在扫码", null);
+                            }}, "留在扫码", new Runnable() { @Override public void run() {
+                                resumeScan(a);
+                            }});
                     return true;
                 }
                 case JOIN_GROUP: {
@@ -157,7 +159,9 @@ public final class QRIntent {
                                 i.putExtra("group_id", gid);
                                 i.putExtra("group_name", "群 " + gid);
                                 com.yuegchat.app.core.Router.start(a, i);
-                            }}, "留在扫码", null);
+                            }}, "留在扫码", new Runnable() { @Override public void run() {
+                                resumeScan(a);
+                            }});
                     return true;
                 }
                 case KEY: {
@@ -172,7 +176,9 @@ public final class QRIntent {
                             "去加密通话", new Runnable() { @Override public void run() {
                                 Intent i = new Intent(a, com.yuegchat.app.ui.SecureCallActivity.class);
                                 i.putExtra("peer", peer); com.yuegchat.app.core.Router.start(a, i);
-                            }}, "留在扫码", null);
+                            }}, "留在扫码", new Runnable() { @Override public void run() {
+                                resumeScan(a);
+                            }});
                     return true;
                 }
                 case HANDSHAKE: {
@@ -187,9 +193,11 @@ public final class QRIntent {
                                     Router.go(a, com.yuegchat.app.ui.SecureCallActivity.class);
                                 }}, "复制确认包", new Runnable() { @Override public void run() {
                                     UiKit.copy(a, "确认包", Handshake.ack(a, peer));
+                                    resumeScan(a);
                                 }});
                     } else {
                         UiKit.toast(a, Handshake.ackInfo(p.text));
+                        resumeScan(a);
                     }
                     return true;
                 }
@@ -201,7 +209,8 @@ public final class QRIntent {
                             com.yuegchat.app.core.Icons.QR, "协议内部报文",
                             "这是 YEC 加密系统的内部控制报文（到账通知 / 资料同步 / 媒体元数据 / 呼叫信令），"
                                     + "由 App 在消息通道里自动处理，不需要扫码，也不会添加好友。",
-                            "关闭", null, null, null);
+                            "关闭", new Runnable() { @Override public void run() { resumeScan(a); } },
+                            null, null);
                     return true;
                 }
                 case PAY: {
@@ -232,15 +241,16 @@ public final class QRIntent {
             com.yuegchat.app.ui.CyberDialog.show(a,
                     com.yuegchat.app.core.Icons.CROWN, "自己的收付款码",
                     "这是本机账号生成的码，不需要向自己转账或收款。",
-                    "关闭", null, null, null);
+                    "关闭", new Runnable() { @Override public void run() { resumeScan(a); } },
+                    null, null);
             return true;
         }
         boolean payerCode = pi.fen <= 0 && "付款码".equals(pi.note);
         final String title = payerCode ? "识别到付款码" : "识别到收款码";
         final String msg = payerCode
-                ? pi.account + " 出示了付款码。\n可在钱包里向 TA 转账，到账通知会自动投递给对方。"
+                ? pi.account + " 出示了付款码。\n点「向 TA 转账」填金额，本机记账并把到账通知投递给对方。"
                 : pi.account + " 请求收款 ¥" + com.yuegchat.app.utils.WalletStore.yuan(pi.fen)
-                  + "。\n请到「钱包 → 扫码收款」粘贴该码完成本机记账。";
+                  + "。\n点「去扫码收款」直接完成本机记账（不结算）。";
         final String btn = payerCode ? "向 TA 转账" : "去扫码收款";
         com.yuegchat.app.ui.CyberDialog.show(a,
                 com.yuegchat.app.core.Icons.CROWN, title, msg,
@@ -250,7 +260,7 @@ public final class QRIntent {
                     else b.putString("scan_code", code);
                     com.yuegchat.app.core.Router.go(a,
                             com.yuegchat.app.ui.WalletActivity.class, b);
-                }}, "关闭", null);
+                }}, "关闭", new Runnable() { @Override public void run() { resumeScan(a); } });
         return true;
     }
 
@@ -261,7 +271,15 @@ public final class QRIntent {
                         + "\n\n本地版不联网，纯文本码只做展示与复制。",
                 "复制内容", new Runnable() { @Override public void run() {
                     UiKit.copy(a, "扫码内容", text);
-                }}, "关闭", null);
+                }}, "关闭", new Runnable() { @Override public void run() { resumeScan(a); } });
+    }
+
+    /** 1.0.47：扫码弹窗关闭后恢复预览与解码，不再定格在最后一张二维码画面 */
+    private static void resumeScan(Activity a) {
+        try {
+            if (a instanceof com.yuegchat.app.activities.CameraScanActivity)
+                ((com.yuegchat.app.activities.CameraScanActivity) a).resumeScanning();
+        } catch (Throwable ignored) {}
     }
 
     /** 生成「微信/浏览器能显示文本 + 本 App 能执行动作」的混合内容 */
