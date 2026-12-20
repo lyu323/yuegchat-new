@@ -44,7 +44,6 @@ public final class YecConstants {
     public static final long MEDIA_TRANSFER_TIMEOUT_MS = 20000L;
     public static final int MEDIA_CHUNK_MAX_RETRY = 2;
     public static final int SEND_TASK_MAX = 128;
-    public static final String PURPOSE_MEDIA = "media";
 
     // ---- 用途域（purpose），进 HKDF info 与 AAD，不可随意增删 ----
     public static final String PURPOSE_MSG = "msg", PURPOSE_RATCHET = "ratchet",
