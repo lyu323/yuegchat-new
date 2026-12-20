@@ -419,7 +419,7 @@ public class ChatActivity extends BaseActivity {
         linearLayout.setLayoutParams(layoutParams);
         if (!z) {
             View makeAvatar = makeAvatar(dp(32), this.friendId);
-            LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-2, -2);
+            LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(32), dp(32));
             layoutParams2.rightMargin = dp(8);
             layoutParams2.gravity = 48;
             linearLayout.addView(makeAvatar, layoutParams2);
@@ -467,7 +467,7 @@ public class ChatActivity extends BaseActivity {
         linearLayout.addView(linearLayout2);
         if (z) {
             View makeAvatar2 = makeAvatar(dp(32), this.currentAccount);
-            LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(-2, -2);
+            LinearLayout.LayoutParams layoutParams3 = new LinearLayout.LayoutParams(dp(32), dp(32));
             layoutParams3.leftMargin = dp(8);
             layoutParams3.gravity = 48;
             linearLayout.addView(makeAvatar2, layoutParams3);
@@ -924,48 +924,7 @@ public class ChatActivity extends BaseActivity {
     }
 
     private View makeAvatar(int i, String str) {
-        String str2;
-        str2 = "";
-        try {
-            Cursor userByAccount = DatabaseHelper.getInstance(this).getUserByAccount(str);
-            str2 = userByAccount.moveToFirst() ? userByAccount.getString(userByAccount.getColumnIndex(DatabaseHelper.COL_AVATAR_PATH)) : "";
-            userByAccount.close();
-        } catch (Exception unused) {
-        }
-        if (!str2.isEmpty()) {
-            ImageView imageView = new ImageView(this);
-            imageView.setLayoutParams(new LinearLayout.LayoutParams(i, i));
-            imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            imageView.setClipToOutline(true);
-            imageView.setOutlineProvider(new ViewOutlineProvider() { // from class: com.yuegchat.app.activities.ChatActivity.2
-                @Override // android.view.ViewOutlineProvider
-                public void getOutline(View view, Outline outline) {
-                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                }
-            });
-            try {
-                // 1.0.46：用 Bitmap 解码绝对路径，不再依赖 setImageURI 对无 scheme Uri 的机型差异
-                android.graphics.Bitmap ab = com.yuegchat.app.utils.ProfileStore
-                        .avatarBitmap(str2, Math.max(i, dp(96)));
-                if (ab != null) imageView.setImageBitmap(ab);
-                else imageView.setImageURI(Uri.parse(str2));
-            } catch (Exception unused2) {
-            }
-            return imageView;
-        }
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.C_00E5FF, UiKit.C_7C4DFF});
-        gradientDrawable.setShape(1);
-        linearLayout.setBackground(gradientDrawable);
-        linearLayout.setGravity(17);
-        TextView textView = new TextView(this);
-        textView.setText("👤");
-        textView.setTextSize(i * 0.35f);
-        textView.setGravity(17);
-        linearLayout.addView(textView);
-        return linearLayout;
+        return com.yuegchat.app.utils.ProfileStore.avatarView(this, str, i);
     }
 
     private Drawable makeInputBg() {

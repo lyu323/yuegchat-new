@@ -38,6 +38,23 @@ public final class MessageCodec {
 
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        String decoded = decodeRaw(stored, peer);
+        return controlPlaceholder(decoded);
+    }
+
+    /** 1.0.48：历史控制报文曾被加密落库，解密还原后仍是 YECT1:/YECV1: 原文，
+     *  聊天页会显示成一大段 base64（图二/图三）。统一收敛成可读占位符。 */
+    public static String controlPlaceholder(String s) {
+        if (s == null || s.isEmpty()) return "";
+        if (s.startsWith("YECT1:")) return "[转账通知]";
+        if (s.startsWith("YECV1R:")) return "[资料同步]";
+        if (s.startsWith("YECV1:")) return "[资料同步]";
+        if (s.startsWith("YUEGVOIP1:")) return "[通话信令]";
+        if (s.startsWith("YEC1I:") || s.startsWith("YEC1N:")) return "[YEC 认证报文]";
+        return s;
+    }
+
+    private static String decodeRaw(String stored, String peer) {
         // 1.0.46：旧版本已落库的控制报文（转账到账 / 资料卡）不再渲染成 base64 乱码
         if (stored.startsWith("YECT1:")) return "[转账通知]";
         if (stored.startsWith("YECV1:")) return "[资料同步]";

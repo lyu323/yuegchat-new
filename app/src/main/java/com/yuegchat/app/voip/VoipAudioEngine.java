@@ -64,6 +64,12 @@ public final class VoipAudioEngine {
     private java.security.SecureRandom rnd = new java.security.SecureRandom();
     private long sendSeq = 0, lastRecvSeq = -1;
     private volatile boolean muted = false, speaker = false;
+    /** 1.0.48：音频输出路由（自动检测蓝牙音箱/耳机/有线耳机，不再一律手机扬声器） */
+    private static final int ROUTE_AUTO = 0, ROUTE_EARPIECE = 1, ROUTE_SPEAKER = 2, ROUTE_BLUETOOTH = 3;
+    private volatile int route = ROUTE_AUTO;
+    private volatile String routeLabel = "自动（蓝牙优先）";
+    private volatile boolean btAvailable = false, wiredAvailable = false;
+    private volatile boolean platformFx = false;
     private volatile String lastError = "";
     private volatile long framesSent = 0, framesRecv = 0, framesRejected = 0;
     private volatile long plcFrames = 0, lateFrames = 0;
@@ -93,8 +99,10 @@ public final class VoipAudioEngine {
                 + " / 拒绝 " + framesRejected + " 帧"
                 + " · 抖动缓冲 " + jitterDepth() + " / PLC " + plcFrames
                 + " / 迟到 " + lateFrames
-                + " · AEC " + (aecOn ? "开" : "关") + " NS " + (nsOn ? "开" : "关")
-                + " AGC " + (agcOn ? "开" : "关")
+                + " · 输出 " + routeLabel
+                + " · AEC " + (aecOn ? "开" : (platformFx ? "平台内置" : "平台未提供"))
+                + " NS " + (nsOn ? "开" : "平台未提供")
+                + " AGC " + (agcOn ? "开" : "平台未提供")
                 + " · 焦点 " + (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "已获得" : "未获得(" + focus + ")")
                 + " · 通话音量 " + volume + "/" + volumeMax
                 + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
@@ -107,11 +115,76 @@ public final class VoipAudioEngine {
 
     public void setSpeaker(Context c, boolean on) {
         speaker = on;
+        route = on ? ROUTE_SPEAKER : ROUTE_EARPIECE;
+        applyRoute(c);
+    }
+
+    /** 1.0.48：循环切换音频输出（自动 / 听筒 / 扬声器 / 蓝牙），返回当前路由名 */
+    public synchronized String cycleAudioRoute(Context c) {
+        detectDevices(c);
+        int next;
+        switch (route) {
+            case ROUTE_AUTO: next = ROUTE_EARPIECE; break;
+            case ROUTE_EARPIECE: next = btAvailable ? ROUTE_BLUETOOTH : ROUTE_SPEAKER; break;
+            case ROUTE_BLUETOOTH: next = ROUTE_SPEAKER; break;
+            default: next = ROUTE_AUTO; break;
+        }
+        if (next == ROUTE_BLUETOOTH && !btAvailable) next = ROUTE_SPEAKER;
+        route = next;
+        applyRoute(c);
+        return routeLabel;
+    }
+
+    /** 探测输出设备：蓝牙 SCO/A2DP 音箱耳机、有线耳机（纯查询，不申请权限） */
+    private void detectDevices(Context c) {
+        btAvailable = false; wiredAvailable = false;
         try {
             AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) am.setSpeakerphoneOn(on);
+            if (am == null) return;
+            btAvailable = am.isBluetoothScoAvailableOffCall();
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.media.AudioDeviceInfo[] ds = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                boolean bt = false, wired = false;
+                for (android.media.AudioDeviceInfo d : ds) {
+                    int t = d.getType();
+                    if (t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                            || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) bt = true;
+                    if (t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
+                            || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                            || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET) wired = true;
+                }
+                btAvailable = btAvailable || bt; wiredAvailable = wired;
+            }
         } catch (Throwable ignored) {}
     }
+
+    /** 应用路由：蓝牙 SCO 优先；有线耳机走听筒通道；其余按听筒/免提 */
+    private void applyRoute(Context c) {
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            detectDevices(c);
+            boolean useBt = route == ROUTE_BLUETOOTH || (route == ROUTE_AUTO && btAvailable);
+            boolean useSpk = route == ROUTE_SPEAKER;
+            if (useBt) {
+                am.setSpeakerphoneOn(false);
+                am.setBluetoothScoOn(true);
+                try { am.startBluetoothSco(); } catch (Throwable ignored) {}
+                routeLabel = "蓝牙音箱/耳机";
+            } else {
+                try { am.setBluetoothScoOn(false); am.stopBluetoothSco(); }
+                catch (Throwable ignored) {}
+                am.setSpeakerphoneOn(useSpk);
+                if (route == ROUTE_AUTO) routeLabel = wiredAvailable ? "有线耳机" : "自动（听筒）";
+                else if (route == ROUTE_SPEAKER) routeLabel = "手机扬声器";
+                else routeLabel = wiredAvailable ? "有线耳机/听筒" : "听筒";
+            }
+            speaker = useSpk;
+        } catch (Throwable t) { routeLabel = "自动（听筒）"; }
+    }
+
+    /** 通话页展示当前路由名 */
+    public String routeName() { return routeLabel; }
 
     public synchronized void start(Context c, String sessionKey, String peerIp, int port) throws Exception {
         if (running) stop();
@@ -163,6 +236,8 @@ public final class VoipAudioEngine {
                         AudioManager.AUDIOFOCUS_GAIN);
             } catch (Throwable t) { lastError = "音频焦点/音量设置：" + t.getClass().getSimpleName(); }
         }
+        // 1.0.48：进通话即做一次蓝牙/有线输出路由，不再默认手机扬声器
+        if (route == ROUTE_AUTO) applyRoute(c);
         AudioRecord ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 SAMPLE_RATE, android.media.AudioFormat.CHANNEL_IN_MONO,
                 android.media.AudioFormat.ENCODING_PCM_16BIT, recBuf);
@@ -188,6 +263,8 @@ public final class VoipAudioEngine {
     /** 1.0.47：系统级回声消除 / 噪声抑制 / 自动增益，挂到采集 session */
     private void attachEffects(AudioRecord ar) {
         releaseEffects();
+        platformFx = AcousticEchoCanceler.isAvailable()
+                || NoiseSuppressor.isAvailable() || AutomaticGainControl.isAvailable();
         try {
             int sid = ar.getAudioSessionId();
             if (AcousticEchoCanceler.isAvailable()) {
@@ -225,7 +302,8 @@ public final class VoipAudioEngine {
                         if (ar == null) break;
                         int n = ar.read(pcm, 0, FRAME_BYTES);
                         if (n <= 0) {
-                            lastError = "采集返回 " + n;
+                            // 1.0.48：read==0 是偶发空帧，不是故障；只有负值才是真异常
+                            if (n < 0) lastError = "采集返回 " + n;
                             try { Thread.sleep(20L); } catch (Throwable ignored) {}
                             continue;
                         }
@@ -405,6 +483,11 @@ public final class VoipAudioEngine {
 
     public synchronized void stop() {
         running = false;
+        lastError = "";
+        try {
+            AudioManager am = audioManager;
+            if (am != null) { am.setBluetoothScoOn(false); am.stopBluetoothSco(); }
+        } catch (Throwable ignored) {}
         try { if (socket != null) socket.close(); } catch (Throwable ignored) {}
         socket = null;
         try { if (record != null) { record.stop(); record.release(); } } catch (Throwable ignored) {}

@@ -51,6 +51,42 @@ public final class ProfileStore {
         return p;
     }
 
+    /**
+     * 1.0.48 · 统一头像视图：有头像 / 默认球都严格用同一尺寸、同一圆形裁切。
+     * 真机「头像别扭」根因：聊天页与会话行在 addView 后又用
+     * LayoutParams(-2,-2)（WRAP_CONTENT）覆盖了固定尺寸，有头像时 ImageView
+     * 直接按 Bitmap 原始像素撑开（96px+），无头像的默认球却还是 32dp，
+     * 于是同一列表里头像大小悬殊、气泡贴边。
+     */
+    public static android.view.View avatarView(android.content.Context c, String account, int px) {
+        Profile p = get(c, account);
+        Bitmap bmp = p.avatar.isEmpty() ? null : avatarBitmap(p.avatar, Math.max(px, 96));
+        android.view.View v;
+        if (bmp != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(c);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(bmp);
+            v = iv;
+        } else {
+            android.view.View def = new android.view.View(c);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setColors(new int[]{0xFF00C2FF, 0xFF3B5BFF});
+            def.setBackground(g);
+            v = def;
+        }
+        v.setLayoutParams(new android.widget.LinearLayout.LayoutParams(px, px));
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            v.setClipToOutline(true);
+            v.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(android.view.View view, android.view.Outline o) {
+                    o.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+        }
+        return v;
+    }
+
     private static String col(Cursor c, String name) {
         try {
             int i = c.getColumnIndex(name);

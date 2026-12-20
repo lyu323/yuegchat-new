@@ -40,10 +40,19 @@ public class YuShieldActivity extends BaseActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (YuShieldPolicy.autoScan(this)) {
-            YuShield.get().scan(this);
-            refresh();
-        }
+        // 1.0.48：onResume 重新扫描（此时 YecRuntime 已完成安装，ready 为真实值），
+        // 并按开关重新应用 FLAG_SECURE，避免「显示已关闭、系统却禁止截屏」。
+        YuShield.get().guard(this);
+        if (YuShieldPolicy.autoScan(this)) YuShield.get().scan(this);
+        refresh();
+    }
+
+    /** 读实际窗口标志，避免开关文案与系统限制不一致 */
+    private boolean actualFlagSecure() {
+        try {
+            return (getWindow().getAttributes().flags
+                    & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0;
+        } catch (Throwable ignored) { return YuShieldPolicy.flagSecure(this); }
     }
 
     private void refresh() {
@@ -67,8 +76,14 @@ public class YuShieldActivity extends BaseActivity {
                     UiKit.toast(YuShieldActivity.this, "检测完成");
                 }}));
         box.addView(UiKit.iconRow(this, "防截屏（FLAG_SECURE）", "敏感页面禁止截屏与录屏",
-                YuShieldPolicy.flagSecure(this) ? "已开启" : "已关闭",
+                (actualFlagSecure()
+                        ? (com.yuegchat.app.utils.AppLock.secureFlag(this) ? "应用锁强制开启" : "已开启")
+                        : "已关闭"),
                 new View.OnClickListener() { @Override public void onClick(View v) {
+                    if (com.yuegchat.app.utils.AppLock.secureFlag(YuShieldActivity.this)) {
+                        UiKit.toast(YuShieldActivity.this, "应用锁已启用全局防截屏，本页保持开启");
+                        return;
+                    }
                     boolean on = !YuShieldPolicy.flagSecure(YuShieldActivity.this);
                     YuShieldPolicy.setFlagSecure(YuShieldActivity.this, on);
                     YuShield.get().guard(YuShieldActivity.this);

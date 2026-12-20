@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.47";
+    public static final String VERSION = "YEC/1.0.48";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -334,7 +334,7 @@ public final class Yec {
         } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
         ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
             return YecRuntime.get().ready()
-                    && YecRuntime.get().installedCount() >= 17
+                    && YecRuntime.get().installedCount() >= 15
                     && YecMetrics.get().installFailuresThisRun() == 0;
         }});
         ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
@@ -357,7 +357,7 @@ public final class Yec {
             return YecCrypto.nearSeqStatus().contains("身份水位");
         }});
         ok(r, "统一发送状态机与 ACK 回写", new Check() { @Override public boolean run() {
-            return YecSend.selfTest() && YecRuntime.get().installedCount() >= 17;
+            return YecSend.selfTest() && YecRuntime.get().installedCount() >= 15;
         }});
         ok(r, "媒体分块 MAC 与传输契约", new Check() { @Override public boolean run() {
             return YecCrypto.chunkMacSelfTest()
@@ -372,7 +372,7 @@ public final class Yec {
         ok(r, "设备主密钥 Keystore 保管与拒绝降级", new Check() { @Override public boolean run() {
             return YecKeyVault.selfTest() && YecKeyVault.status().contains("RSA-2048")
                     && com.yuegchat.app.utils.CryptoUtils.getMasterKey().length() >= 40
-                    && YecRuntime.get().installedCount() >= 17;
+                    && YecRuntime.get().installedCount() >= 15;
         }});
         ok(r, "Rust 安全原语降级可观测", new Check() { @Override public boolean run() {
             return com.yuegchat.app.core.RustCore.loadStatus().contains("RustCore")
@@ -395,8 +395,13 @@ public final class Yec {
                             == com.yuegchat.app.utils.QRIntent.PAYMENT;
         }});
         ok(r, "资料卡头像同步", new Check() { @Override public boolean run() {
-            return YecProfileCard.selfTest() && YecRuntime.get().installedCount() >= 17
+            return YecProfileCard.selfTest() && YecRuntime.get().installedCount() >= 15
                     && YecProfileCard.build(null).isEmpty();
+        }});
+        ok(r, "17 组件全量就绪与失败名单可观测", new Check() { @Override public boolean run() {
+            return YecRuntime.get().installedCount() >= 17
+                    && YecRuntime.get().installDetail().contains("/17 组件")
+                    && YecRuntime.get().failedComponents() != null;
         }});
         ok(r, "YEC 后端接口预留（未启用）", new Check() { @Override public boolean run() {
             return YecBackend.selfTest() && !YecBackend.get().enabled()
@@ -413,7 +418,7 @@ public final class Yec {
         ok(r, "设备检测与环境检测", new Check() { @Override public boolean run() {
             return YecDeviceEnv.selfTest()
                     && YecDeviceEnv.get().risk() >= YecDeviceEnv.RISK_NONE
-                    && YecRuntime.get().installedCount() >= 17
+                    && YecRuntime.get().installedCount() >= 15
                     && YecDeviceEnv.get().snapshot().contains("findings");
         }});
         ok(r, "转账到账与媒体接收契约", new Check() { @Override public boolean run() {

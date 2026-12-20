@@ -31,6 +31,8 @@ public final class VoipManager {
     private String voipKey = "", audioDiag = "未启动";
     private String info = "";
     private long activeAt = 0L;
+    /** 1.0.48：对端结束通话标志，供通话页自动返回（只消费一次） */
+    private boolean remoteEnded = false;
     private Listener listener;
     private Runnable timeout, ticker;
     private final VoipAudioEngine audio = new VoipAudioEngine();
@@ -44,6 +46,12 @@ public final class VoipManager {
     public synchronized String audioDiag() { return audioDiag; }
     public synchronized void setAudioDiag(String v) { audioDiag = v == null ? "" : v; }
     public synchronized String callId() { return callId; }
+    /** 对端结束：消费一次，供通话页自动返回，避免停留在结束页 */
+    public synchronized boolean consumeRemoteEnd() {
+        boolean r = remoteEnded; remoteEnded = false; return r;
+    }
+    /** 超时/异常收尾同样不允许把通话页定格 */
+    public synchronized void markRemoteEnd() { remoteEnded = true; }
     public synchronized long activeAt() { return activeAt; }
 
     public synchronized void setListener(Listener l) { listener = l; }
@@ -106,14 +114,17 @@ public final class VoipManager {
             } else if (VoipSignaling.REJECT.equals(type)) {
                 if (!cid.equals(callId)) return;
                 info = "对方已拒绝";
+                remoteEnded = true;
                 end(app, false);
             } else if (VoipSignaling.BUSY.equals(type)) {
                 if (!cid.equals(callId)) return;
                 info = "对方忙";
+                remoteEnded = true;
                 end(app, false);
             } else if (VoipSignaling.HANGUP.equals(type)) {
                 if (!cid.equals(callId)) return;
                 info = "通话已结束";
+                remoteEnded = true;
                 end(app, false);
             } else return;
         }
@@ -151,6 +162,7 @@ public final class VoipManager {
 
     public void hangup(Context c) {
         Context app = c == null ? App.app() : c.getApplicationContext();
+        remoteEnded = false;
         String cid, to;
         synchronized (this) {
             if (state == IDLE) return;

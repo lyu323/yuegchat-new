@@ -1666,11 +1666,13 @@ public class HomeActivity extends BaseActivity {
         });
         // 1.0.46：会话/联系人行按「对端账号」取头像，旧版一律渲染 currentAccount，
         // 于是每个会话都顶着自己的头像，对方头像永远不显示。
-        View makeSimpleAvatar = makeSimpleAvatar(48, str3);
+        int av = com.yuegchat.app.ui.UiKit.dp(this, 48);
+        View makeSimpleAvatar = com.yuegchat.app.utils.ProfileStore.avatarView(this, str3, av);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(av, av);
+        alp.rightMargin = com.yuegchat.app.ui.UiKit.dp(this, 12);
+        alp.gravity = android.view.Gravity.CENTER_VERTICAL;
+        makeSimpleAvatar.setLayoutParams(alp);
         linearLayout.addView(makeSimpleAvatar);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
-        layoutParams.rightMargin = 16;
-        makeSimpleAvatar.setLayoutParams(layoutParams);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(1);
         TextView textView = new TextView(this);
@@ -1775,41 +1777,8 @@ public class HomeActivity extends BaseActivity {
     private View makeSimpleAvatar(int i) { return makeSimpleAvatar(i, this.currentAccount); }
 
     private View makeSimpleAvatar(int i, String account) {
-        String av = "";
-        try {
-            av = com.yuegchat.app.utils.ProfileStore.get(this,
-                    account == null || account.isEmpty() ? this.currentAccount : account).avatar;
-        } catch (Throwable ignored) {}
-        android.graphics.Bitmap bmp = av.isEmpty() ? null
-                : com.yuegchat.app.utils.ProfileStore.avatarBitmap(av, 512);
-        if (bmp != null) {
-            ImageView iv = new ImageView(this);
-            iv.setLayoutParams(new LinearLayout.LayoutParams(i, i));
-            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setImageBitmap(bmp);
-            if (android.os.Build.VERSION.SDK_INT >= 21) {
-                iv.setClipToOutline(true);
-                iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                    @Override public void getOutline(View v, android.graphics.Outline o) {
-                        o.setOval(0, 0, v.getWidth(), v.getHeight());
-                    }
-                });
-            }
-            return iv;
-        }
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setLayoutParams(new LinearLayout.LayoutParams(i, i));
-        GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setColors(new int[]{UiKit.accent(this), Color.parseColor(CYAN_BLUE)});
-        gradientDrawable.setShape(1);
-        linearLayout.setBackground(gradientDrawable);
-        linearLayout.setGravity(17);
-        TextView textView = new TextView(this);
-        textView.setText("👤");
-        textView.setTextSize(i * 0.35f);
-        textView.setGravity(17);
-        linearLayout.addView(textView);
-        return linearLayout;
+        return com.yuegchat.app.utils.ProfileStore.avatarView(this,
+                account == null || account.isEmpty() ? this.currentAccount : account, i);
     }
 
     private TextView makeEmptyView(String str) {

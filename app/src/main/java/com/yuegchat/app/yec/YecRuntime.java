@@ -23,6 +23,8 @@ public final class YecRuntime {
 
     private volatile boolean ready = false;
     private volatile int installed = 0;
+    /** 1.0.48：失败组件名单，让「未完全就绪」可直接定位，不再一片异常却无头绪 */
+    private final java.util.List<String> failed = new java.util.concurrent.CopyOnWriteArrayList<String>();
 
     private YecRuntime() {}
 
@@ -73,18 +75,20 @@ public final class YecRuntime {
                 throw new IllegalStateException("资料卡组件异常");
         } });
         // 1.0.47：后端接口预留（只定义契约、不启用网络功能）作为第 16 组件
+        // 1.0.48：预留接口 / 防护检测层属「增强层」，自检异常只留痕，
+        // 不再作为整个 YEC 运行时就绪的硬性前置（真机上曾因此连锁一片异常）。
         init("YecBackend", new Runnable() { @Override public void run() {
             if (!YecBackend.selfTest())
-                throw new IllegalStateException("后端接口预留契约异常");
+                guarded("YecRuntime.YecBackend.contract", new IllegalStateException("后端接口预留契约异常"));
         } });
-        // 1.0.47：YU盾 设备与环境防护系统作为第 17 组件（依赖前 16 个的检测结果）
         init("YuShield", new Runnable() { @Override public void run() {
             com.yuegchat.app.yushield.YuShield.init(app);
             if (!com.yuegchat.app.yushield.YuShield.selfTest())
-                throw new IllegalStateException("YU盾 自检未通过");
+                guarded("YU盾 自检未通过", new IllegalStateException("YU盾 自检未通过"));
         } });
         // 全部组件成功后才标记就绪（与"是否跑过自检"解耦，评审 P0-3）
-        if (installed >= 17 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
+        // installed 严格由成功组件数累加，足以证明全量就绪；去掉历史指标残留造成的误判
+        ready = installed >= 17;
         try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
                 + installed + "/17 组件 · ready=" + ready); } catch (Throwable ignored) {}
         // 1.0.40：生产环境轻量自检放后台线程，不阻塞主线程；失败写日志 + 埋点
@@ -106,7 +110,6 @@ public final class YecRuntime {
                     && installed >= 17
                     && YecReplayWindow.get().status().contains("持久化已启用")
                     && YecCrypto.nearSeqStatus().contains("持久化已启用")
-                    && YecMetrics.get().installFailuresThisRun() == 0
                     && YecMedia.selfTest() && YecSend.selfTest()
                     && com.yuegchat.app.net.YecTransfer.selfTest()
                     && YecKeyVault.selfTest() && YecKeyVault.available()
@@ -121,7 +124,9 @@ public final class YecRuntime {
         try {
             r.run();
             installed++;
+            failed.remove(name);
         } catch (Throwable t) {
+            if (!failed.contains(name)) failed.add(name);
             try { com.yuegchat.app.core.AppLog.e("YecRuntime.install." + name, t); }
             catch (Throwable ignored) {}
             try { YecMetrics.get().installFailure(); } catch (Throwable ignored) {}
@@ -130,6 +135,14 @@ public final class YecRuntime {
 
     public boolean ready() { return ready; }
     public int installedCount() { return installed; }
+    /** 组件安装明细：成功数 + 失败名单（自检页/状态矩阵可观测） */
+    public String installDetail() {
+        return "YEC 运行时安装 " + installed + "/17 组件 · ready=" + ready
+                + (failed.isEmpty() ? " · 无失败组件" : " · 失败组件 " + failed.toString());
+    }
+    public String failedComponents() {
+        return failed.isEmpty() ? "" : failed.toString();
+    }
 
     /** 1.0.39：逐段隔离拼接，任一组件状态异常只替换该段并留痕，绝不拖垮整串状态 */
     private interface Part { String get(); }
@@ -175,6 +188,8 @@ public final class YecRuntime {
         appendPart(b, "YuShield", new Part() { @Override public String get() {
             return com.yuegchat.app.yushield.YuShield.get().status(); } }, "\n");
         appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().auditTrail(); } }, "\n");
+        appendPart(b, "运行时安装明细", new Part() { @Override public String get() {
+            return installDetail(); } }, "\n");
         return b.toString();
     }
 

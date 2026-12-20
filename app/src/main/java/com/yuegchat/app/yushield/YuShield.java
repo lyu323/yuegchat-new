@@ -30,12 +30,14 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.47";
+    public static final String VERSION = "YUS/1.0.48";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
 
     private volatile int score = 0, level = YuShieldPolicy.LEVEL_SAFE;
+    /** 1.0.48：环境异常与「运行时未就绪」分离，避免把组件状态误报成设备环境异常 */
+    private volatile boolean envAnomaly = false, runtimeNotice = false;
     private volatile long scannedAt = 0L, scanCount = 0L;
     private volatile String lastReport = "";
     private final List<YuShieldReport.Item> items = new ArrayList<YuShieldReport.Item>();
@@ -48,6 +50,7 @@ public final class YuShield {
     public synchronized void scan(Context c) {
         List<YuShieldReport.Item> out = new ArrayList<YuShieldReport.Item>();
         int s = 0;
+        boolean anomalyHit = false, runtimeHit = false;
         try {
             YecDeviceEnv env = YecDeviceEnv.get();
             if (!env.scanned() || !env.scannedOk()) {
@@ -62,17 +65,20 @@ public final class YuShield {
             if (rooted) {
                 out.add(new YuShieldReport.Item("设备有 Root（临时/永久）",
                         findings, YuShieldPolicy.W_ROOT, true));
+                anomalyHit = true;
                 s += YuShieldPolicy.W_ROOT;
             }
             if (risk == YecDeviceEnv.RISK_HIGH && !rooted) {
                 out.add(new YuShieldReport.Item("高风险环境痕迹", findings,
                         YuShieldPolicy.W_TAMPER, true));
+                anomalyHit = true;
                 s += YuShieldPolicy.W_TAMPER;
             }
             if (findings.contains("test-keys") || findings.contains("debuggable")
                     || findings.contains("调试器") || findings.contains("ADB")) {
                 out.add(new YuShieldReport.Item("调试/开发态环境", findings,
                         YuShieldPolicy.W_DEBUG, true));
+                anomalyHit = true;
                 s += YuShieldPolicy.W_DEBUG;
             }
             if (findings.contains("模拟器")) {
@@ -91,9 +97,12 @@ public final class YuShield {
             try { cryptoOk = YecKeyVault.available() && YecRuntime.get().ready(); }
             catch (Throwable ignored) {}
             if (!cryptoOk) {
-                out.add(new YuShieldReport.Item("YEC 加密内核未完全就绪",
-                        "主密钥或组件链异常，拒绝明文降级", YuShieldPolicy.W_CRYPTO, true));
-                s += YuShieldPolicy.W_CRYPTO;
+                // 属于「系统状态提示」，不是设备被 root/注入的环境异常
+                out.add(new YuShieldReport.Item("YEC 运行时状态提示",
+                        "组件链未完全就绪或正在安装中（YEC 仍拒绝明文降级）",
+                        YuShieldPolicy.W_NOTICE, false));
+                s += YuShieldPolicy.W_NOTICE;
+                runtimeHit = true;
             }
             // 后端接口预留（不计分，仅可观测）
             out.add(new YuShieldReport.Item("后端接口预留",
@@ -107,11 +116,14 @@ public final class YuShield {
         }
         if (s > 100) s = 100;
         score = s; level = YuShieldPolicy.levelOf(s);
+        envAnomaly = anomalyHit; runtimeNotice = runtimeHit;
         items.clear(); items.addAll(out);
         scannedAt = System.currentTimeMillis(); scanCount++;
         try {
             lastReport = YuShieldReport.text(score, level, items,
-                    "就绪=" + YecRuntime.get().ready() + " · 主密钥=" + YecKeyVault.available());
+                    "就绪=" + YecRuntime.get().ready() + " · " + YecRuntime.get().installDetail()
+                    + " · 主密钥=" + YecKeyVault.available()
+                    + (abnormal() ? " · 设备环境异常" : " · 环境正常"));
         } catch (Throwable ignored) {}
     }
 
@@ -122,21 +134,26 @@ public final class YuShield {
     public String report() { return lastReport; }
     public String json() { return YuShieldReport.json(score, level, items); }
     public int itemCount() { return items.size(); }
-    public boolean abnormal() { return level >= YuShieldPolicy.LEVEL_ABNORMAL; }
+    public boolean abnormal() { return envAnomaly || level >= YuShieldPolicy.LEVEL_HIGH; }
+    public boolean runtimeNotice() { return runtimeNotice; }
     public String advice(String action) { return YuShieldPolicy.advice(action, level); }
 
     public String status() {
         return "YU盾 " + VERSION + " · " + YuShieldPolicy.levelName(level)
                 + " · 风险分 " + score + "/100 · 命中 " + itemCount()
                 + " 项 · 扫描 " + scanCount + " 次"
-                + (abnormal() ? " · 设备环境异常" : "");
+                + (abnormal() ? " · 设备环境异常" : "")
+                + (runtimeNotice ? " · 运行时状态提示（非环境异常）" : "");
     }
 
     /** 可选防截屏：只作用于调用它的 Activity，不影响其它页面 */
     public void guard(Activity a) {
         if (a == null) return;
         try {
-            if (YuShieldPolicy.flagSecure(a))
+            // 1.0.48：应用锁开启时全 App 防截屏，YU盾 不能把它清掉（安全不降级）
+            boolean on = YuShieldPolicy.flagSecure(a)
+                    || com.yuegchat.app.utils.AppLock.secureFlag(a);
+            if (on)
                 a.getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,
                         WindowManager.LayoutParams.FLAG_SECURE);
             else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);

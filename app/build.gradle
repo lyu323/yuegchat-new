@@ -7,7 +7,7 @@ android {
         minSdk 21
         targetSdk 30
         versionCode 48
-        versionName '1.0.47-ui'
+        versionName '1.0.48-ui'
     }
     signingConfigs {
         release {

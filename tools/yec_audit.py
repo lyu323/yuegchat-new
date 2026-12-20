@@ -83,7 +83,7 @@ disc = read(os.path.join(YEC, "YecDiscovery.java"))
 yec = read(os.path.join(YEC, "Yec.java"))
 selfcheck = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
 disp = read(os.path.join(YEC, "YecDispatcher.java"))
-ok("ready 全组件成功后才置位", rt.find("if (installed >= 14") < rt.find("ready = true"))
+ok("ready 全组件成功后才置位", rt.find("init(\"YuShield\"") < rt.find("ready = installed >= 17"))
 ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc)
 ok("身份解析失败不降级账号指纹", 'if (fp.isEmpty()) fp = YecCipher.fingerprint(account);' not in disc)
 ok("近场序号持久化", "persistSeq" in crypto and "nearSeqStatus" in crypto)
@@ -91,7 +91,7 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.47-ui" in selfcheck and 'YEC/1.0.47' in selfcheck)
+ok("自检页版本一致", "1.0.48-ui" in selfcheck and 'YEC/1.0.48' in selfcheck)
 ok("自检项阈值与报告数一致", "r.pass >= 49" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
@@ -217,7 +217,7 @@ ok("SAS 绑定交换公钥指纹", "YecCipher.fingerprint(pkMe)" in kx
    and "YecCipher.fingerprint(pkPeer)" in kx)
 ok("组件/自检/版本同步", '"/17 组件' in rt and "installed >= 17" in rt
    and "YecKeyVault" in rt and "r.pass >= 49" in selfcheck
-   and "YEC/1.0.47" in yec_main)
+   and "YEC/1.0.48" in yec_main)
 ok("CI 拦截硬编码与直接杀进程", "YEC-DEVICE-MASTER" in read(
         os.path.join(ROOT, ".github", "workflows", "build.yml"))
    and "Process.killProcess(" not in strip_comments(java_all)
@@ -273,12 +273,12 @@ ok("控制报文不落消息库", "submitControl" in read(os.path.join(YEC, "Yec
    and "[转账通知]" in mc and "[资料同步]" in mc)
 ok("头像跨设备同步", "YECV1:" in pc and "peer_avatars" in pc
    and "attachProfile" in read(os.path.join(YEC, "YecSend.java"))
-   and "makeSimpleAvatar(48, str3)" in read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "HomeActivity.java")))
+   and "ProfileStore.avatarView(this, str3, av)" in read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "HomeActivity.java")))
 ok("主叫端麦克风权限与音频诊断", "ensureAudioPermission" in va2
    and "retryAudio" in vm2 and "audioDiag" in vm2
    and "麦克风权限未授予" in vm2 and "focus" in va)
-ok("组件/自检/版本同步(1.0.47)", '"/17 组件' in rt and "installed >= 17" in rt
-   and "YecProfileCard" in rt and "1.0.47-ui" in sc and "YEC/1.0.47" in yec_main)
+ok("组件/自检/版本同步(1.0.48)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YecProfileCard" in rt and "1.0.48-ui" in sc and "YEC/1.0.48" in yec_main)
 
 # 11) 1.0.47：后端接口预留 / YU盾 / 收付款码 / 头像 / 连续扫码 / 音质
 be = read(os.path.join(YEC, "YecBackend.java"))
@@ -306,8 +306,34 @@ ok("头像双向同步与扫码连续识别", "YECV1R:" in pc and "answerTo" in 
    and "resumeScanning" in cs and "pauseScanning" in cs and "resumeScan" in qi)
 ok("VoIP 音质链路", "AcousticEchoCanceler" in vao and "JITTER_TARGET" in vao
    and "plcFrames" in vao and "enhance" in vao and "REORDER_WINDOW" in vao)
-ok("组件/自检/版本同步(1.0.47)", '"/17 组件' in rt and "installed >= 17" in rt
-   and "YuShield" in rt and "1.0.47-ui" in sc and "YEC/1.0.47" in yec_main)
+ok("组件/自检/版本同步(1.0.48)", '"/17 组件' in rt and "installed >= 17" in rt
+   and "YuShield" in rt and "1.0.48-ui" in sc and "YEC/1.0.48" in yec_main)
+
+# 12) 1.0.48：通话收尾/蓝牙路由/头像统一/就绪可观测/YU盾 状态分离
+vm3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipManager.java"))
+va3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipCallActivity.java"))
+vao3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipAudioEngine.java"))
+ps = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "ProfileStore.java"))
+mc3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "MessageCodec.java"))
+ca = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
+ha = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "HomeActivity.java"))
+ys3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "yushield", "YuShield.java"))
+ysa3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "yushield", "YuShieldActivity.java"))
+ok("对端挂断自动返回通话页", "consumeRemoteEnd" in vm3 and "remoteEnded" in vm3
+   and "autoFinishing" in va3 and "UiKit.back(VoipCallActivity.this)" in va3)
+ok("蓝牙/有线音频路由与音质诊断", "cycleAudioRoute" in vao3
+   and "startBluetoothSco" in vao3 and "detectDevices" in vao3
+   and "蓝牙音箱/耳机" in vao3 and "平台未提供" in vao3
+   and "音频输出" in va3)
+ok("头像统一尺寸与控制报文占位", "avatarView" in ps and "avatarView(this" in ca
+   and "new LinearLayout.LayoutParams(dp(32), dp(32))" in ca
+   and "controlPlaceholder" in mc3 and "[转账通知]" in mc3)
+ok("运行时就绪解耦与失败名单", "ready = installed >= 17" in rt
+   and "installDetail" in rt and "failedComponents" in rt
+   and "17 组件全量就绪与失败名单" in sc)
+ok("YU盾 环境异常与运行时状态分离", "envAnomaly" in ys3 and "runtimeNotice" in ys3
+   and "非环境异常" in ys3 and "actualFlagSecure" in ysa3
+   and "应用锁强制开启" in ysa3)
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

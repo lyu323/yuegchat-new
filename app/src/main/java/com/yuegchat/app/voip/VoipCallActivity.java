@@ -28,6 +28,7 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     private LinearLayout incomingRow, activeRow;
     private LinearLayout muteBtn, speakerBtn;
     private String peer = "";
+    private boolean autoFinishing = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -123,11 +124,13 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                 UiKit.toast(VoipCallActivity.this, a.isMuted() ? "已静音" : "已恢复麦克风");
             }
         });
-        speakerBtn = circleBtn(Icons.GLOBE, "免提", UiKit.accent(this), new View.OnClickListener() {
+        speakerBtn = circleBtn(Icons.GLOBE, "音频输出", UiKit.accent(this), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 VoipAudioEngine a = VoipManager.get().audio();
-                a.setSpeaker(VoipCallActivity.this, !a.isSpeaker());
-                setBtnLabel(speakerBtn, a.isSpeaker() ? "关闭免提" : "免提");
+                String route = a.cycleAudioRoute(VoipCallActivity.this);
+                setBtnLabel(speakerBtn, route);
+                UiKit.toast(VoipCallActivity.this, "已切换到：" + route);
+                render(VoipManager.get().state(), VoipManager.get().info());
             }
         });
         activeRow.addView(muteBtn, third());
@@ -236,7 +239,22 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         return String.format("%02d:%02d", sec / 60, sec % 60);
     }
 
-    @Override public void onState(int state, String info) { render(state, info); }
+    @Override public void onState(int state, String info) {
+        render(state, info);
+        // 1.0.48：对端挂断后不再定格在「通话已结束」页，短暂显示结果后自动返回上一页
+        if (state == VoipManager.IDLE && VoipManager.get().consumeRemoteEnd() && !autoFinishing) {
+            autoFinishing = true;
+            try {
+                com.yuegchat.app.core.AppExecutors.mainDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (!isFinishing()) UiKit.back(VoipCallActivity.this);
+                    }
+                }, 900L);
+            } catch (Throwable ignored) {
+                UiKit.back(VoipCallActivity.this);
+            }
+        }
+    }
     @Override public void onTick(long seconds) {
         if (timerText != null) timerText.setText(fmt(seconds));
         if (audioText != null) try {

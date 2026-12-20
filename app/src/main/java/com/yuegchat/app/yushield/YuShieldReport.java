@@ -36,7 +36,7 @@ public final class YuShieldReport {
     public static String json(int score, int level, List<Item> items) {
         try {
             JSONObject o = new JSONObject();
-            o.put("system", "YU盾").put("version", "YUS/1.0.47");
+            o.put("system", "YU盾").put("version", "YUS/1.0.48");
             o.put("score", score).put("level", level)
              .put("levelName", YuShieldPolicy.levelName(level));
             JSONArray a = new JSONArray();
