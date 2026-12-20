@@ -59,23 +59,49 @@ public final class YecRuntime {
     public boolean ready() { return ready; }
     public int installedCount() { return installed; }
 
+    /** 1.0.39：逐段隔离拼接，任一组件状态异常只替换该段并留痕，绝不拖垮整串状态 */
+    private interface Part { String get(); }
+
+    private static void appendPart(StringBuilder b, final String name, Part p, final String sep) {
+        try {
+            String v = p.get();
+            b.append(sep).append(v == null ? name + " · 无状态" : v);
+        } catch (Throwable t) {
+            try { com.yuegchat.app.core.AppLog.e("YecRuntime.part." + name, t); }
+            catch (Throwable ignored) {}
+            try { YecMetrics.get().silentCatch(); YecMetrics.get().isolated(); }
+            catch (Throwable ignored) {}
+            b.append(sep).append(name).append(" · 状态不可用");
+        }
+    }
+
     /** 全局覆盖度：就绪判定不再依赖 selfTest 写过的版本号，且明确输出帧预算状态 */
     public String coverage() {
         if (!ready) return "未初始化";
-        return YecBus.get().status() + " · " + YecCrypto.metrics()
-                + " · " + YecDispatcher.get().status()          // 帧预算状态
-                + "\n" + YecArch.get().status() + "\n" + YecIm.get().status()
-                + "\n" + YecDiscovery.get().status()
-                + "\n" + YecReplayWindow.get().status()
-                + "\n" + YecInterop.status() + "\n" + YecGuard.get().auditTrail();
+        StringBuilder b = new StringBuilder();
+        appendPart(b, "YecBus", new Part() { @Override public String get() { return YecBus.get().status(); } }, "");
+        appendPart(b, "YecCrypto", new Part() { @Override public String get() { return YecCrypto.metrics(); } }, " · ");
+        appendPart(b, "YecDispatcher", new Part() { @Override public String get() { return YecDispatcher.get().status(); } }, " · ");
+        appendPart(b, "YecArch", new Part() { @Override public String get() { return YecArch.get().status(); } }, "\n");
+        appendPart(b, "YecIm", new Part() { @Override public String get() { return YecIm.get().status(); } }, "\n");
+        appendPart(b, "YecDiscovery", new Part() { @Override public String get() { return YecDiscovery.get().status(); } }, "\n");
+        appendPart(b, "YecReplayWindow", new Part() { @Override public String get() { return YecReplayWindow.get().status(); } }, "\n");
+        appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().auditTrail(); } }, "\n");
+        return b.toString();
     }
 
     public String status() {
-        return Yec.VERSION + "\n" + YecCipher.metrics() + "\n" + YecCrypto.metrics() + "\n"
-                + YecBus.get().status() + "\n" + YecDispatcher.get().status() + "\n"
-                + YecArch.get().status() + "\n" + YecIm.get().status() + "\n"
-                + YecDiscovery.get().status() + "\n" + YecReplayWindow.get().status() + "\n"
-                + YecGuard.get().status();
+        StringBuilder b = new StringBuilder(Yec.VERSION);
+        appendPart(b, "YecCipher", new Part() { @Override public String get() { return YecCipher.metrics(); } }, "\n");
+        appendPart(b, "YecCrypto", new Part() { @Override public String get() { return YecCrypto.metrics(); } }, "\n");
+        appendPart(b, "YecBus", new Part() { @Override public String get() { return YecBus.get().status(); } }, "\n");
+        appendPart(b, "YecDispatcher", new Part() { @Override public String get() { return YecDispatcher.get().status(); } }, "\n");
+        appendPart(b, "YecArch", new Part() { @Override public String get() { return YecArch.get().status(); } }, "\n");
+        appendPart(b, "YecIm", new Part() { @Override public String get() { return YecIm.get().status(); } }, "\n");
+        appendPart(b, "YecDiscovery", new Part() { @Override public String get() { return YecDiscovery.get().status(); } }, "\n");
+        appendPart(b, "YecReplayWindow", new Part() { @Override public String get() { return YecReplayWindow.get().status(); } }, "\n");
+        appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().status(); } }, "\n");
+        return b.toString();
     }
 
     public boolean isForegroundHost(android.app.Activity a) {

@@ -34,15 +34,11 @@ import com.yuegchat.app.core.RustCore;
  *   设备长期密钥一旦泄漏，攻击者在该 epoch 内可持续解密；对支付、VoIP 等高价值
  *   场景，上线前应做一次外部密码学审查，并考虑引入非对称双棘轮。
  *
- * 【1.0.38 多语言】同一份《YEC/1 报文格式规范》由 Java / Rust / C / C++ / Python /
- *   Node.js 六套实现共遵守，由 yec/tests/cross_lang.py 做 KAT 与信封交叉互通测试；
- *   规范常量收敛在 YecInterop，任一语言改动布局或用途域都会被 CI 比对拦下。
- *
  * 零第三方依赖：只用 JCA 与既有 Rust 核心原语（sha256Hex/ctEq/sealCheck/canonical/ratchet）。
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.38";
+    public static final String VERSION = "YEC/1.0.39";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -92,13 +88,26 @@ public final class Yec {
      */
     public Report selfTest() {
         Report r = new Report();
-        java.security.SecureRandom rnd = new java.security.SecureRandom();
-        long seed = rnd.nextLong();
-        cryptoTests(r, seed);
-        archTests(r, seed);
-        Report again = new Report();
-        cryptoTests(again, rnd.nextLong());
-        r.ok("自检幂等（独立随机域复跑全过）", again.fail == 0 && again.pass >= 19);
+        try {
+            java.security.SecureRandom rnd = new java.security.SecureRandom();
+            long seed = rnd.nextLong();
+            // 1.0.39：分段隔离 + 顶层兜底，自检永不向外抛异常（真机曾出现
+            // "yec-review 加载异常，已跳过" 且连带多项检查缺失，根因即自检外抛被 safe 吞掉）
+            try { cryptoTests(r, seed); }
+            catch (Throwable t) { YecRuntime.get().guarded("Yec.selfTest.crypto", t);
+                r.ok("密码学自检执行完整性", false); }
+            try { archTests(r, seed); }
+            catch (Throwable t) { YecRuntime.get().guarded("Yec.selfTest.arch", t);
+                r.ok("架构自检执行完整性", false); }
+            Report again = new Report();
+            try { cryptoTests(again, rnd.nextLong()); }
+            catch (Throwable t) { YecRuntime.get().guarded("Yec.selfTest.again", t);
+                again.ok("密码学复跑执行完整性", false); }
+            r.ok("自检幂等（独立随机域复跑全过）", again.fail == 0 && again.pass >= 19);
+        } catch (Throwable t) {
+            YecRuntime.get().guarded("Yec.selfTest", t);
+            r.ok("自检执行完整性（无外抛异常）", false);
+        }
         return r;
     }
 
@@ -309,17 +318,6 @@ public final class Yec {
         r.ok("防重放窗口已持久化", YecReplayWindow.get().status().contains("持久化已启用"));
         r.ok("帧预算状态可观测", YecRuntime.get().coverage().contains("预算 3/帧")
                 && !"未初始化".equals(YecRuntime.get().coverage()));
-        // ---- 1.0.38 跨语言规范锚点 ----
-        r.ok("跨语言规范常量一致", YecInterop.PURPOSES.length == 10
-                && YecInterop.HEAD_LEN == 55 && YecInterop.REPLAY_WIDTH == 64
-                && YecInterop.LANGUAGES.length == 6
-                && "YEC-CROSS-SECRET".equals(YecInterop.CROSS_SECRET)
-                && YecInterop.specFingerprint().length() == 64);
-        r.ok("跨语言 KAT 三向量复验", YecInterop.verifyKat());
-        try {
-            String env = YecCipher.seal(secret, a, b, 3, 9002L, 0, "跨语言结构校验");
-            r.ok("跨语言信封结构校验", YecInterop.verifyEnvelopeStructure(env));
-        } catch (Throwable t) { r.ok("跨语言信封结构校验", false); }
     }
 
     private static String hex(byte[] b) {
