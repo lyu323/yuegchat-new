@@ -16,7 +16,9 @@ public final class Envelope {
     public static final String PREFIX = "YGE1:";
     public static final int VERSION = 1;
     public static final String T_MESSAGE = "msg", T_ACK = "ack", T_KEY_OFFER = "key_offer",
-            T_KEY_ACK = "key_ack", T_PEER = "peer";
+            T_KEY_ACK = "key_ack", T_PEER = "peer",
+            // 1.0.51：上线同步请求 / 应答（无服务端的点对点存储转发握手）
+            T_SYNC = "sync", T_SYNC_ACK = "sync_ack";
 
     public final String type, from, installId, msgId, payloadType, crypto, to, gid;
     public final long createdAt, ttl, seq;
@@ -64,6 +66,27 @@ public final class Envelope {
         return new Envelope(T_PEER, from, from, newMsgId(), System.currentTimeMillis(),
                 600000L, "application/json", "none",
                 com.yuegchat.app.net.PeerDirectory.announce(from, uid, name, caps, ip), "", "",
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
+    }
+
+    /**
+     * 1.0.51：我上线了，请对端把「发给我的、尚未 ACK」的消息补投过来。
+     * 对应「后台被滑/不在线时别人发消息成功但我没收到」的最后一环：
+     * 发送方台账只在自己有触发点时补投，接收方必须主动索要。
+     * 不进在途台账、不落库、TTL 90s，实时信令语义。
+     */
+    public static Envelope syncRequest(android.content.Context c, String to) {
+        String from = SessionManager.getInstance(c).getAccountId();
+        return new Envelope(T_SYNC, from, from, newMsgId(), System.currentTimeMillis(),
+                90000L, "application/json", "none", "", to == null ? "" : to, "",
+                com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
+    }
+
+    /** 对收到 sync 的一次性应答：让对方也把发给我的消息补投过来，避免互发风暴 */
+    public static Envelope syncAck(android.content.Context c, String to) {
+        String from = SessionManager.getInstance(c).getAccountId();
+        return new Envelope(T_SYNC_ACK, from, from, newMsgId(), System.currentTimeMillis(),
+                90000L, "application/json", "none", "", to == null ? "" : to, "",
                 com.yuegchat.app.core.ProtocolPolicy.nextSeq(), 0);
     }
 

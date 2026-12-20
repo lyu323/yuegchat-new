@@ -51,7 +51,8 @@ public class ChatActivity extends BaseActivity {
     private String searchKey = "";
     private TextView replyHint;
     /** 1.0.42：图片 / 视频 / 文件三条独立选择入口 */
-    private static final int REQ_IMAGE = 100, REQ_VIDEO = 101, REQ_FILE = 102;
+    private static final int REQ_IMAGE = 100, REQ_VIDEO = 101, REQ_FILE = 102,
+            REQ_CAMERA = 104;
     /** 1.0.41：消息内容指纹，未变化时不重建视图树（打字/光标不再被轮询打断） */
     private String lastMsgSignature = "";
     /** 简单消息行快照，避免在渲染阶段持有 Cursor */
@@ -93,6 +94,14 @@ public class ChatActivity extends BaseActivity {
         linearLayout.addView(this.scrollView, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         buildInputBar(linearLayout);
         chat.clearUnread(friendId);
+        // 1.0.51：本会话背景（聊天信息页设置，未设置则用默认深色）
+        try {
+            int bg = com.yuegchat.app.ui.ChatInfoActivity.backgroundOf(this, friendId);
+            if (bg != 0) { this.scrollView.setBackgroundColor(bg); this.msgLayout.setBackgroundColor(bg); }
+        } catch (Throwable ignored) {}
+        // 1.0.51：进聊天页立刻向该对端发上线同步，索要离线期间发给我的消息
+        try { com.yuegchat.app.yec.MessageReliability.sync(this, friendId); }
+        catch (Throwable ignored) {}
         String draft = chat.draft(friendId);
         if (draft != null && !draft.isEmpty() && this.input != null) this.input.setText(draft);
         loadMessages();
@@ -648,24 +657,38 @@ public class ChatActivity extends BaseActivity {
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.restoreFocus", t); }
     }
 
-    /** 1.0.42：图片 / 视频 / 文件统一走 YecMedia，带名称、大小、类型与点开预览 */
+    /**
+     * 1.0.51：加号面板改为 QQ/微信风格贴底 3×4 网格（MediaPanel），
+     * 不再用「发送媒体」列表弹窗。所有动作都映射到已有能力，并统一走 YEC 可靠投递。
+     */
     private void sendImageOrFile() {
-        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("发送媒体")
-                .setItems(new String[]{"🖼 发送图片", "🎬 发送视频", "📁 发送文件", "取消"},
-                new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface dialogInterface, int i) {
-                ChatActivity.this.m48x2ebd78c(dialogInterface, i);
+        com.yuegchat.app.ui.MediaPanel.show(this, new com.yuegchat.app.ui.MediaPanel.Action() {
+            @Override public void on(int act) {
+                switch (act) {
+                    case com.yuegchat.app.ui.MediaPanel.ALBUM: startPicker(REQ_IMAGE); break;
+                    case com.yuegchat.app.ui.MediaPanel.CAMERA: startCamera(); break;
+                    case com.yuegchat.app.ui.MediaPanel.VIDEO: startPicker(REQ_VIDEO); break;
+                    case com.yuegchat.app.ui.MediaPanel.FILE: startPicker(REQ_FILE); break;
+                    case com.yuegchat.app.ui.MediaPanel.VOICE_CALL:
+                    case com.yuegchat.app.ui.MediaPanel.VIDEO_CALL: openSecureCall(); break;
+                    case com.yuegchat.app.ui.MediaPanel.LOCATION:
+                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.NearbyActivity.class); break;
+                    case com.yuegchat.app.ui.MediaPanel.FILE_HUB:
+                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.FileTransferActivity.class); break;
+                    case com.yuegchat.app.ui.MediaPanel.RED_PACK:
+                    case com.yuegchat.app.ui.MediaPanel.TRANSFER:
+                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.WalletActivity.class); break;
+                    case com.yuegchat.app.ui.MediaPanel.FAVORITE:
+                        UiKit.go(ChatActivity.this, com.yuegchat.app.ui.CollectionActivity.class); break;
+                    default:
+                        com.yuegchat.app.core.Nav.go(ChatActivity.this, "云端数据");
+                }
             }
-        }).show();
+        });
     }
 
-    /* renamed from: lambda$sendImageOrFile$7$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
-    public /* synthetic */ void m48x2ebd78c(DialogInterface dialogInterface, int i) {
-        int req; String type;
-        if (i == 0) { req = REQ_IMAGE; type = "image/*"; }
-        else if (i == 1) { req = REQ_VIDEO; type = "video/*"; }
-        else if (i == 2) { req = REQ_FILE; type = "*/*"; }
-        else return;
+    private void startPicker(int req) {
+        String type = req == REQ_IMAGE ? "image/*" : req == REQ_VIDEO ? "video/*" : "*/*";
         try {
             Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
             intent.setType(type);
@@ -676,20 +699,70 @@ public class ChatActivity extends BaseActivity {
         } catch (Throwable t) { UiKit.toast(this, "无法打开文件选择器"); }
     }
 
+    /** 拍摄：系统相机返回缩略图后落到私有缓存，再交给 YecMedia 统一加密封装 */
+    private void startCamera() {
+        try {
+            Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            startActivityForResult(i, REQ_CAMERA);
+        } catch (Throwable t) { UiKit.toast(this, "无法打开相机，已改为相册选择"); startPicker(REQ_IMAGE); }
+    }
+
     private static int kindOf(int req) {
         if (req == REQ_IMAGE) return com.yuegchat.app.yec.YecMedia.IMAGE;
         if (req == REQ_VIDEO) return com.yuegchat.app.yec.YecMedia.VIDEO;
         return com.yuegchat.app.yec.YecMedia.FILE;
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        // 1.0.51：回前台 / 被滑后台后重新进聊天页，定向索要该会话的离线消息
+        try { com.yuegchat.app.yec.MessageReliability.sync(this, friendId); }
+        catch (Throwable ignored) {}
+        try {
+            int bg = com.yuegchat.app.ui.ChatInfoActivity.backgroundOf(this, friendId);
+            if (bg != 0 && this.scrollView != null) {
+                this.scrollView.setBackgroundColor(bg); this.msgLayout.setBackgroundColor(bg);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
     protected void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
-        if (i2 != -1 || intent == null || intent.getData() == null) return;
-        if (i != REQ_IMAGE && i != REQ_VIDEO && i != REQ_FILE) return;
+        if (i2 != -1) return;
+        // 1.0.51：聊天信息页回传动作（查看资料 / 回到会话搜索）
+        if (i == com.yuegchat.app.ui.ChatInfoActivity.REQ_CHAT_INFO) {
+            String act = intent == null ? "" : intent.getStringExtra(
+                    com.yuegchat.app.ui.ChatInfoActivity.ACT);
+            if (com.yuegchat.app.ui.ChatInfoActivity.ACT_PROFILE.equals(act)) showFriendProfile();
+            else if (com.yuegchat.app.ui.ChatInfoActivity.ACT_SEARCH.equals(act)) askSearch();
+            else loadMessages();
+            return;
+        }
+        android.net.Uri uri = null; int kind = 0;
+        if (i == REQ_CAMERA) {
+            kind = com.yuegchat.app.yec.YecMedia.IMAGE;
+            try {
+                android.graphics.Bitmap bm = intent == null ? null
+                        : (android.graphics.Bitmap) intent.getExtras().get("data");
+                if (bm != null) {
+                    java.io.File f = new java.io.File(getCacheDir(),
+                            "yec_capture_" + System.currentTimeMillis() + ".jpg");
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                    bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out);
+                    out.close();
+                    uri = android.net.Uri.fromFile(f);
+                }
+            } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.camera", t); }
+            if (uri == null) { UiKit.toast(this, "拍摄未完成"); return; }
+        } else {
+            if (intent == null || intent.getData() == null) return;
+            if (i != REQ_IMAGE && i != REQ_VIDEO && i != REQ_FILE) return;
+            uri = intent.getData(); kind = kindOf(i);
+        }
         try {
             final com.yuegchat.app.yec.YecMedia.Info info =
-                    com.yuegchat.app.yec.YecMedia.importUri(this, intent.getData(), kindOf(i));
+                    com.yuegchat.app.yec.YecMedia.importUri(this, uri, kind);
             String body = com.yuegchat.app.yec.YecMedia.encode(info);
             if (body.isEmpty()) { UiKit.toast(this, "媒体信息生成失败"); return; }
             if (com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body) < 0) {
@@ -783,25 +856,18 @@ public class ChatActivity extends BaseActivity {
                 }).setNegativeButton("取消", null).show();
     }
 
-    /** 会话管理：清空当前会话 / 查看对方资料 */
+    /**
+     * 1.0.51：右上角三点改为 QQ「聊天设置」+ 微信「聊天信息」结合的全屏页，
+     * 资料卡 / 查找记录 / 开关组 / 背景 / 清空 / 投诉 / YEC 与 YU盾 状态都在里面。
+     * 页面内「查看资料 / 回到会话搜索」通过 REQ_CHAT_INFO 回传，复用本页既有逻辑。
+     */
     private void showChatMenu() {
-        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("会话管理")
-                .setItems(new String[]{"📌 " + (chat.pinned(friendId) ? "取消置顶" : "置顶会话"),
-                                       "🔕 " + (chat.muted(friendId) ? "关闭免打扰" : "消息免打扰"),
-                                       "🔍 搜索本会话消息" + (searchKey.isEmpty() ? "" : "（清除）"),
-                                       "🧹 清空当前会话", "👤 查看对方资料", "☁ 云端数据"},
-                        new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int w) {
-                                if (w == 0) { chat.setPinned(friendId, !chat.pinned(friendId));
-                                    UiKit.toast(ChatActivity.this, chat.pinned(friendId) ? "已置顶" : "已取消置顶"); }
-                                else if (w == 1) { chat.setMuted(friendId, !chat.muted(friendId));
-                                    UiKit.toast(ChatActivity.this, chat.muted(friendId) ? "已开启免打扰" : "已关闭免打扰"); }
-                                else if (w == 2) askSearch();
-                                else if (w == 3) confirmClear();
-                                else if (w == 4) showFriendProfile();
-                                else com.yuegchat.app.core.Nav.go(ChatActivity.this, "云端数据");
-                            }
-                        }).setNegativeButton("取消", null).show();
+        try {
+            Intent i = new Intent(this, com.yuegchat.app.ui.ChatInfoActivity.class);
+            i.putExtra(com.yuegchat.app.ui.ChatInfoActivity.EXTRA_PEER, friendId);
+            i.putExtra(com.yuegchat.app.ui.ChatInfoActivity.EXTRA_NAME, friendName);
+            startActivityForResult(i, com.yuegchat.app.ui.ChatInfoActivity.REQ_CHAT_INFO);
+        } catch (Throwable t) { UiKit.toast(this, "打开聊天信息失败"); }
     }
 
     private void confirmClear() {

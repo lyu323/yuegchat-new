@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.50-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.51-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -311,6 +311,35 @@ public class SelfCheckActivity extends BaseActivity {
             check("钱包/聊天/好友接入 YEC 与 YU盾", ok,
                     com.yuegchat.app.yec.MessageReliability.status(SelfCheckActivity.this)
                     + " · YU盾 高风险结论联动钱包页");
+        }});
+        safe("yec-151-sync", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.net.Envelope.T_SYNC.equals("sync")
+                    && com.yuegchat.app.net.Envelope.T_SYNC_ACK.equals("sync_ack")
+                    && com.yuegchat.app.yec.MessageReliability.selfTest(
+                            SelfCheckActivity.this);
+            check("上线同步握手与定向补投", ok,
+                    com.yuegchat.app.yec.MessageReliability.status(SelfCheckActivity.this));
+        }});
+        safe("yec-151-ack", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.net.MessageReceiptLog.selfTest(
+                            SelfCheckActivity.this)
+                    && com.yuegchat.app.net.MessageReceiptLog.get()
+                            .status(SelfCheckActivity.this).contains("待重发 ACK");
+            check("ACK 多通道回执与待重发台账", ok,
+                    com.yuegchat.app.net.MessageReceiptLog.get().status(SelfCheckActivity.this)
+                    + " · 收到重复投递也回 ACK，发送方结束在途台账");
+        }});
+        safe("yec-151-media-panel", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.ui.MediaPanel.selfTest();
+            check("QQ/微信 媒体网格面板", ok, com.yuegchat.app.ui.MediaPanel.status()
+                    + " · 相册/拍摄/视频/文件/通话/钱包/云端统一入口");
+        }});
+        safe("yec-151-chat-info", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.ui.ChatInfoActivity.selfTest()
+                    && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
+                    && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
+            check("聊天信息页与 YEC / YU盾 联动", ok,
+                    com.yuegchat.app.ui.ChatInfoActivity.status());
         }});
         safe("yec-149-upgrade", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yushield.YuShield.selfTest()

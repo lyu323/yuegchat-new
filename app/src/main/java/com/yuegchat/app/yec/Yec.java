@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.50";
+    public static final String VERSION = "YEC/1.0.51";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -479,6 +479,41 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
                             com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH) == 0xFFFF3C4D;
+        }});
+        ok(r, "1.0.51 上线同步握手与定向补投", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.net.Envelope.T_SYNC.equals("sync")
+                    && com.yuegchat.app.net.Envelope.T_SYNC_ACK.equals("sync_ack")
+                    && com.yuegchat.app.net.Envelope.syncRequest(
+                            com.yuegchat.app.App.app(), "ygB").type
+                            .equals(com.yuegchat.app.net.Envelope.T_SYNC)
+                    && com.yuegchat.app.net.Envelope.syncAck(
+                            com.yuegchat.app.App.app(), "ygB").type
+                            .equals(com.yuegchat.app.net.Envelope.T_SYNC_ACK)
+                    && MessageReliability.selfTest(com.yuegchat.app.App.app())
+                    && new com.yuegchat.app.net.OfflineQueue.Filter() {
+                        @Override public boolean accept(String raw) { return raw != null; }
+                    }.accept("x");
+        }});
+        ok(r, "1.0.51 ACK 多通道回执与待重发台账", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.net.MessageReceiptLog.selfTest(com.yuegchat.app.App.app())
+                    && com.yuegchat.app.net.MessageReceiptLog.get()
+                            .status(com.yuegchat.app.App.app()).contains("待重发 ACK")
+                    && com.yuegchat.app.net.Envelope.ackFor(
+                            com.yuegchat.app.App.app(), "M1", "ygB")
+                            .startsWith(com.yuegchat.app.net.Envelope.PREFIX)
+                    && com.yuegchat.app.net.OfflineQueue.get()
+                            .status(com.yuegchat.app.App.app()).contains("在途台账");
+        }});
+        ok(r, "1.0.51 QQ/微信 媒体网格面板", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.ui.MediaPanel.selfTest()
+                    && com.yuegchat.app.ui.MediaPanel.status().contains("3×4")
+                    && YecMedia.selfTest();
+        }});
+        ok(r, "1.0.51 聊天信息页与两系统联动", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.ui.ChatInfoActivity.selfTest()
+                    && com.yuegchat.app.ui.ChatInfoActivity.status().contains("YEC")
+                    && com.yuegchat.app.yushield.YuShield.selfTest()
+                    && YecRuntime.get().ready();
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

@@ -126,7 +126,23 @@ public final class OfflineQueue {
      * 与 flush() 的区别：flush 是「一次性尽力发出并清理」的旧语义，
      * retry 是「只要没 ACK 就一直留着」的存储转发语义。
      */
-    public synchronized int retry(Context c, Sender sender) {
+    public synchronized int retry(Context c, Sender sender) { return retry(c, sender, null); }
+
+    /** 1.0.51：只补投「发给指定账号」的条目（收到对方上线同步请求时定向用） */
+    public synchronized int retryFor(final Context c, final String peer, Sender sender) {
+        if (peer == null || peer.isEmpty()) return retry(c, sender);
+        return retry(c, sender, new Filter() {
+            @Override public boolean accept(String raw) {
+                try {
+                    Envelope e = Envelope.parse(raw);
+                    // to 为空 = 广播信封，也纳入补投（对端同样可能漏收）
+                    return e != null && (e.to.isEmpty() || peer.equals(e.to));
+                } catch (Throwable t) { return false; }
+            }
+        });
+    }
+
+    private synchronized int retry(Context c, Sender sender, Filter filter) {
         if (c == null || sender == null) return 0;
         int sent = 0;
         try {
@@ -143,6 +159,7 @@ public final class OfflineQueue {
                         || now - sp.getLong(k + "_ts", 0) > TTL_MS) { drop.add(k); continue; }
                 String raw = open(stored);
                 if (raw.isEmpty()) { drop.add(k); continue; }
+                if (filter != null && !filter.accept(raw)) continue;   // 定向补投：跳过别人的会话
                 if (sender.send(raw)) { sent++; e.putInt(k + "_r", r + 1); }
             }
             for (String k : drop) { all.remove(k); e.remove(k).remove(k + "_ts").remove(k + "_r"); }
@@ -214,4 +231,6 @@ public final class OfflineQueue {
     }
 
     public interface Sender { boolean send(String raw); }
+    /** 定向补投过滤器：只按信封目标账号筛选，解密在台账层完成 */
+    public interface Filter { boolean accept(String raw); }
 }

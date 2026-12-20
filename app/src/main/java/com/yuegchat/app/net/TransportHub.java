@@ -59,8 +59,9 @@ public final class TransportHub {
                         for (String p : LanHub.get(c).snapshot().keySet()) LanHub.get(c).send(p, ar);
                         LanHub.get(c).send(LanHub.get(c).localIp().replaceAll("\\.\\d+$", ".255"), ar);
                     } catch (Throwable ignored) {}
-                    // 1.0.50：通道起来后立刻补投所有未 ACK 消息（冷启动/被滑后台后上线）
-                    try { com.yuegchat.app.yec.MessageReliability.retry(c); }
+                    // 1.0.51：通道起来后主动向在线对端索要离线期间的消息（上线同步握手），
+                    // 内含自身台账补投与待重发 ACK；冷启动/被滑后台后上线都走这条路径。
+                    try { com.yuegchat.app.yec.MessageReliability.sync(c, ""); }
                     catch (Throwable ignored) {}
                     lastStatus = "自动启动：局域网 " + (lan ? "✔" : "✘")
                             + " / 本机服务 " + (srv ? "✔" : "✘")
@@ -223,6 +224,17 @@ public final class TransportHub {
                     }
                     return;
                 }
+                // 1.0.51：上线同步握手（无服务端存储转发的关键闭环）
+                // 对方上线 / 回前台 / 进聊天页会广播或定向发 sync，请求补投发给它的消息。
+                if (Envelope.T_SYNC.equals(e.type) || Envelope.T_SYNC_ACK.equals(e.type)) {
+                    if (!e.to.isEmpty() && !e.to.equals(me)) return;   // 定向给别人的不同步
+                    try {
+                        com.yuegchat.app.yec.MessageReliability.retryFor(ctx, e.from);
+                        if (Envelope.T_SYNC.equals(e.type))
+                            com.yuegchat.app.yec.MessageReliability.syncAck(ctx, e.from);
+                    } catch (Throwable ignored) {}
+                    return;
+                }
                 // 有限一跳中继：不是给我的定点消息，代转一次后结束
                 String relay = com.yuegchat.app.net.RelayRouter.shouldRelay(raw, me);
                 if (!relay.isEmpty()) {
@@ -241,6 +253,9 @@ public final class TransportHub {
                         DeliveryTracker.mark(ackId, DeliveryTracker.DELIVERED);
                         // 1.0.50：ACK 是台账唯一出队条件，发送方至此才停止补投
                         try { OfflineQueue.get().confirm(ctx, ackId); }
+                        catch (Throwable ignored) {}
+                        // 1.0.51：我方补投后对方回了 ACK → 该 msgId 的 ACK 重发可以提前收敛
+                        try { MessageReceiptLog.get().ackDone(ctx, ackId); }
                         catch (Throwable ignored) {}
                         // 1.0.43：把「对端已确认」真正回写到聊天气泡状态
                         try { com.yuegchat.app.yec.YecSend.onAck(ctx, ackId); }
@@ -266,14 +281,12 @@ public final class TransportHub {
                             + "（" + e.type + " / " + text.length() + " 字）";
                     notifyMsg(ctx, e.from, nm, text);
                 }
-                // 尽力回 ACK，让对端从「已发出」变「对端已确认」
+                // 1.0.51：ACK 走多通道 + 待重发台账（旧版只按 ipOf 单路发，
+                // 地址未知或 UDP 丢包时发送方永远停在「已发送」并无限补投）。
+                // fresh=false 的重复投递也照常回 ACK，让发送方结束在途台账。
                 try {
-                    String ack = Envelope.ackFor(ctx, e.msgId, e.from);
-                    LanHub lan = LanHub.get(ctx);
-                    String ip = lan.ipOf(e.from);
-                    if (!ip.isEmpty()) lan.send(ip, ack);
-                    LocalNetworkClient cli = LocalNetworkClient.get(ctx);
-                    if (cli.isConnected()) cli.send(e.from, ack);
+                    com.yuegchat.app.yec.MessageReliability.sendAck(
+                            ctx, e.msgId, e.from, sourceIp);
                 } catch (Throwable ignored) {}
                 return;
             }

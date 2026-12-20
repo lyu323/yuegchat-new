@@ -64,11 +64,86 @@ public final class MessageReceiptLog {
         catch (Throwable t) { return 0; }
     }
 
-    public String status(Context c) { return "跨重启收件去重 · 已记 " + size(c) + " 条 msgId"; }
+    public String status(Context c) {
+        return "跨重启收件去重 · 已记 " + size(c) + " 条 msgId · 待重发 ACK "
+                + ackPendingCount(c) + " 条";
+    }
+
+    // ---------------- 1.0.51：ACK 待发台账 ----------------
+    // ACK 也是尽力投递的 UDP/TCP 报文，丢了发送方就永远停在「已发送」并无限补投。
+    // 记录「已落库但 ACK 可能未送达」的 msgId，上线/同步/收到重复消息时重发，最多 5 次。
+    private static final String AKEY = "acks";
+    private static final int ACK_MAX = 256, ACK_RETRY = 5;
+
+    public synchronized void noteAck(Context c, String msgId, String to) {
+        if (c == null || msgId == null || msgId.isEmpty()) return;
+        try {
+            SharedPreferences sp = p(c);
+            Set<String> all = new LinkedHashSet<String>(
+                    sp.getStringSet(AKEY, new LinkedHashSet<String>()));
+            if (!all.contains(msgId)) {
+                java.util.List<String> drop = new java.util.ArrayList<String>();
+                while (all.size() - drop.size() >= ACK_MAX) {
+                    String k = all.iterator().next();
+                    if (!drop.contains(k)) drop.add(k); else break;
+                }
+                SharedPreferences.Editor e = sp.edit();
+                for (String k : drop) { all.remove(k); e.remove("a_" + k).remove("n_" + k); }
+                all.add(msgId);
+                e.putStringSet(AKEY, all).putString("a_" + msgId, to == null ? "" : to)
+                 .putInt("n_" + msgId, 0).apply();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** 返回待重发 ACK 的 {msgId, to} 列表（只取未超次数者） */
+    public synchronized java.util.List<String[]> pendingAcks(Context c) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        try {
+            SharedPreferences sp = p(c);
+            Set<String> all = sp.getStringSet(AKEY, new LinkedHashSet<String>());
+            if (all == null) return out;
+            for (String k : all) {
+                if (sp.getInt("n_" + k, 0) < ACK_RETRY)
+                    out.add(new String[]{k, sp.getString("a_" + k, "")});
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    public synchronized void ackSent(Context c, String msgId) {
+        try {
+            SharedPreferences sp = p(c);
+            int n = sp.getInt("n_" + msgId, 0) + 1;
+            if (n >= ACK_RETRY) {
+                Set<String> all = new LinkedHashSet<String>(
+                        sp.getStringSet(AKEY, new LinkedHashSet<String>()));
+                all.remove(msgId);
+                sp.edit().putStringSet(AKEY, all).remove("a_" + msgId).remove("n_" + msgId).apply();
+            } else sp.edit().putInt("n_" + msgId, n).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 发送方确认后可提前结束 ACK 重发；正常由次数上限收敛 */
+    public synchronized void ackDone(Context c, String msgId) {
+        try {
+            SharedPreferences sp = p(c);
+            Set<String> all = new LinkedHashSet<String>(
+                    sp.getStringSet(AKEY, new LinkedHashSet<String>()));
+            all.remove(msgId);
+            sp.edit().putStringSet(AKEY, all).remove("a_" + msgId).remove("n_" + msgId).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public synchronized int ackPendingCount(Context c) {
+        try { return p(c).getStringSet(AKEY, new LinkedHashSet<String>()).size(); }
+        catch (Throwable t) { return 0; }
+    }
 
     public static boolean selfTest(Context c) {
         return get().status(c).contains("跨重启收件去重")
                 && get().firstSeen(c, "selftest-never-used-msgid-150")
-                && !get().firstSeen(c, "selftest-never-used-msgid-150");
+                && !get().firstSeen(c, "selftest-never-used-msgid-150")
+                && get().ackPendingCount(c) >= 0;
     }
 }

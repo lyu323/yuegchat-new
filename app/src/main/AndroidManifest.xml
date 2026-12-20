@@ -36,6 +36,7 @@
         <activity android:name="com.yuegchat.app.activities.ForgotPasswordActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.HomeActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.ChatActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.ui.ChatInfoActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.ProfileActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.EditProfileActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.AddFriendActivity" android:exported="false"/>

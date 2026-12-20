@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.50";
+    public static final String VERSION = "YUS/1.0.51";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -204,7 +204,7 @@ public final class YuShield {
     }
 
     /**
-     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.50"，org.json 会把 '/' 写成 "\/"，
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.51"，org.json 会把 '/' 写成 "\/"，
      * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
      * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
      * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，
