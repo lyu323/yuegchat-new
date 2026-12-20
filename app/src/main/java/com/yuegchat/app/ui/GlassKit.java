@@ -1,6 +1,5 @@
 package com.yuegchat.app.ui;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -16,7 +15,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -34,7 +32,7 @@ import java.util.List;
  * 约束（吸取前面「卡一下退桌面」的教训）：
  *   · 30fps 节流，不在每帧 invalidate 整屏；
  *   · 遵守「界面动效」开关与启动降级/安全模式，降级时只画静态玻璃；
- *   · 所有 animator 登记在弱引用表，页面暂停/销毁时统一 pause / release，不留后台线程。
+ *   · 所有叠层由 GlassClock 单一时钟驱动，页面暂停/销毁时按归属停表，不留后台线程。
  */
 public final class GlassKit {
 
@@ -44,8 +42,8 @@ public final class GlassKit {
     private static final String KEY = "glass_mode";
     private static final List<WeakReference<FrostDrawable>> LIVE =
             new ArrayList<WeakReference<FrostDrawable>>();
-    // 1.0.32：20fps。毛玻璃档不启动 animator，只有液态/动态/极光需要逐帧重绘。
-    private static final long FRAME_MS = 50L;
+    // 1.0.33：动画节奏由 GlassClock 统一驱动（15fps、单帧循环、触摸冻结）。
+    // 毛玻璃档不参与时钟，只有液态/动态/极光需要逐帧重绘。
 
     private GlassKit() {}
 
@@ -70,7 +68,7 @@ public final class GlassKit {
         }
     }
 
-    /** 是否启用玻璃叠层（动效关闭 / 启动降级时仍可显示静态玻璃，但不启动 animator） */
+    /** 是否启用玻璃叠层（动效关闭 / 启动降级时仍可显示静态玻璃，但不参与统一时钟） */
     public static boolean enabled(Context c) { return mode(c) != CLASSIC; }
 
     public static boolean animated(Context c) {
@@ -95,12 +93,26 @@ public final class GlassKit {
     }
 
     public static void onThemeChanged(Context c) {
+        // 1.0.33：旧版对全部叠层无条件 configure → invalidateSelf，切一次主题就是一次满屏重绘闪。
+        // 现在只推「档位/强调色/圆角」指纹，相同的叠层完全不动。
+        int sig = themeSig(c);
         synchronized (LIVE) {
             for (WeakReference<FrostDrawable> w : LIVE) {
                 FrostDrawable d = w.get();
-                if (d != null) { try { d.configure(c, mode(c), animated(c)); } catch (Throwable ignored) {} }
+                if (d != null && d.sig != sig) {
+                    try { d.configure(c, mode(c), animated(c), sig); } catch (Throwable ignored) {}
+                }
             }
         }
+    }
+
+    /** 外观偏好指纹（不含 View 尺寸，布局变化不该触发重新着色） */
+    private static int themeSig(Context c) {
+        int h = mode(c);
+        h = h * 31 + UiKit.accent(c);
+        h = h * 31 + (int) (UiKit.radiusScale(c) * 1000);
+        h = h * 31 + (animated(c) ? 1 : 0);
+        return h;
     }
 
     /** 1.0.32：旧版 pauseAll()/resumeAll() 是全局操作，任意二级页 pause 就把
@@ -152,7 +164,7 @@ public final class GlassKit {
     }
 
     public static void detach(Activity a) {
-        // 页面销毁时清掉已失效的弱引用，避免表无限增长；animator 由 onDetachedFromWindow 兜底
+        // 页面销毁时清掉已失效的弱引用并 release 叠层，避免表无限增长
         synchronized (LIVE) {
             java.util.Iterator<WeakReference<FrostDrawable>> it = LIVE.iterator();
             while (it.hasNext()) {
@@ -175,7 +187,7 @@ public final class GlassKit {
         synchronized (LIVE) {
             for (WeakReference<FrostDrawable> w : LIVE) if (w.get() != null) n++;
         }
-        return modeName(c) + " · 全局叠层 " + n + " 处 · 动效 " + (animated(c) ? "20fps" : "静态/关闭");
+        return modeName(c) + " · 全局叠层 " + n + " 处 · 动效 " + (animated(c) ? "15fps 统一时钟" : "静态/关闭");
     }
 
     /** 已实际叠层的 View 数（自检页/设置页展示，用来证明「全局生效」而非只改了几个容器） */
@@ -230,16 +242,8 @@ public final class GlassKit {
         } catch (Throwable t) { return false; }
     }
 
-    /** 叠层配置指纹：模式/强调色/圆角/动效/尺寸任一变化才需要重新着色 */
-    private static int configSig(Context c, View v) {
-        int h = mode(c);
-        h = h * 31 + UiKit.accent(c);
-        h = h * 31 + (int) (UiKit.radiusScale(c) * 1000);
-        h = h * 31 + (animated(c) ? 1 : 0);
-        h = h * 31 + v.getWidth();
-        h = h * 31 + v.getHeight();
-        return h;
-    }
+    /** 叠层配置指纹：模式/强调色/圆角/动效任一变化才需要重新着色（不含尺寸） */
+    private static int configSig(Context c, View v) { return themeSig(c); }
 
     /** 原背景淡化强度：模式越「动态」越透，保证下层内容可见 */
     private static int fadeAlpha(int m) {
@@ -270,7 +274,7 @@ public final class GlassKit {
     }
 
     /** 自绘玻璃 Drawable：渐变底 + 高光边 + 流动光斑 + 可选光带 */
-    public static final class FrostDrawable extends Drawable {
+    public static final class FrostDrawable extends Drawable implements GlassClock.Tickable {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint blob = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -282,15 +286,13 @@ public final class GlassKit {
         private int accent = 0xFF00D8C6;
         private float strength = 1f;
         private float radius = 24f, phase = 0f;
-        private boolean animate = false, released = false;
+        private boolean animate = false, released = false, paused = false;
         private int sig = 0;
         // 1.0.32：静态玻璃层（底渐变/散射/磨砂/描边）按尺寸与配色缓存成一张 Bitmap，
         // 动画帧只画这张图 + 动态光斑。旧版每帧 new 十余个 Shader 并循环几百个 drawRect，
         // 全局 N 处叠层 × 24fps 造成 GC 抖动与掉帧，视觉上就是「全局一闪一闪」。
         private Bitmap staticLayer;
         private int staticSig = 0;
-        private ValueAnimator animator;
-        private long lastFrame = 0L;
         WeakReference<Context> owner;
 
         FrostDrawable(Context c, int mode, int radiusDp, boolean animate) {
@@ -320,38 +322,35 @@ public final class GlassKit {
             this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : m == DYNAMIC ? 1.45f : 1.75f);
             this.sig = configSignature;
             staticSig = 0;   // 配色/圆角变了，静态缓存作废
-            // 毛玻璃是静态观感，不需要逐帧重绘；液态/动态/极光才启动 animator
+            // 毛玻璃是静态观感，不需要逐帧重绘；液态/动态/极光才注册统一时钟
             boolean needAnim = anim && m != FROST;
-            if (needAnim && !released) start(); else stop();
-            invalidateSelf();
+            if (needAnim && !released) { if (!animate) start(); }
+            else if (animate) stop();
+            // 1.0.33：配置本身变化时只需一次重绘，不要在这里叠加 invalidateSelf 链；
+            // draw() 会以新的 staticSig 重建缓存后自然呈现。
         }
 
+        /** 加入统一时钟，不再各自持有 ValueAnimator */
         private void start() {
-            if (animator != null) return;
             animate = true;
-            animator = ValueAnimator.ofFloat(0f, 1f);
-            animator.setDuration(mode == DYNAMIC ? 9000L : mode == AURORA ? 11000L : 9000L);
-            animator.setRepeatCount(ValueAnimator.INFINITE);
-            animator.setInterpolator(new LinearInterpolator());
-            animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-                @Override public void onAnimationUpdate(ValueAnimator a) {
-                    if (released) return;
-                    phase = (Float) a.getAnimatedValue();
-                    long now = android.os.SystemClock.elapsedRealtime();
-                    if (now - lastFrame >= FRAME_MS) { lastFrame = now; invalidateSelf(); }
-                }
-            });
-            try { animator.start(); } catch (Throwable t) { stop(); }
+            try { GlassClock.get().register(this); } catch (Throwable ignored) {}
         }
 
         private void stop() {
             animate = false;
-            if (animator != null) { try { animator.cancel(); } catch (Throwable ignored) {} animator = null; }
+            try { GlassClock.get().unregister(this); } catch (Throwable ignored) {}
         }
 
-        void pause() { if (animator != null) { try { animator.pause(); } catch (Throwable ignored) {} } }
+        void pause() { paused = true; }
+        void resume() { paused = false; }
 
-        void resume() { if (animator != null) { try { animator.resume(); } catch (Throwable ignored) {} } }
+        @Override public boolean active() { return animate && !released && !paused; }
+
+        @Override public void tick(float p) {
+            if (!active()) return;
+            phase = p;
+            invalidateSelf();
+        }
 
         void release() {
             released = true; stop();

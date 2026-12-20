@@ -22,7 +22,7 @@ public final class Router {
         ROUTES.put("home", HomeActivity.class);
         ROUTES.put("chat", com.yuegchat.app.activities.ChatActivity.class);
         ROUTES.put("add_friend", com.yuegchat.app.activities.AddFriendActivity.class);
-        ROUTES.put("scan", com.yuegchat.app.activities.ScanQRActivity.class);
+        ROUTES.put("scan", com.yuegchat.app.activities.CameraScanActivity.class);   // 1.0.33 直达相机，不再经「启动扫码」中转页
         ROUTES.put("camera_scan", com.yuegchat.app.activities.CameraScanActivity.class);
         ROUTES.put("qr_login", com.yuegchat.app.activities.QRLoginActivity.class);
         ROUTES.put("post_moment", com.yuegchat.app.activities.PostMomentActivity.class);

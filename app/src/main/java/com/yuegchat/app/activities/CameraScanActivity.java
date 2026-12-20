@@ -373,11 +373,36 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
                 }).setNegativeButton("取消", null).show();
     }
 
+    /** 1.0.33：相册识别在本页内完成，不再跳「启动扫码」中转页再 back（避免整页闪一下） */
     private void openGallery() {
-        Intent i = new Intent(CameraScanActivity.this, ScanQRActivity.class);
-        i.putExtra("pick_gallery", true);
-        Router.start(CameraScanActivity.this, i);
-        UiKit.back(CameraScanActivity.this);
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            startActivityForResult(Intent.createChooser(i, "选择二维码图片"), 9102);
+        } catch (Throwable t) { status.setText("无法打开相册，可用「更多 → 手动输入」"); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 9102 || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            java.io.InputStream probe = getContentResolver().openInputStream(data.getData());
+            android.graphics.BitmapFactory.decodeStream(probe, null, o);
+            if (probe != null) probe.close();
+            int sample = 1;
+            while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) sample *= 2;
+            android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in, null, o2);
+            if (in != null) in.close();
+            String out = bmp == null ? null : com.yuegchat.app.utils.QRCodeGenerator.decode(bmp);
+            if (bmp != null) bmp.recycle();
+            if (out == null || out.isEmpty()) status.setText("图片里没有识别到二维码");
+            else success(out);
+        } catch (Throwable t) { status.setText("读取图片失败，可用「更多 → 手动输入」"); }
     }
 
     /** 翻转前后摄像头：Camera1 多摄像头枚举，失败给出可读状态 */
@@ -536,7 +561,18 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         i.putExtra(EXTRA_RESULT, text);
         setResult(RESULT_OK, i);
         releaseCamera();
-        UiKit.back(CameraScanActivity.this);
+        // 1.0.33：直接执行扫码结果（加好友/入群/导入密钥…），不再回落到中转页二次处理。
+        // 结果是附着在本页的对话框，因此这里不能立刻 finish，否则弹窗跟着销毁看不到；
+        // 用户点「去聊天/去群聊」跳走，或点左上 ✕ / 返回键离开扫码页。
+        if (getCallingActivity() == null) {
+            try {
+                com.yuegchat.app.utils.QRIntent.Parsed p =
+                        com.yuegchat.app.utils.QRIntent.parse(text.trim());
+                com.yuegchat.app.utils.QRIntent.apply(this, p);
+            } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("CameraScan.apply", t); }
+        } else {
+            UiKit.back(CameraScanActivity.this);
+        }
     }
 
     @Override protected void onDestroy() {

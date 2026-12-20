@@ -42,7 +42,7 @@ public final class Nav {
             case ACCOUNT_SETTINGS: return com.yuegchat.app.activities.AccountSettingsActivity.class;
             case SECURE: return com.yuegchat.app.ui.SecureCallActivity.class;
             case GROUP: return com.yuegchat.app.ui.GroupCenterActivity.class;
-            case SCAN: return com.yuegchat.app.activities.ScanQRActivity.class;
+            case SCAN: return com.yuegchat.app.activities.CameraScanActivity.class;
             case ADD_FRIEND: return com.yuegchat.app.activities.AddFriendActivity.class;
             case INVITE: return com.yuegchat.app.ui.InviteActivity.class;
             case BACKUP: return com.yuegchat.app.activities.BackupRestoreActivity.class;

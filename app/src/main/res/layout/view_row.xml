@@ -10,7 +10,7 @@
             android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold"
             android:textColor="#FFF8FBFF"/>
         <TextView android:id="@+id/row_sub" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FF868FB8"
+            android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#FFA3B1D0"
             android:paddingTop="4dp"/>
     </LinearLayout>
     <TextView android:id="@+id/row_value" android:tag="row_value" android:layout_width="wrap_content"

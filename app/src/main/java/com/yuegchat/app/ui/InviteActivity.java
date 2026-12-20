@@ -77,9 +77,9 @@ public class InviteActivity extends BaseActivity {
                 new View.OnClickListener() { @Override public void onClick(View v) { share(); } }));
         box.addView(UiKit.iconRow(this, "扫一扫（扫别人）", "打开内置相机扫码", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    Intent i = new Intent(InviteActivity.this, ScanQRActivity.class);
-                    i.putExtra("auto_scan", true);
-                    com.yuegchat.app.core.Router.start(InviteActivity.this, i);
+                    com.yuegchat.app.core.Router.start(InviteActivity.this,
+                            new Intent(InviteActivity.this,
+                                    com.yuegchat.app.activities.CameraScanActivity.class));
                 } }));
 
         LinearLayout note = UiKit.card(this);

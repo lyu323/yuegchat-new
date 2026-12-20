@@ -9,6 +9,7 @@ import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import com.yuegchat.app.R;
+import com.yuegchat.app.ui.GlassClock;
 import com.yuegchat.app.ui.GlassKit;
 import com.yuegchat.app.ui.UiKit;
 
@@ -64,14 +65,47 @@ public final class UiEngine {
         }});
     }
 
-    /** 主题/字号/圆角切换后强制全树重扫一次（不 recreate 页面，立即全局生效） */
+    /**
+     * 主题/字号/圆角切换后重扫一次（1.0.33 差异合批）。
+     * 旧版点任意设置行都无条件 reconfigureAll（N 片玻璃 configure+invalidateSelf）
+     * + IconStamp.reset（全树重新 stamp，setText 又触发 layout）+ 强制 scan +
+     * decorView.invalidate —— 一次点击就是满屏重绘两三遍，正是「点按钮就闪一下」。
+     * 现在：只在偏好指纹真的变化时做对应动作，且合批到下一帧执行一次。
+     */
+    private static final WeakHashMap<Activity, Integer> REPAINT_SIG = new WeakHashMap<Activity, Integer>();
+    private static final WeakHashMap<Activity, Boolean> PENDING = new WeakHashMap<Activity, Boolean>();
+
     public static void repaint(Activity a) {
         if (a == null || a.getWindow() == null) return;
-        GlassKit.reconfigureAll(a);
-        IconStamp.reset();
-        synchronized (SIGNATURES) { SIGNATURES.remove(a); }
-        try { scan(a, a.getWindow().getDecorView(), true); } catch (Throwable ignored) {}
-        try { a.getWindow().getDecorView().invalidate(); } catch (Throwable ignored) {}
+        int sig = prefSig(a);
+        synchronized (REPAINT_SIG) {
+            Integer prev = REPAINT_SIG.get(a);
+            if (prev != null && prev.intValue() == sig) return;   // 偏好没变：什么都不做
+            REPAINT_SIG.put(a, sig);
+        }
+        synchronized (PENDING) {
+            if (PENDING.containsKey(a)) return;                   // 同一帧内多次点击只跑一次
+            PENDING.put(a, Boolean.TRUE);
+        }
+        a.getWindow().getDecorView().post(new Runnable() {
+            @Override public void run() {
+                try {
+                    synchronized (PENDING) { PENDING.remove(a); }
+                    if (a.isFinishing() || a.isDestroyed()) return;
+                    GlassKit.reconfigureAll(a);      // 内部已按 themeSig 跳过无变化的叠层
+                    synchronized (SIGNATURES) { SIGNATURES.remove(a); }
+                    scan(a, a.getWindow().getDecorView(), true);
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private static int prefSig(Activity a) {
+        int h = GlassKit.mode(a);
+        h = h * 31 + UiKit.accent(a);
+        h = h * 31 + UiKit.prefs(a).getInt("radius", 1);
+        h = h * 31 + UiKit.prefs(a).getInt("text_scale", 1);
+        return h;
     }
 
     public static void resume(Activity a) {
@@ -143,7 +177,7 @@ public final class UiEngine {
         }
         // 字号档位变化时由 repaint/指纹变化触发一次，不再每 220ms 全树 setTextSize 检查
         UiKit.applyTextScale(a, root);
-        IconStamp.apply(a);
+        IconStamp.apply(a);   // 仅在指纹变化时执行，且不触发自己的布局监听
         if (!GlassKit.enabled(a)) return;
         glassWalk(root, a, new int[]{0});
     }
@@ -178,7 +212,8 @@ public final class UiEngine {
     }
 
     public static String status(Activity a) {
-        return GlassKit.summary(a) + " · 视图树监听 " + attachedCount() + " 页";
+        return GlassKit.summary(a) + " · 视图树监听 " + attachedCount() + " 页\n"
+                + GlassClock.get().status();
     }
 
     private static int attachedCount() {

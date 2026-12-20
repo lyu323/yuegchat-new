@@ -41,6 +41,11 @@ import com.yuegchat.app.core.RefreshBus;
 import com.yuegchat.app.core.XmlUi;
 
 public class HomeActivity extends BaseActivity {
+    /** 1.0.33：抽屉资料区走 MVC，由统一架构层托管生命周期 */
+    private final com.yuegchat.app.arch.mvc.ProfileController profileController =
+            new com.yuegchat.app.arch.mvc.ProfileController();
+    private String lastAvatarFingerprint = "";
+
     private static final String BG_CARD = "#131729";
     private static final String BG_DARK = "#080A14";
     private static final String CYAN = "#00D8C6";
@@ -88,6 +93,13 @@ public class HomeActivity extends BaseActivity {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
             this.hub = DataHub.get(this);
+            // MVC 接入：Controller 从 ArchRepository 取数，抽屉 TextView 作为被动 View
+            profileController.attachView(new com.yuegchat.app.arch.mvc.MvcView() {
+                @Override public void render(com.yuegchat.app.arch.mvc.MvcModel m) {
+                    applyProfileModel(m);
+                }
+            });
+            com.yuegchat.app.arch.ArchRegistry.get().bind(this, profileController);
             if (accountId != null && !accountId.isEmpty()) {
                 // 1.0.13：主界面骨架改由 res/layout/activity_home.xml 定义，
                 // Java 只注入动态页面、抽屉内容与事件绑定。
@@ -111,6 +123,9 @@ public class HomeActivity extends BaseActivity {
                 bottomBar.addView(buildCyberBottomNav());
                 drawerContainer.addView(buildDrawer());
                 this.drawerLayout.setDrawerLockMode(0);
+                // 架构层 onBind 时抽屉控件尚未建好，这里主动失效指纹做一次首帧渲染
+                profileController.invalidate();
+                loadUserInfo();
                 updateTabSelection(0);
                 try { showCrashRecoverNotice(); } catch (Throwable ignored) {}
                 try {
@@ -261,18 +276,18 @@ public class HomeActivity extends BaseActivity {
         showCyberPopup(textView);
     }
 
-    private void loadUserInfo() {
-        if (this.currentAccount == null) return;
-        com.yuegchat.app.utils.ProfileStore.Profile p =
-                com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount);
-        String name = p.name.isEmpty()
-                ? com.yuegchat.app.utils.ProfileStore.displayName(this, this.currentAccount) : p.name;
-        String sig = p.signature.isEmpty() ? "这个人很懒，什么都没写" : p.signature;
-        if (this.tvName != null) this.tvName.setText(name);
-        if (this.drawerName != null) this.drawerName.setText(name);
-        if (this.drawerAccount != null) this.drawerAccount.setText("账号: " + this.currentAccount);
-        if (this.drawerSig != null) this.drawerSig.setText(sig);
-        // 抽屉头像在 onCreate 时只建一次，资料改动后要主动刷新，否则仍是默认渐变头像
+    /** MVC View：Model 指纹未变时 Controller 根本不回调，onResume 不再整块重绘 */
+    private void applyProfileModel(com.yuegchat.app.arch.mvc.MvcModel m) {
+        if (m == null) return;
+        if (this.tvName != null) this.tvName.setText(m.name);
+        if (this.drawerName != null) this.drawerName.setText(m.name);
+        if (this.drawerAccount != null) this.drawerAccount.setText("账号: " + m.account);
+        if (this.drawerSig != null) this.drawerSig.setText(sigText(m.signature));
+        // 1.0.33：旧版每次 onResume 都 removeViewAt(1)+addView 重建头像 → 肉眼「闪一下」。
+        // 现在只有头像路径真的变化才重建一次。
+        String fp = m.account + "|" + m.avatar;
+        if (fp.equals(lastAvatarFingerprint)) return;
+        lastAvatarFingerprint = fp;
         if (drawerAvatarFrame != null && drawerAvatarFrame.getChildCount() >= 2) {
             try {
                 drawerAvatarFrame.removeViewAt(1);
@@ -285,16 +300,26 @@ public class HomeActivity extends BaseActivity {
         }
     }
 
+    private String sigText(String s) { return s == null || s.isEmpty() ? "这个人很懒，什么都没写" : s; }
+
+    private void loadUserInfo() {
+        if (this.currentAccount == null) return;
+        profileController.load(this);
+    }
+
     /** 霓虹抽屉：发光外框 / 头像光环 / 徽章轮播 / 渐变行 / 红框退出（对齐参考图） */
     private LinearLayout buildDrawer() {
         final int accent = com.yuegchat.app.core.RustCore.accent();
         final int purple = 0xFF7C4DFF;
 
         // ---- 发光外框（右侧圆角）+ 右缘霓虹光带 ----
+        // 1.0.33：抽屉曾被全局玻璃叠层覆盖成半透明，背后主页文字透出来、前景文字发灰发虚。
+        // 这里显式跳过叠层，用高不透明度的独立渐变做「实体卡片」，只保留右缘一条霓虹光带。
         LinearLayout frame = new LinearLayout(this);
         frame.setOrientation(LinearLayout.HORIZONTAL);
+        frame.setTag(R.id.glass_tag, Boolean.TRUE);
         GradientDrawable frameBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF10243E, 0xFF0A0E17, 0xFF1A1230});
+                new int[]{0xFA152A46, 0xFC0D1220, 0xFA191430});
         frameBg.setCornerRadii(new float[]{0, 0, dp(28), dp(28), dp(28), dp(28), 0, 0});
         frameBg.setStroke(dp(2), accent);
         frame.setBackground(frameBg);
@@ -314,8 +339,11 @@ public class HomeActivity extends BaseActivity {
         LinearLayout backRow = new LinearLayout(this);
         backRow.setOrientation(LinearLayout.HORIZONTAL);
         backRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        backRow.addView(Icons.view(this, Icons.BACK, 20, accent));
-        TextView back = UiKit.text(this, "返回", 15, accent);
+        backRow.setPadding(dp(12), dp(7), dp(16), dp(7));
+        backRow.setBackground(UiKit.round(accent & 0x00FFFFFF | 0x1A000000, 18, this));
+        backRow.addView(Icons.view(this, Icons.BACK, 18, accent));
+        TextView back = UiKit.text(this, "返回", 14, accent);
+        back.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         back.setPadding(dp(8), 0, 0, 0);
         backRow.addView(back);
         backRow.setOnClickListener(new View.OnClickListener() {
@@ -324,7 +352,7 @@ public class HomeActivity extends BaseActivity {
         UiKit.press(backRow);
         box.addView(backRow, new LinearLayout.LayoutParams(-2, -2));
         View topGap = new View(this);
-        box.addView(topGap, new LinearLayout.LayoutParams(-1, dp(22)));
+        box.addView(topGap, new LinearLayout.LayoutParams(-1, dp(20)));
 
         // ---- 发光头像环 + 名字 ----
         LinearLayout head = new LinearLayout(this);
@@ -356,7 +384,7 @@ public class HomeActivity extends BaseActivity {
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        this.drawerName = UiKit.text(this, "加载中...", 21, UiKit.C_FFFFFF);
+        this.drawerName = UiKit.text(this, "加载中...", 20, UiKit.TEXT);
         this.drawerName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         this.drawerName.setMaxLines(1);
         this.drawerName.setSingleLine(true);
@@ -374,7 +402,7 @@ public class HomeActivity extends BaseActivity {
         vipTag.setLayoutParams(vlp);
         nameRow.addView(vipTag);
         who.addView(nameRow);
-        TextView brand = UiKit.text(this, "YuegChat账号", 12, UiKit.TEXT_SUB);
+        TextView brand = UiKit.text(this, "YuegChat 账号", 12, UiKit.TEXT_SUB);
         brand.setPadding(0, dp(4), 0, 0);
         // 1.0.29：单行省略，避免窄抽屉里「YuegChat账 / 号」折行
         brand.setSingleLine(true);
@@ -389,29 +417,34 @@ public class HomeActivity extends BaseActivity {
         box.addView(head);
 
         // ---- 个性签名（大字）+ 编辑资料 ----
-        LinearLayout sigRow = new LinearLayout(this);
-        sigRow.setOrientation(LinearLayout.HORIZONTAL);
-        sigRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        sigRow.setPadding(0, dp(18), 0, dp(14));
-        // 1.0.29：签名改两行省略，不再把「这个人很懒，什么…」砍得只剩几个字
-        this.drawerSig = UiKit.text(this, "", 16, UiKit.C_FFFFFF);
+        // 1.0.33：签名与「编辑资料」不再挤在同一行互相压缩，层次改成
+        // 签名（两行省略）→ 账号 → 右侧编辑按钮，视觉重心更稳、点击区域更大。
+        this.drawerSig = UiKit.text(this, "", 15, UiKit.TEXT);
         this.drawerSig.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         this.drawerSig.setMaxLines(2);
         this.drawerSig.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sigRow.addView(this.drawerSig, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams sigLp = new LinearLayout.LayoutParams(-1, -2);
+        sigLp.topMargin = dp(18);
+        box.addView(this.drawerSig, sigLp);
+        this.drawerAccount = UiKit.text(this, "", 11, UiKit.TEXT_SUB);
+        this.drawerAccount.setPadding(0, dp(6), 0, 0);
+        box.addView(this.drawerAccount);
+        LinearLayout editRow = new LinearLayout(this);
+        editRow.setOrientation(LinearLayout.HORIZONTAL);
+        editRow.setGravity(android.view.Gravity.END);
+        LinearLayout.LayoutParams erLp = new LinearLayout.LayoutParams(-1, -2);
+        erLp.topMargin = dp(12); erLp.bottomMargin = dp(12);
         TextView edit = new TextView(this);
         edit.setText("编辑资料");
         edit.setTextColor(0xFF061018);
         edit.setTextSize(13f);
         edit.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        edit.setPadding(dp(16), dp(9), dp(16), dp(9));
-        edit.setBackground(UiKit.gradient(accent, 0xFF00D8C6, 16, this));
+        edit.setPadding(dp(20), dp(9), dp(20), dp(9));
+        edit.setBackground(UiKit.gradient(accent, UiKit.accentBright(this), 16, this));
         edit.setOnClickListener(new HomeActivity$$ExternalSyntheticLambda18(this));
         UiKit.press(edit);
-        sigRow.addView(edit);
-        box.addView(sigRow);
-        this.drawerAccount = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);
-        box.addView(this.drawerAccount);
+        editRow.addView(edit);
+        box.addView(editRow, erLp);
 
         View sigLine = new View(this);
         GradientDrawable sl = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -442,45 +475,32 @@ public class HomeActivity extends BaseActivity {
             blp.rightMargin = dp(6);
             badges.addView(slot, blp);
         }
-        for (int i = 0; i < 3; i++) {
-            View dot = new View(this);
-            GradientDrawable dg = new GradientDrawable();
-            dg.setShape(GradientDrawable.OVAL);
-            dg.setColor(i == 0 ? accent : 0xFF5C6684);
-            dot.setBackground(dg);
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(5), dp(5));
-            dlp.rightMargin = dp(5);
-            badges.addView(dot, dlp);
-        }
-        TextView vip = new TextView(this);
-        vip.setText("VIP会员");
-        vip.setTextColor(0xFFFFD700);
-        vip.setTextSize(12f);
-        vip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        vip.setPadding(dp(16), dp(7), dp(16), dp(7));
-        vip.setBackground(UiKit.stroke(0xFFFFD700, 1, 16, this));
-        LinearLayout.LayoutParams vpl = new LinearLayout.LayoutParams(-2, -2);
+        // 1.0.33：旧版徽章 + 分页点 + VIP 金框 + 红点 + 独立进度条挤成两行杂乱装饰，
+        // 收敛成「一行徽章 + 一条等级进度条」，去掉分页点与红点。
+        LinearLayout.LayoutParams vpl = new LinearLayout.LayoutParams(0, -2, 1f);
         vpl.leftMargin = dp(10);
+        TextView vip = new TextView(this);
+        vip.setText("VIP 会员 · Lv.6");
+        vip.setTextColor(UiKit.C_FFD700);
+        vip.setTextSize(11f);
+        vip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        vip.setGravity(android.view.Gravity.END);
         vip.setLayoutParams(vpl);
         badges.addView(vip);
-        TextView redDot = new TextView(this);
-        redDot.setText("2");
-        redDot.setTextColor(0xFFFFFFFF);
-        redDot.setTextSize(9f);
-        redDot.setGravity(android.view.Gravity.CENTER);
-        redDot.setBackground(UiKit.round(0xFFFF3C4D, 8, this));
-        LinearLayout.LayoutParams rdl = new LinearLayout.LayoutParams(dp(16), dp(16));
-        rdl.leftMargin = -dp(8);
-        redDot.setLayoutParams(rdl);
-        badges.addView(redDot);
         box.addView(badges);
 
-        View progress = new View(this);
+        LinearLayout levelRow = new LinearLayout(this);
+        levelRow.setOrientation(LinearLayout.HORIZONTAL);
+        levelRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        View track = new View(this);
         GradientDrawable pg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{accent, 0xFF00D8C6, purple});
         pg.setCornerRadius(dp(2));
-        progress.setBackground(pg);
-        box.addView(progress, new LinearLayout.LayoutParams(dp(150), dp(3)));
+        track.setBackground(pg);
+        levelRow.addView(track, new LinearLayout.LayoutParams(dp(150), dp(3)));
+        TextView lv = UiKit.text(this, " 成长值 6200 / 8000", 10, UiKit.TEXT_SUB);
+        levelRow.addView(lv);
+        box.addView(levelRow);
         View gap = new View(this);
         box.addView(gap, new LinearLayout.LayoutParams(-1, dp(12)));
 

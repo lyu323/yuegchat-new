@@ -79,6 +79,6 @@ public class QRLoginActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-QRLoginActivity, reason: not valid java name */
     public /* synthetic */ void m101lambda$onCreate$0$comyuegchatappactivitiesQRLoginActivity(View view) {
-        com.yuegchat.app.core.Router.start(QRLoginActivity.this, new Intent(this, (Class<?>) ScanQRActivity.class));
+        com.yuegchat.app.core.Router.start(QRLoginActivity.this, new Intent(this, (Class<?>) CameraScanActivity.class));
     }
 }

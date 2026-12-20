@@ -53,10 +53,9 @@ public class GroupCenterActivity extends BaseActivity {
         gap();
         box.addView(UiKit.iconRow(this, "扫群邀请码", "扫描 yuegchat://group 邀请码直接加入", "扫码",
                 new View.OnClickListener() { @Override public void onClick(View v) {
-                    android.content.Intent i = new android.content.Intent(GroupCenterActivity.this,
-                            com.yuegchat.app.activities.ScanQRActivity.class);
-                    i.putExtra("auto_scan", true);
-                    com.yuegchat.app.core.Router.start(GroupCenterActivity.this, i);
+                    com.yuegchat.app.core.Router.start(GroupCenterActivity.this,
+                            new android.content.Intent(GroupCenterActivity.this,
+                                    com.yuegchat.app.activities.CameraScanActivity.class));
                 } }));
         gap();
         box.addView(UiKit.iconRow(this, "添加好友", "好友是建群时的可选成员", "打开",

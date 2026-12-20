@@ -20,13 +20,18 @@ import java.io.File;
 import com.yuegchat.app.core.BaseActivity;
 
 /** 设置中心：外观、功能入口、诊断信息。全中文，纯本地，不联网。 */
-public class SettingsActivity extends BaseActivity {
+public class SettingsActivity extends BaseActivity implements com.yuegchat.app.arch.mvp.SettingsContract.View {
 
     private LinearLayout box;
+    private final com.yuegchat.app.arch.mvp.SettingsPresenter presenter =
+            new com.yuegchat.app.arch.mvp.SettingsPresenter();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 1.0.33：设置中心改用 MVP，View 只渲染，偏好决策全在 Presenter
+        presenter.attach(this);
+        com.yuegchat.app.arch.ArchRegistry.get().bind(this, presenter);
         try {
             UiKit.applyImmersive(this);
             buildUi();
@@ -66,76 +71,36 @@ public class SettingsActivity extends BaseActivity {
         box.addView(UiKit.section(this, "外观"));
         box.addView(UiKit.iconRow(this, "界面字号", "影响所有页面的文字大小", scaleName(),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        int cur = UiKit.prefs(SettingsActivity.this).getInt("text_scale", 1);
-                        UiKit.prefs(SettingsActivity.this).edit().putInt("text_scale", (cur + 1) % 4).apply();
-                        setRowValue(v, scaleName());
-                        UiKit.toast(SettingsActivity.this, "已切换为「" + scaleName() + "」");
-                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
-                    }
+                    @Override public void onClick(View v) { presenter.cycleTextScale(); }
                 }));
         box.addView(UiKit.iconRow(this, "主题强调色", "主色与渐变、选中态统一换色", UiKit.accentName(this),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        int cur = UiKit.prefs(SettingsActivity.this).getInt("accent", 0);
-                        UiKit.prefs(SettingsActivity.this).edit().putInt("accent", (cur + 1) % UiKit.ACCENT_COUNT).apply();
-                        UiKit.applyTheme(SettingsActivity.this);
-                        setRowValue(v, UiKit.accentName(SettingsActivity.this));
-                        UiKit.toast(SettingsActivity.this, "已切换为「" + UiKit.accentName(SettingsActivity.this) + "」");
-                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
-                    }
+                    @Override public void onClick(View v) { presenter.cycleAccent(); }
                 }));
         box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.LIQUID,
                 "玻璃与特效主题", "经典霓虹 / 毛玻璃 / 液态动态玻璃 / 动态特效",
                 com.yuegchat.app.ui.GlassKit.modeName(this),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        com.yuegchat.app.ui.GlassKit.cycle(SettingsActivity.this);
-                        // 1.0.27：不 recreate，直接对整棵视图树重新叠加 → 全局即时生效
-                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
-                        setRowValue(v, com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this));
-                        UiKit.toast(SettingsActivity.this,
-                                "已切换为「" + com.yuegchat.app.ui.GlassKit.modeName(SettingsActivity.this)
-                                + "」· 全局叠层 " + com.yuegchat.app.ui.GlassKit.overlayCount() + " 处");
-                    }
+                    @Override public void onClick(View v) { presenter.cycleGlass(); }
                 }));
         box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.SPARKLE,
                 "重绘全部外观", "立即对当前页面整棵视图树重新应用主题、图标与玻璃叠层",
                 com.yuegchat.app.ui.GlassKit.overlayCount() + " 处",
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
-                        setRowValue(v, com.yuegchat.app.ui.GlassKit.overlayCount() + " 处");
-                        UiKit.toast(SettingsActivity.this,
-                                "已全局重绘 " + com.yuegchat.app.ui.GlassKit.overlayCount() + " 处玻璃叠层");
-                    }
+                    @Override public void onClick(View v) { presenter.repaintAll(); }
                 }));
         addGap();
         box.addView(UiKit.iconRow(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        int cur = UiKit.prefs(SettingsActivity.this).getInt("radius", 1);
-                        UiKit.prefs(SettingsActivity.this).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).apply();
-                        setRowValue(v, UiKit.radiusName(SettingsActivity.this));
-                        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
-                    }
+                    @Override public void onClick(View v) { presenter.cycleRadius(); }
                 }));
         box.addView(UiKit.iconRow(this, "界面动效", "开屏与切换动画", boolName(UiKit.animation(this)),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        boolean b = !UiKit.animation(SettingsActivity.this);
-                        UiKit.prefs(SettingsActivity.this).edit().putBoolean("animation", b).apply();
-                        setRowValue(v, boolName(b));
-                    }
+                    @Override public void onClick(View v) { presenter.toggleAnimation(); }
                 }));
         box.addView(UiKit.iconRow(this, "沉浸式状态栏", "统一状态栏与导航栏配色", boolName(UiKit.immersive(this)),
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        boolean b = !UiKit.immersive(SettingsActivity.this);
-                        UiKit.prefs(SettingsActivity.this).edit().putBoolean("immersive", b).apply();
-                        setRowValue(v, boolName(b));
-                        UiKit.applyImmersive(SettingsActivity.this);
-                    }
+                    @Override public void onClick(View v) { presenter.toggleImmersive(); }
                 }));
 
         // 功能入口：终端 / Shizuku / 插件已移除，保留二维码中心作为唯一快捷跳转
@@ -197,8 +162,44 @@ public class SettingsActivity extends BaseActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(this, 24);
         box.addView(back, lp);
-
+        tagRows();
     }
+
+    /** 给每个设置行的值 TextView 打上语义 tag，供 MVP Presenter 精准回推行值 */
+    private void tagRows() {
+        String[] keys = {"text_scale", "accent", "glass", "overlay", "radius", "animation", "immersive"};
+        String[] titles = {"界面字号", "主题强调色", "玻璃与特效主题", "重绘全部外观",
+                "卡片圆角风格", "界面动效", "沉浸式状态栏"};
+        try {
+            for (int i = 0; i < box.getChildCount(); i++) {
+                View row = box.getChildAt(i);
+                if (!(row instanceof LinearLayout)) continue;
+                View val = row.findViewWithTag("row_value");
+                View tt = row.findViewById(com.yuegchat.app.R.id.row_title);
+                if (val == null || !(tt instanceof TextView)) continue;
+                String title = ((TextView) tt).getText().toString();
+                for (int k = 0; k < titles.length; k++) {
+                    if (titles[k].equals(title)) { val.setTag("row_value_" + keys[k]); break; }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** MVP View 实现：只更新行值 / 触发重绘 / 弹提示，不做任何偏好决策 */
+    @Override public void onPrefChanged(String key, String display) {
+        if (key == null || display == null) return;
+        // Presenter 不持有 View 引用，行值更新统一通过根视图按 tag 定位
+        try {
+            View tv = box == null ? null : box.findViewWithTag("row_value_" + key);
+            if (tv instanceof TextView) ((TextView) tv).setText(display);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override public void onRepaintNeeded() {
+        com.yuegchat.app.core.UiEngine.repaint(SettingsActivity.this);
+    }
+
+    @Override public void onMessage(String text) { UiKit.toast(SettingsActivity.this, text); }
 
     private void addGap() {
         View v = new View(this);

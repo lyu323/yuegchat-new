@@ -6,7 +6,6 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import com.yuegchat.app.ui.UiKit;
@@ -34,23 +33,18 @@ public final class IconStamp {
     /** 主题切换后强制重新着色所有已处理 TextView */
     public static void reset() { synchronized (DONE) { DONE.clear(); } }
 
-    /** 在 Activity 首帧与每次布局变化后执行 */
+    /**
+     * 1.0.33：旧版自己注册了一个从不移除的 OnGlobalLayoutListener。
+     * 每次 stamp() 里 tv.setText(rest) 都会触发 requestLayout → OnGlobalLayout →
+     * 又全树 scan → 与 UiEngine 的回调、玻璃叠层 invalidate 叠成正反馈，
+     * 点按钮/滑动时就是持续「闪一下」。现在外观调度统一收敛到 UiEngine（唯一入口），
+     * 这里只保留页面主动调用的 apply()，不再监听布局。
+     */
     private static final WeakHashMap<Activity, Boolean> WATCHED = new WeakHashMap<Activity, Boolean>();
 
     public static void watch(final Activity a) {
         if (a == null) return;
-        synchronized (WATCHED) {
-            if (WATCHED.containsKey(a)) return;
-            WATCHED.put(a, Boolean.TRUE);
-        }
         final View root = a.getWindow().getDecorView();
-        final ViewTreeObserver obs = root.getViewTreeObserver();
-        if (!obs.isAlive()) return;
-        obs.addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override public void onGlobalLayout() {
-                try { scan(root, a, new int[]{0}); } catch (Throwable t) { AppLog.e("IconStamp", t); }
-            }
-        });
         root.post(new Runnable() { @Override public void run() {
             try { scan(root, a, new int[]{0}); } catch (Throwable t) { AppLog.e("IconStamp", t); }
         }});
@@ -133,6 +127,7 @@ public final class IconStamp {
         Drawable d = new BitmapDrawable(a.getResources(), Icons.bitmap(icon, color, px));
         d.setBounds(0, 0, px, px);
         try {
+            DONE.put(tv, rest);   // 先登记处理后的文本，setText 触发的布局回调不会二次 stamp
             tv.setText(rest);
             tv.setCompoundDrawables(d, null, null, null);
             tv.setCompoundDrawablePadding(UiKit.dp(a, rest.isEmpty() ? 0 : 10));

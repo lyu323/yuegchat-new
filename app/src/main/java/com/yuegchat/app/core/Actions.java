@@ -86,8 +86,9 @@ public final class Actions {
                     break;
                 }
                 case SCAN: {
-                    Bundle b = new Bundle(); b.putBoolean("auto_scan", true);
-                    Router.go(a, "scan", b); break;
+                    // 1.0.33：直接开相机扫码页；旧版先落 ScanQRActivity 再 auto_scan 跳一次，
+                    // 用户看到的就是「一打开扫码先闪出图二那个中转页」。
+                    Router.go(a, "scan"); break;
                 }
                 case SEND_FILE: Router.go(a, "file"); break;
                 case PAY: Router.go(a, "pay"); break;

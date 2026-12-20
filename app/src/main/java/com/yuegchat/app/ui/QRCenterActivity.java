@@ -416,9 +416,41 @@ public class QRCenterActivity extends BaseActivity {
     }
 
     private void openScan(boolean gallery) {
-        android.content.Intent i = new android.content.Intent(this, ScanQRActivity.class);
-        i.putExtra(gallery ? "pick_gallery" : "auto_scan", true);
-        Router.start(this, i);
+        // 1.0.33：不再先跳「启动扫码」中转页
+        if (!gallery) {
+            Router.start(this, new android.content.Intent(this,
+                    com.yuegchat.app.activities.CameraScanActivity.class));
+            return;
+        }
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            startActivityForResult(android.content.Intent.createChooser(i, "选择二维码图片"), 9101);
+        } catch (Throwable t) { UiKit.toast(this, "无法打开相册"); }
+    }
+
+    /** 相册识别结果：本页内解码并统一交给 QRIntent，不再整页跳转 */
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 9101 || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            java.io.InputStream probe = getContentResolver().openInputStream(data.getData());
+            android.graphics.BitmapFactory.decodeStream(probe, null, o);
+            if (probe != null) probe.close();
+            int sample = 1;
+            while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) sample *= 2;
+            android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in, null, o2);
+            if (in != null) in.close();
+            String out = bmp == null ? null : QRCodeGenerator.decode(bmp);
+            if (bmp != null) bmp.recycle();
+            if (out == null || out.isEmpty()) UiKit.toast(this, "图片里没有识别到二维码");
+            else show("相册识别结果", out);
+        } catch (Throwable t) { UiKit.toast(this, "读取图片失败"); }
     }
 
     private void shareContent() {

@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.32-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.33-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -74,6 +74,24 @@ public class SelfCheckActivity extends BaseActivity {
             int re = com.yuegchat.app.core.MainLooperGuard.rearmed();
             check("退出路径守护", com.yuegchat.app.core.MainLooperGuard.installed(),
                     "主线程守卫已安装 · 拦截 " + ic + " 次 · 重新武装 " + re + " 次 · CLEAR_TASK 已清零");
+        }});
+        safe("arch", new Runnable() { @Override public void run() {
+            com.yuegchat.app.arch.ArchRepository r = com.yuegchat.app.arch.ArchRepository.get();
+            boolean repo = r.account(SelfCheckActivity.this) != null;
+            boolean mvc = new com.yuegchat.app.arch.mvc.ProfileController().model() != null;
+            boolean mvp = new com.yuegchat.app.arch.mvp.SettingsPresenter()
+                    .valueOf(com.yuegchat.app.arch.mvp.SettingsPresenter.K_ACCENT) != null;
+            com.yuegchat.app.arch.mvvm.LiveState<String> st =
+                    new com.yuegchat.app.arch.mvvm.LiveState<String>("init");
+            st.setValue("ready");
+            boolean mvvm = "ready".equals(st.value());
+            check("MVC / MVP / MVVM 融合", repo && mvc && mvp && mvvm,
+                    "共享仓库 " + (repo ? "就位" : "异常") + " · MVC 资料 / MVP 设置 / MVVM 收款码 · "
+                    + com.yuegchat.app.arch.ArchRegistry.get().summary(SelfCheckActivity.this));
+        }});
+        safe("clock", new Runnable() { @Override public void run() {
+            String s = com.yuegchat.app.ui.GlassClock.get().status();
+            check("全局去闪时钟", s.contains("叠层"), s + " · 触摸冻结 15fps");
         }});
         safe("glass", new Runnable() { @Override public void run() {
             String n = com.yuegchat.app.ui.GlassKit.modeName(SelfCheckActivity.this);

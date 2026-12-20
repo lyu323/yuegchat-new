@@ -22,12 +22,18 @@ public class PayCodeActivity extends BaseActivity {
 
     private LinearLayout qrBox;
     private TextView caption, contentView;
-    private String account, current = "";
+    private String account = "";
+    private ImageView qrImage;
+    private String lastCode = "";
+    private final com.yuegchat.app.arch.mvvm.PayCodeViewModel vm =
+            new com.yuegchat.app.arch.mvvm.PayCodeViewModel();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         account = SessionManager.getInstance(this).getAccountId();
+        // 1.0.33：收付款页改用 MVVM，View 只观察状态，生成逻辑收敛到 ViewModel
+        com.yuegchat.app.arch.ArchRegistry.get().bind(this, vm);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         LinearLayout box = new LinearLayout(this);
@@ -66,7 +72,7 @@ public class PayCodeActivity extends BaseActivity {
         box.addView(card);
 
         TextView copy = UiKit.primaryButton(this, "复制收款码内容", new View.OnClickListener() {
-            @Override public void onClick(View v) { UiKit.copy(PayCodeActivity.this, "收款码", current); }
+            @Override public void onClick(View v) { UiKit.copy(PayCodeActivity.this, "收款码", vm.currentCode()); }
         });
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = UiKit.dp(this, 10);
@@ -82,7 +88,13 @@ public class PayCodeActivity extends BaseActivity {
         nlp.topMargin = UiKit.dp(this, 14);
         box.addView(note, nlp);
 
-        show("0", "收款");
+        // 观察三个状态：码内容变化才重建图片，标题/内容仅 setText，避免整块重绘闪一下
+        vm.code.observe(this, new com.yuegchat.app.arch.mvvm.LiveState.Observer<String>() {
+            @Override public void onChanged(String value) { renderCode(value); }
+        });
+        vm.caption.observe(this, new com.yuegchat.app.arch.mvvm.LiveState.Observer<String>() {
+            @Override public void onChanged(String value) { if (caption != null) caption.setText(value); }
+        });
     }
 
     private void ask() {
@@ -103,31 +115,33 @@ public class PayCodeActivity extends BaseActivity {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         String a = amount.getText().toString().trim();
                         String n = note.getText().toString().trim().replaceAll("[:\\n]", " ");
-                        show(a.isEmpty() ? "0" : a, n.isEmpty() ? "收款" : n);
+                        vm.generate(a.isEmpty() ? "0" : a, n.isEmpty() ? "收款" : n);
                         UiKit.toast(PayCodeActivity.this, "已生成（不结算）");
                     }
                 }).setNegativeButton("取消", null).show();
     }
 
-    private void show(String amount, String note) {
-        long fen = WalletStore.parseYuan(amount);
-        current = fen > 0 ? WalletStore.payCode2(account, fen, note)
-                : WalletStore.payCode2(account, 0, note);
-        qrBox.removeAllViews();
+    /** 复用 ImageView，只在新码内容到来时换 bitmap；不再 removeAllViews 整块重建 */
+    private void renderCode(String code) {
+        if (code == null) code = "";
+        lastCode = code;
+        if (contentView != null) contentView.setText(code);
         try {
             int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
-            Bitmap bmp = QRCodeGenerator.generateQRCode(current, size);
-            ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
-            iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
-            iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
-            qrBox.addView(iv);
+            Bitmap bmp = QRCodeGenerator.generateQRCode(code, size);
+            if (qrImage == null) {
+                qrImage = new ImageView(this);
+                qrImage.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
+                qrImage.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
+                qrBox.addView(qrImage);
+            }
+            qrImage.setImageBitmap(bmp);
         } catch (Throwable t) {
-            qrBox.addView(UiKit.text(this, "生成失败：" + t, 12, UiKit.DANGER));
+            if (qrBox != null) {
+                qrBox.removeAllViews(); qrImage = null;
+                qrBox.addView(UiKit.text(this, "生成失败：" + t, 12, UiKit.DANGER));
+            }
         }
-        caption.setText(ProfileStore.displayName(this, account) + " 收款 ¥" + amount + " · " + note
-                + "\n· 签名码 · 10 分钟内有效");
-        contentView.setText(current);
     }
 
 }

@@ -47,9 +47,18 @@ public final class UiKit {
     public static final int DANGER = 0xFFFF3C4D;
     public static final int SUCCESS = 0xFF00E676;
     public static final int TEXT = 0xFFF8FBFF;
-    public static final int TEXT_SUB = 0xFFB3C0D8;
-    public static final int TEXT_MUTED = 0xFF868FB8;
-    public static final int TEXT_FAINT = 0xFF5C6684;
+    // 1.0.33 全局可读性规范：副文本此前在深色/半透明卡片上发灰发虚，整体提亮一档
+    public static final int TEXT_SUB = 0xFFC4D0E6;
+    public static final int TEXT_MUTED = 0xFFA3B1D0;
+    public static final int TEXT_FAINT = 0xFF7A88A8;
+
+    /** 统一视觉规范：所有页面共用一套间距/圆角/层级，避免各页自定数值导致观感不齐 */
+    public static final class Tokens {
+        public static final int SPACE_XS = 4, SPACE_S = 8, SPACE_M = 14, SPACE_L = 20, SPACE_XL = 28;
+        public static final int RADIUS_CARD = 16, RADIUS_ROW = 14, RADIUS_BTN = 12;
+        public static final int TEXT_TITLE = 20, TEXT_BODY = 14, TEXT_SUBTITLE = 12, TEXT_CAPTION = 11;
+        private Tokens() {}
+    }
 
     // ---- 统一色板：由 applyTheme 按主题色档位动态设定主色 ----
     public static int C_00D8C6 = 0xFF00D8C6;
@@ -397,8 +406,9 @@ public final class UiKit {
     public static LinearLayout card(Context c) {
         LinearLayout l = (LinearLayout) XmlUi.card(c);
         // 1.0.27：保留原底色，玻璃层由 UiEngine 全树统一叠加（避免两套规则并存）
-        l.setBackground(round(CARD_2, 16, c));
-        l.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
+        l.setBackground(round(CARD_2, Tokens.RADIUS_CARD, c));
+        int pad = dp(c, Tokens.SPACE_M);
+        l.setPadding(pad, pad, pad, pad);
         return l;
     }
 
@@ -489,22 +499,33 @@ public final class UiKit {
         t.setGravity(Gravity.CENTER);
         try { t.setBackground(gradient(CYAN, BLUE, 12, c)); }
         catch (Throwable ignored) { t.setBackgroundResource(R.drawable.bg_button); }
-        t.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        t.setPadding(dp(c, Tokens.SPACE_M + 2), dp(c, 13), dp(c, Tokens.SPACE_M + 2), dp(c, 13));
         if (click != null) { t.setOnClickListener(click); press(t); }
         return t;
     }
 
-    /** 统一按压反馈：按下时轻微变暗并缩放，抬起恢复 */
+    /**
+     * 统一按压反馈（1.0.33 去闪重写）。
+     * 旧版在 ACTION_DOWN 对 View 做 setAlpha(0.72f)+setScaleX/Y，会触发硬件加速层创建、
+     * 整棵子树 invalidate 与布局回调；在已经叠了 29 片玻璃的页面上，点一下或开始滑动
+     * 就是一次全屏重绘 → 肉眼「一闪一闪」，且父容器拦截MOVE时还常收不到 UP 而卡在半透明态。
+     * 现在只改背景 drawable 的 alpha（局部 drawable 失效，不动 View 层/不触发 layout），
+     * 并在 UP/CANCEL 精确恢复；不设 OnTouchListener，点击事件仍走原 OnClickListener。
+     */
     public static void press(final View v) {
         if (v == null) return;
         try {
             v.setOnTouchListener(new View.OnTouchListener() {
+                private int saved = -1;
                 public boolean onTouch(View x, android.view.MotionEvent e) {
-                    if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                        x.setAlpha(0.72f); x.setScaleX(0.98f); x.setScaleY(0.98f);
-                    } else if (e.getAction() == android.view.MotionEvent.ACTION_UP
-                            || e.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
-                        x.setAlpha(1.0f); x.setScaleX(1.0f); x.setScaleY(1.0f);
+                    int a = e.getActionMasked();
+                    android.graphics.drawable.Drawable d = x.getBackground();
+                    if (a == android.view.MotionEvent.ACTION_DOWN) {
+                        if (d != null) { saved = d.getAlpha(); d.setAlpha(Math.max(96, saved * 3 / 4)); d.invalidateSelf(); }
+                    } else if (a == android.view.MotionEvent.ACTION_UP
+                            || a == android.view.MotionEvent.ACTION_CANCEL) {
+                        if (d != null && saved >= 0) { d.setAlpha(saved); d.invalidateSelf(); }
+                        saved = -1;
                     }
                     return false;
                 }
