@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.43";
+    public static final String VERSION = "YEC/1.0.44";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -229,11 +229,12 @@ public final class Yec {
         r.ok("SAS 短认证串", sas.length() == 6 && sas.matches("[0-9]{6}"));
 
         try {
-            String v = YecCipher.vaultSeal("DEVICE-MASTER", "钱包快照机密数据");
-            r.ok("YEC 保管库往返", "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v)));
+            final String vaultKey = "YEC-SELFTEST-VAULT-" + Long.toHexString(seed);
+            String v = YecCipher.vaultSeal(vaultKey, "钱包快照机密数据");
+            r.ok("YEC 保管库往返", "钱包快照机密数据".equals(YecCipher.vaultOpen(vaultKey, v)));
             r.ok("保管库离线持久读取",
-                    "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v))
-                    && "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v)));
+                    "钱包快照机密数据".equals(YecCipher.vaultOpen(vaultKey, v))
+                    && "钱包快照机密数据".equals(YecCipher.vaultOpen(vaultKey, v)));
             r.ok("保管库前缀隔离", v.startsWith(YecCipher.VAULT_PREFIX) && !v.startsWith(YecCipher.PREFIX));
         } catch (Throwable t) { r.ok("YEC 保管库往返", false); r.ok("保管库离线持久读取", false); r.ok("保管库前缀隔离", false); }
     }
@@ -261,7 +262,7 @@ public final class Yec {
                     && "secure.local".equals(YecTopic.SECURE_LOCAL.key);
         }});
 
-        final String mk = "YEC-SELFTEST-DEVICE-MASTER";
+        final String mk = "YEC-ARCH-ID-" + Long.toHexString(seed);
         final String accA = "ygSELFTESTACCA", accB = "ygSELFTESTACCB";
         try {
             String id = YecCrypto.identitySeal(mk, accA, "设备A资料");
@@ -333,7 +334,7 @@ public final class Yec {
         } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
         ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
             return YecRuntime.get().ready()
-                    && YecRuntime.get().installedCount() >= 12
+                    && YecRuntime.get().installedCount() >= 13
                     && YecMetrics.get().installFailuresThisRun() == 0;
         }});
         ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
@@ -356,7 +357,7 @@ public final class Yec {
             return YecCrypto.nearSeqStatus().contains("身份水位");
         }});
         ok(r, "统一发送状态机与 ACK 回写", new Check() { @Override public boolean run() {
-            return YecSend.selfTest() && YecRuntime.get().installedCount() >= 12;
+            return YecSend.selfTest() && YecRuntime.get().installedCount() >= 13;
         }});
         ok(r, "媒体分块 MAC 与传输契约", new Check() { @Override public boolean run() {
             return YecCrypto.chunkMacSelfTest()
@@ -367,6 +368,22 @@ public final class Yec {
             return YecTopic.duplicateCheck().isEmpty()
                     && YecTopic.SEND_MEDIA.key.equals("send.media")
                     && YecTopic.lookup("send.media") == YecTopic.SEND_MEDIA;
+        }});
+        ok(r, "设备主密钥 Keystore 保管与拒绝降级", new Check() { @Override public boolean run() {
+            return YecKeyVault.selfTest() && YecKeyVault.status().contains("RSA-2048")
+                    && com.yuegchat.app.utils.CryptoUtils.getMasterKey().length() >= 40
+                    && YecRuntime.get().installedCount() >= 13;
+        }});
+        ok(r, "Rust 安全原语降级可观测", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.core.RustCore.loadStatus().contains("RustCore")
+                    && com.yuegchat.app.core.RustCore.available()
+                    && YecMetrics.get().rustCryptoFallbacksCount() >= 0;
+        }});
+        ok(r, "强制信封与离线队列密文", new Check() { @Override public boolean run() {
+            return YecIm.get().requireEncrypted()
+                    && !YecIm.isYecEnvelope("YECF1:明文元数据")
+                    && YecIm.isProtocolEnvelope("YGE1:{\"v\":1,\"type\":\"msg\",\"payload\":\"x\"}")
+                    && !YecIm.isProtocolEnvelope("YGE1:not-json");
         }});
         ok(r, "总线宿主生命周期契约", new Check() { @Override public boolean run() {
             return java.util.Arrays.asList(com.yuegchat.app.core.BaseActivity.class.getInterfaces())

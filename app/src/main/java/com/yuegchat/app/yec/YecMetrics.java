@@ -11,7 +11,8 @@ public final class YecMetrics {
             installFailures = 0, silentCatches = 0, productionChecks = 0, productionFailures = 0,
             mediaImported = 0, mediaRejected = 0,
             transferPushed = 0, transferPulled = 0, transferFailed = 0,
-            sendSubmitted = 0, sendDelivered = 0, sendFailed = 0;
+            sendSubmitted = 0, sendDelivered = 0, sendFailed = 0,
+            keyVaultFailures = 0, rustLoadFailures = 0, rustCryptoFallbacks = 0;
     private volatile SharedPreferences sp;
     /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
     private volatile long installFailuresThisRun = 0;
@@ -35,6 +36,9 @@ public final class YecMetrics {
             sendSubmitted = p.getLong("sendSubmitted", 0L);
             sendDelivered = p.getLong("sendDelivered", 0L);
             sendFailed = p.getLong("sendFailed", 0L);
+            keyVaultFailures = p.getLong("keyVaultFailures", 0L);
+            rustLoadFailures = p.getLong("rustLoadFailures", 0L);
+            rustCryptoFallbacks = p.getLong("rustCryptoFallbacks", 0L);
         } catch (Throwable ignored) {}
     }
 
@@ -52,6 +56,9 @@ public final class YecMetrics {
                 .putLong("sendSubmitted", sendSubmitted)
                 .putLong("sendDelivered", sendDelivered)
                 .putLong("sendFailed", sendFailed)
+                .putLong("keyVaultFailures", keyVaultFailures)
+                .putLong("rustLoadFailures", rustLoadFailures)
+                .putLong("rustCryptoFallbacks", rustCryptoFallbacks)
                 .putLong("lastIsolated", isolated).apply(); }
         catch (Throwable ignored) {}
     }
@@ -71,6 +78,14 @@ public final class YecMetrics {
     public void sendFailed() { sendFailed++; flush(); }
     public long transferPushedCount() { return transferPushed; }
     public long sendSubmittedCount() { return sendSubmitted; }
+
+    /** 1.0.44：密钥保管失败 / Rust 安全原语降级，必须可观测（P0 禁止静默降级） */
+    public void keyVaultFailure() { keyVaultFailures++; flush(); }
+    public void rustLoadFailure() { rustLoadFailures++; flush(); }
+    public void rustCryptoFallback() { rustCryptoFallbacks++; }
+    public long keyVaultFailuresCount() { return keyVaultFailures; }
+    public long rustLoadFailuresCount() { return rustLoadFailures; }
+    public long rustCryptoFallbacksCount() { return rustCryptoFallbacks; }
 
     /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
     public void productionResult(boolean ok) {
@@ -97,7 +112,11 @@ public final class YecMetrics {
                 + " · 媒体 " + mediaImported + " / 拒绝 " + mediaRejected
                 + " · 传输 " + transferPushed + "/" + transferPulled + " 失败 " + transferFailed
                 + " · 发送 " + sendSubmitted + " / 送达 " + sendDelivered
-                + " / 失败 " + sendFailed + " · " + persisted();
+                + " / 失败 " + sendFailed
+                + " · 密钥库失败 " + keyVaultFailures
+                + " · Rust 加载失败 " + rustLoadFailures
+                + " / 密码学兜底 " + rustCryptoFallbacks
+                + " · " + persisted();
     }
     public long events() { return events; }
     public long exitsPrevented() { return exitsPrevented; }

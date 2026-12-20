@@ -56,10 +56,15 @@ public final class YecRuntime {
         init("YecSend", new Runnable() { @Override public void run() {
             YecSend.init(app);
         } });
+        // 1.0.44：设备主密钥 Keystore 保管作为第 13 组件，最早载入并验证可读
+        init("YecKeyVault", new Runnable() { @Override public void run() {
+            if (YecKeyVault.master(app).isEmpty())
+                throw new IllegalStateException("设备主密钥不可用");
+        } });
         // 全部组件成功后才标记就绪（与"是否跑过自检"解耦，评审 P0-3）
-        if (installed >= 12 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
+        if (installed >= 13 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
         try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
-                + installed + "/12 组件 · ready=" + ready); } catch (Throwable ignored) {}
+                + installed + "/13 组件 · ready=" + ready); } catch (Throwable ignored) {}
         // 1.0.40：生产环境轻量自检放后台线程，不阻塞主线程；失败写日志 + 埋点
         try {
             new Thread(new Runnable() { @Override public void run() {
@@ -76,12 +81,14 @@ public final class YecRuntime {
         try {
             return YecConstants.consistent()
                     && YecTopic.duplicateCheck().isEmpty()
-                    && installed >= 12
+                    && installed >= 13
                     && YecReplayWindow.get().status().contains("持久化已启用")
                     && YecCrypto.nearSeqStatus().contains("持久化已启用")
                     && YecMetrics.get().installFailuresThisRun() == 0
                     && YecMedia.selfTest() && YecSend.selfTest()
-                    && com.yuegchat.app.net.YecTransfer.selfTest();
+                    && com.yuegchat.app.net.YecTransfer.selfTest()
+                    && YecKeyVault.selfTest() && YecKeyVault.available()
+                    && com.yuegchat.app.core.RustCore.available();
         } catch (Throwable t) { guarded("YecRuntime.productionCheck", t); return false; }
     }
 
@@ -131,6 +138,9 @@ public final class YecRuntime {
         appendPart(b, "YecSend", new Part() { @Override public String get() { return YecSend.status(); } }, "\n");
         appendPart(b, "YecTransfer", new Part() { @Override public String get() {
             return com.yuegchat.app.net.YecTransfer.status(); } }, "\n");
+        appendPart(b, "YecKeyVault", new Part() { @Override public String get() {
+            return YecKeyVault.status() + " · "
+                    + com.yuegchat.app.core.RustCore.loadStatus(); } }, "\n");
         appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().auditTrail(); } }, "\n");
         return b.toString();
     }
@@ -149,6 +159,9 @@ public final class YecRuntime {
         appendPart(b, "YecSend", new Part() { @Override public String get() { return YecSend.status(); } }, "\n");
         appendPart(b, "YecTransfer", new Part() { @Override public String get() {
             return com.yuegchat.app.net.YecTransfer.status(); } }, "\n");
+        appendPart(b, "YecKeyVault", new Part() { @Override public String get() {
+            return YecKeyVault.status() + " · "
+                    + com.yuegchat.app.core.RustCore.loadStatus(); } }, "\n");
         appendPart(b, "YecGuard", new Part() { @Override public String get() { return YecGuard.get().status(); } }, "\n");
         return b.toString();
     }

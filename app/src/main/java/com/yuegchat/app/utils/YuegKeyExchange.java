@@ -44,7 +44,9 @@ public final class YuegKeyExchange {
         StringBuilder h = new StringBuilder(64);
         for (byte x : b) h.append(String.format("%02x", x & 0xff));
         String hex = h.toString();
-        try { sealed = CryptoUtils.encrypt(hex); } catch (Throwable t) { sealed = hex; }
+        // 1.0.44：加密失败绝不把 32 字节私钥明文写进 SP（P0「明文 SP 存储」）
+        try { sealed = CryptoUtils.encrypt(hex); } catch (Throwable t) { return ""; }
+        if (sealed == null || !sealed.startsWith(CryptoUtils.PREFIX)) return "";
         prefs(c).edit().putString(K_SK, sealed).commit();
         return hex;
     }
@@ -78,15 +80,24 @@ public final class YuegKeyExchange {
         }
         r.peer = a[1];
         if (r.peer.equals(me)) { r.error = "不能与自己协商"; return r; }
-        String shared = RustCore.x25519Shared(secretHex(c), a[2]);
+        String sk = secretHex(c);
+        if (sk.length() != 64) { r.error = "本机私钥不可用（拒绝明文降级）"; return r; }
+        String shared = RustCore.x25519Shared(sk, a[2]);
         if (shared.length() != 64) { r.error = "Rust 核心不可用或未加载"; return r; }
         try {
             byte[] salt = RustCore.canonical(me, r.peer).getBytes("UTF-8");
             byte[] k = CryptoUtils.deriveKey(shared, salt, INFO);
             r.sessionKey = Base64.encodeToString(k, Base64.URL_SAFE | Base64.NO_WRAP);
             r.fingerprint = SecureSession.fingerprint(r.sessionKey);
-            // 1.0.35：SAS 与指纹统一由 YEC 身份体系给出，全工程口径一致
-            r.sas = com.yuegchat.app.yec.YecCipher.sas(shared + "|" + RustCore.canonical(me, r.peer));
+            // 1.0.44（阶段 3「SAS 绑定对端身份密钥指纹」）：
+            // 绑定双方**交换公钥**的指纹（两端都能从报文算出、与设备私有主密钥无关），
+            // 换公钥即换 SAS，人工比对可发现中间人替换。
+            String pkMe = publicHex(c), pkPeer = a[2];
+            String fpMe = com.yuegchat.app.yec.YecCipher.fingerprint(pkMe);
+            String fpPeer = com.yuegchat.app.yec.YecCipher.fingerprint(pkPeer);
+            r.sas = com.yuegchat.app.yec.YecCipher.sas(shared + "|"
+                    + RustCore.canonical(me, r.peer) + "|" + fpMe + "|" + fpPeer
+                    + "|" + RustCore.canonical(pkMe, pkPeer));
             // 与手工导入同一存储口径：会话密钥由设备主密钥加密落盘
             SecureSession.importKeyEx(c, r.peer, r.sessionKey);
         } catch (Throwable t) { r.error = "派生会话密钥失败"; }

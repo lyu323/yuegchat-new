@@ -12,6 +12,7 @@
  6. 1.0.41：玻璃/动态主题文件与资源彻底删除、退出路径误用清零、聊天差异刷新与焦点恢复就位
  7. 1.0.42：媒体管线接入、FileProvider 配置、总线宿主契约落地、identity 序号防重放
  8. 1.0.43：统一发送调度、媒体分块旁路、真实投递结果、ACK 回写、Topic/常量契约
+ 9. 1.0.44：Keystore 主密钥、拒绝明文降级、离线队列密文、Rust 降级可观测、强制信封
 """
 import os
 import re
@@ -81,7 +82,7 @@ disc = read(os.path.join(YEC, "YecDiscovery.java"))
 yec = read(os.path.join(YEC, "Yec.java"))
 selfcheck = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
 disp = read(os.path.join(YEC, "YecDispatcher.java"))
-ok("ready 全组件成功后才置位", rt.find("if (installed >= 12") < rt.find("ready = true"))
+ok("ready 全组件成功后才置位", rt.find("if (installed >= 13") < rt.find("ready = true"))
 ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc)
 ok("身份解析失败不降级账号指纹", 'if (fp.isEmpty()) fp = YecCipher.fingerprint(account);' not in disc)
 ok("近场序号持久化", "persistSeq" in crypto and "nearSeqStatus" in crypto)
@@ -89,8 +90,8 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.43-ui" in selfcheck and 'YEC/1.0.43' in selfcheck)
-ok("自检项阈值与报告数一致", "r.pass >= 46" in selfcheck)
+ok("自检页版本一致", "1.0.44-ui" in selfcheck and 'YEC/1.0.44' in selfcheck)
+ok("自检项阈值与报告数一致", "r.pass >= 49" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
 ui_dir = os.path.join(JAVA, "com", "yuegchat", "app", "ui")
@@ -124,7 +125,7 @@ ft = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "FileTransferActivi
 base = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "BaseActivity.java"))
 crypto = read(os.path.join(YEC, "YecCrypto.java"))
 constants = read(os.path.join(YEC, "YecConstants.java"))
-ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 12" in rt)
+ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 13" in rt)
 ok("YecMedia 加密索引与限额", "vaultSeal" in media and "vaultOpen" in media
    and "MEDIA_MAX_IMAGE" in media and "YecMetrics.get().mediaImported" in media)
 ok("媒体消息体带篡改拒绝", "decode(PREFIX" in media and "selfTest" in media)
@@ -152,7 +153,7 @@ dh = read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
 chat = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
 env = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "Envelope.java"))
 ok("YecSend 作为第 12 组件接入", 'init("YecSend"' in rt
-   and "installed >= 12" in rt and '"/12 组件' in rt and "YecSend.init" in rt)
+   and "installed >= 13" in rt and '"/13 组件' in rt and "YecSend.init" in rt)
 ok("统一发送状态机与 ACK 回写", "STATE_SENDING" in send and "STATE_DELIVERED" in send
    and "onAck" in send and "cancel(" in send and "selfTest" in send)
 ok("发送不再落库即假标已发送", "YecSend.submit" in chat
@@ -175,7 +176,51 @@ ok("媒体信封载荷类型与通知文案", "application/yec-media" in env
 ok("SEND_MEDIA topic 类型化", "SEND_MEDIA" in read(os.path.join(YEC, "YecTopic.java"))
    and "send.media" in read(os.path.join(YEC, "YecStore.java")))
 ok("常量与自检同步", "PURPOSES.length == 11" in constants
-   and "r.pass >= 46" in selfcheck and "YecSend.selfTest" in read(os.path.join(YEC, "Yec.java")))
+   and "r.pass >= 49" in selfcheck and "YecSend.selfTest" in read(os.path.join(YEC, "Yec.java")))
+
+# 9) 1.0.44 加密系统加固（P0 静态扫描）
+cu = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "CryptoUtils.java"))
+kv = read(os.path.join(YEC, "YecKeyVault.java"))
+mc = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "MessageCodec.java"))
+oq = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "OfflineQueue.java"))
+rc = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "RustCore.java"))
+im = read(os.path.join(YEC, "YecIm.java"))
+kx = read(os.path.join(JAVA, "com", "yuegchat", "app", "utils", "YuegKeyExchange.java"))
+yec_main = read(os.path.join(YEC, "Yec.java"))
+java_all = ""
+for _root, _ds, _fs in os.walk(JAVA):
+    for _f in _fs:
+        if _f.endswith(".java"):
+            java_all += read(os.path.join(_root, _f))
+ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc
+   and "DEVICE-MASTER" not in yec_main and "YUegChat@2024" not in cu
+   and "YEC-SELFTEST-DEVICE-MASTER" not in yec_main)
+ok("设备主密钥 Android Keystore 化", "AndroidKeyStore" in kv
+   and "RSA/ECB/PKCS1Padding" in kv and "KeyPairGeneratorSpec" in kv
+   and "YecKeyVault.master" in cu and "putString(K_MASTER" not in cu)
+ok("明文主密钥迁移后删除", "LEGACY_PREF" in kv and "remove(LEGACY_KEY)" in kv)
+ok("主密钥不可用拒绝降级", "拒绝降级" in cu and "masterKey = """ in cu
+   and "sealed = hex" not in kx)
+ok("存储编码不再回退明文", 'return "";' in mc.split("public static String encode",1)[1].split("}",1)[0]
+   or "return plain" not in mc)
+ok("离线队列密文存储", "YecCipher.vaultSeal" in oq and "YecCipher.vaultOpen" in oq
+   and "plaintextCount" in oq and "拒绝明文入队" in oq)
+ok("IM 强制信封默认开启", "requireEncrypted = true" in im
+   and "isProtocolEnvelope" in im and "YECF1" not in im.split("isYecEnvelope",1)[1].split("}",1)[0])
+ok("Rust 加载失败显式上报", "loadStatus" in rc and "cryptoFallback" in rc
+   and "rustLoadFailure" in rc and "YecMetrics" in rc)
+ok("关键指标持久化", "keyVaultFailures" in read(os.path.join(YEC, "YecMetrics.java"))
+   and "rustCryptoFallbacks" in read(os.path.join(YEC, "YecMetrics.java")))
+ok("近场不可信隔离不派生报文", "unverifiedSkipped" in disc and "if (!p.verified)" in disc)
+ok("SAS 绑定交换公钥指纹", "YecCipher.fingerprint(pkMe)" in kx
+   and "YecCipher.fingerprint(pkPeer)" in kx)
+ok("组件/自检/版本同步", '"/13 组件' in rt and "installed >= 13" in rt
+   and "YecKeyVault" in rt and "r.pass >= 49" in selfcheck
+   and "YEC/1.0.44" in yec_main)
+ok("CI 拦截硬编码与直接杀进程", "YEC-DEVICE-MASTER" in read(
+        os.path.join(ROOT, ".github", "workflows", "build.yml"))
+   and "Process.killProcess(" not in strip_comments(java_all)
+   and "System.exit(" not in strip_comments(java_all))
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

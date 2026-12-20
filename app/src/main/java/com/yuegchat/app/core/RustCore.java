@@ -14,15 +14,45 @@ public final class RustCore {
 
     private static boolean ready = false;
     private static final Map<String, Long> FALLBACK_SEEN = new LinkedHashMap<String, Long>();
+    /** 1.0.44：so 加载失败原因与密码学兜底次数（P0：禁止静默降级） */
+    private static volatile String loadError = "";
+    private static volatile long cryptoFallbacks = 0;
+    private static volatile long lastFallbackLog = 0L;
 
     static {
         try { System.loadLibrary("yuegchat_core"); ready = true; }
-        catch (Throwable t) { AppLog.e("RustCore.load", t); }
+        catch (Throwable t) {
+            loadError = t.getClass().getSimpleName();
+            try { AppLog.e("RustCore.load", t); } catch (Throwable ignored) {}
+            try { com.yuegchat.app.yec.YecMetrics.get().rustLoadFailure(); }
+            catch (Throwable ignored) {}
+        }
+    }
+
+    /** 密码学关键路径走 Java 兜底时显式留痕：指标 + 限频日志，不再静默 */
+    private static void cryptoFallback(String what) {
+        cryptoFallbacks++;
+        try { com.yuegchat.app.yec.YecMetrics.get().rustCryptoFallback(); }
+        catch (Throwable ignored) {}
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastFallbackLog > 30000L) {
+            lastFallbackLog = now;
+            try { AppLog.e("RustCore.fallback." + what,
+                    new IllegalStateException("Rust 安全原语不可用，已启用可观测 Java 兜底")); }
+            catch (Throwable ignored) {}
+        }
     }
 
     private RustCore() {}
 
     public static boolean available() { return ready; }
+
+    /** 1.0.44：供自检/诊断页显式展示加载状态与兜底次数，不再静默 */
+    public static String loadStatus() {
+        return "RustCore " + (ready ? "已加载" : "未加载" + (loadError.isEmpty() ? "" : "（" + loadError + "）"))
+                + " · 密码学兜底 " + cryptoFallbacks;
+    }
+    public static long cryptoFallbacks() { return cryptoFallbacks; }
 
     public static String version() {
         if (!ready) return "rust-core 未加载（Java 兜底）";
@@ -60,6 +90,7 @@ public final class RustCore {
     public static String sha256Hex(String s) {
         if (s == null) return "";
         if (ready) { try { String v = sha256Native(s); if (v != null && v.length() == 64) return v; } catch (Throwable ignored) {} }
+        cryptoFallback("sha256");
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8"));
             StringBuilder b = new StringBuilder();
@@ -81,12 +112,14 @@ public final class RustCore {
 
     public static String hkdfHex(String ikm, String salt, String info) {
         if (ready) { try { String v = hkdfNative(ikm, salt, info); if (v != null && !v.isEmpty()) return v; } catch (Throwable ignored) {} }
+        cryptoFallback("hkdf");
         return sha256Hex(ikm + salt + info);
     }
 
     public static boolean ctEq(String a, String b) {
         if (a == null || b == null) return false;
         if (ready) { try { return ctEqNative(a, b) != 0; } catch (Throwable ignored) {} }
+        cryptoFallback("ctEq");
         return a.equals(b);
     }
 
@@ -166,7 +199,9 @@ public final class RustCore {
     public static boolean sealCheck(String tag, long tsMs) {
         if (ready) { try { return sealCheckNative(tag == null ? "" : tag, tsMs); }
             catch (Throwable ignored) {} }
-        return true;   // so 缺失时降级为不拦截，不影响正常收发
+        // 1.0.44：旧版静默放行；现在显式报错 + 埋点，状态可在 loadStatus() 查
+        cryptoFallback("sealCheck");
+        return true;
     }
 
     /** 被防重放窗口拒绝的包数（通道诊断展示） */
@@ -179,6 +214,7 @@ public final class RustCore {
     public static String ratchet(String keyHex) {
         if (ready) { try { String v = sealRatchetNative(keyHex == null ? "" : keyHex);
                     return v == null ? "" : v; } catch (Throwable ignored) {} }
+        cryptoFallback("ratchet");
         return "";
     }
 
@@ -186,6 +222,7 @@ public final class RustCore {
     public static String canonical(String a, String b) {
         if (ready) { try { String v = sealCanonicalNative(a == null ? "" : a, b == null ? "" : b);
                     if (v != null) return v; } catch (Throwable ignored) {} }
+        cryptoFallback("canonical");
         String x = a == null ? "" : a, y = b == null ? "" : b;
         return x.compareTo(y) <= 0 ? x + "|" + y : y + "|" + x;
     }
@@ -202,6 +239,7 @@ public final class RustCore {
         if (ready) { try { String v = x25519SharedNative(skHex == null ? "" : skHex,
                     peerHex == null ? "" : peerHex); return v == null ? "" : v; }
             catch (Throwable ignored) {} }
+        cryptoFallback("x25519Shared");
         return "";
     }
 

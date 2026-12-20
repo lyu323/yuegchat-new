@@ -51,7 +51,7 @@ public final class YecDiscovery {
     /** key = account|channel；接收线程与 UI 线程并发访问，统一同步快照 */
     private final Map<String, Peer> peers =
             java.util.Collections.synchronizedMap(new LinkedHashMap<String, Peer>());
-    private volatile long registered = 0, rejected = 0, autoSends = 0;
+    private volatile long registered = 0, rejected = 0, autoSends = 0, unverifiedSkipped = 0;
     private volatile String lastLog = "未启动";
 
     private YecDiscovery() {}
@@ -204,6 +204,9 @@ public final class YecDiscovery {
         if (list.isEmpty()) { lastLog = "暂无附近账号，先自动检测"; return 0; }
         final int[] sent = {0};
         for (final Peer p : list) {
+            // 1.0.44：身份信封缺失/校验失败的账号一律不派生 near 域报文、不发送
+            // （阶段 3「双向身份校验：不可信设备标记 verified=false 且不派生会话密钥」）
+            if (!p.verified) { unverifiedSkipped++; continue; }
             boolean ok = YecIm.get().outbound(c, p.channel, p.account, text,
                     new YecIm.Sender() {
                         @Override public boolean send(int channel, String to, String body) {
@@ -232,6 +235,7 @@ public final class YecDiscovery {
     public boolean sendTo(final Context c, final String account, final String text) {
         final Peer p = find(account);
         if (p == null || text == null) return false;
+        if (!p.verified) { unverifiedSkipped++; return false; }
         return YecIm.get().outbound(c, p.channel, account, text, new YecIm.Sender() {
             @Override public boolean send(int channel, String to, String body) {
                 if (channel == YecIm.CH_LAN && !p.endpoint.isEmpty())
@@ -248,6 +252,7 @@ public final class YecDiscovery {
     public String status() {
         return "YEC 自动发现 · 账号 " + size() + " · 注册 " + registered
                 + " / 拒绝 " + rejected + " · 自动发送 " + autoSends
+                + " · 不可信隔离 " + unverifiedSkipped
                 + " · " + lastLog;
     }
 }

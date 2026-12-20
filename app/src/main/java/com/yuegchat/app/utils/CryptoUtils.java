@@ -35,35 +35,32 @@ public class CryptoUtils {
     private static final byte[] AAD = "YUegChat/1.0.18/GCM".getBytes();
     public static final String PREFIX = "YG2:";
 
-    private static final String LEGACY_MASTER = "YUegChat@2024!Secure#Key";
-    private static final String PREF = "yuegchat_device";
-    private static final String K_MASTER = "master_key";
-    private static volatile String masterKey;       // 32B 随机密钥的 Base64（URL-safe）
+    /** 1.0.44：硬编码兼容密钥与明文 SP 主密钥一并删除（P0-1），Keystore 不可用即拒绝降级 */
+    private static volatile String masterKey;       // 仅内存，落盘密文由 YecKeyVault 保管
 
-    public static void setMasterKey(String str) { masterKey = str; }
-    public static String getMasterKey() { return masterKey == null ? ensureMaster() : masterKey; }
+    /** 登录派生/备份恢复替换主密钥：同步重封装进 Keystore，避免重启后口径不一致 */
+    public static void setMasterKey(String str) {
+        if (str == null || str.isEmpty()) { masterKey = ""; return; }
+        masterKey = str;
+        try {
+            if (!com.yuegchat.app.yec.YecKeyVault.reseal(com.yuegchat.app.App.app(), str)) {
+                com.yuegchat.app.core.AppLog.e("CryptoUtils.setMasterKey",
+                        new IllegalStateException("主密钥封装失败，拒绝使用内存临时密钥"));
+                masterKey = "";
+            }
+        } catch (Throwable t) { masterKey = ""; }
+    }
 
-    /** 设备级主密钥：首次启动随机生成，之后只从本机 prefs 读 */
+    /** 设备主密钥：Android Keystore 保管，失败返回空串，调用方必须拒绝降级 */
+    public static String getMasterKey() { return ensureMaster(); }
+
     private static String ensureMaster() {
         String m = masterKey;
         if (m != null && !m.isEmpty()) return m;
         synchronized (CryptoUtils.class) {
             if (masterKey != null && !masterKey.isEmpty()) return masterKey;
-            try {
-                Context c = com.yuegchat.app.App.app();
-                SharedPreferences sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-                String saved = sp.getString(K_MASTER, "");
-                if (saved != null && !saved.isEmpty()) masterKey = saved;
-                else {
-                    byte[] b = new byte[32];
-                    new SecureRandom().nextBytes(b);
-                    masterKey = Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP);
-                    sp.edit().putString(K_MASTER, masterKey).commit();
-                }
-            } catch (Throwable t) {
-                byte[] b = new byte[32]; new SecureRandom().nextBytes(b);
-                masterKey = Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP);
-            }
+            String got = com.yuegchat.app.yec.YecKeyVault.master(com.yuegchat.app.App.app());
+            masterKey = got == null ? "" : got;
             return masterKey;
         }
     }
@@ -86,7 +83,11 @@ public class CryptoUtils {
         return out;
     }
 
-    public static String encrypt(String str) throws Exception { return encryptWith(str, ensureMaster()); }
+    public static String encrypt(String str) throws Exception {
+        String k = ensureMaster();
+        if (k.isEmpty()) throw new Exception("设备主密钥不可用（Keystore 拒绝降级）");
+        return encryptWith(str, k);
+    }
 
     /** 新版：AES-256-GCM，随机 salt + IV，带 AAD 认证 */
     private static String encryptWith(String str, String key) throws Exception {
@@ -107,17 +108,18 @@ public class CryptoUtils {
         return PREFIX + Base64.encodeToString(out, Base64.NO_WRAP);
     }
 
-    public static String decrypt(String str) throws Exception { return decryptWith(str, ensureMaster()); }
+    public static String decrypt(String str) throws Exception {
+        String k = ensureMaster();
+        if (k.isEmpty()) throw new Exception("设备主密钥不可用（Keystore 拒绝降级）");
+        return decryptWith(str, k);
+    }
 
     private static String decryptWith(String str, String key) throws Exception {
         if (str == null) return "";
         if (str.startsWith(PREFIX)) return decryptGcm(str.substring(PREFIX.length()), key);
-        try { return decryptLegacy(str, key); }
-        catch (Throwable first) {
-            // 覆盖安装前的旧主密钥是硬编码常量，历史消息仍要能读
-            if (key.equals(ensureMaster())) return decryptLegacy(str, LEGACY_MASTER);
-            throw first;
-        }
+        // 1.0.44：删除硬编码兼容密钥降级分支。旧 CBC 历史密文无法用当前密钥解开时，
+        // 由 MessageCodec 统一显示「🔒 加密消息」，不拿共享常量去尝试解密。
+        return decryptLegacy(str, key);
     }
 
     private static String decryptGcm(String body, String key) throws Exception {

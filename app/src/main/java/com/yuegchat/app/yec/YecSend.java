@@ -69,7 +69,11 @@ public final class YecSend {
         long rowId;
         try { rowId = DataHub.get(ctx).send(peer, body, cb); }
         catch (Throwable t) { AppLog.e("YecSend.submit", t); return -1L; }
-        if (rowId < 0) { failed++; return -1L; }
+        if (rowId < 0) {
+            failed++;
+            try { YecMetrics.get().sendFailed(); } catch (Throwable ignored) {}
+            return -1L;
+        }
         bind(ctx, rowId, peer, body);
         return rowId;
     }

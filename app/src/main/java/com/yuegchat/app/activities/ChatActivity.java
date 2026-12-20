@@ -601,7 +601,8 @@ public class ChatActivity extends BaseActivity {
             String body = com.yuegchat.app.utils.ChatStore.quoteText(pendingQuote, trim);
             // 1.0.43：统一发送调度，状态由投递结果/ACK 推进，不再落库就假标「已发送」
             long rowId = com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body);
-            if (rowId >= 0 && !pendingQuote.isEmpty()) chat.setReplyTo(rowId, pendingQuote);
+            if (rowId < 0) { UiKit.toast(this, "本机加密不可用，消息未发送（拒绝明文降级）"); return; }
+            if (!pendingQuote.isEmpty()) chat.setReplyTo(rowId, pendingQuote);
             clearQuote();
             chat.saveDraft(this.friendId, "");
             this.input.setText("");
@@ -672,7 +673,9 @@ public class ChatActivity extends BaseActivity {
                     com.yuegchat.app.yec.YecMedia.importUri(this, intent.getData(), kindOf(i));
             String body = com.yuegchat.app.yec.YecMedia.encode(info);
             if (body.isEmpty()) { UiKit.toast(this, "媒体信息生成失败"); return; }
-            com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body);
+            if (com.yuegchat.app.yec.YecSend.submit(this, this.friendId, body) < 0) {
+                UiKit.toast(this, "本机加密不可用，媒体未发送"); return;
+            }
             UiKit.toast(this, "已发送" + info.kindName() + "：" + info.name
                     + " (" + info.sizeText() + ")");
             lastMsgSignature = "";   // 强制刷新出媒体卡片

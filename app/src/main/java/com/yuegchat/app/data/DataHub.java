@@ -76,8 +76,10 @@ public final class DataHub {
         try {
             if (peer == null || plain == null) return -1;
             ensureUser(peer, "会话对象");
-            long r = db.insertMessage(me(), peer, MessageCodec.encode(plain),
-                    System.currentTimeMillis(), 1);
+            String stored = MessageCodec.encode(plain);
+            if (stored.isEmpty()) { AppLog.e("DataHub.send", new IllegalStateException(
+                    "本机加密不可用，拒绝明文落库")); return -1; }
+            long r = db.insertMessage(me(), peer, stored, System.currentTimeMillis(), 1);
             if (r >= 0) {
                 RefreshBus.emit(RefreshBus.MESSAGE);
                 // 关键修复：落库后真正投递，旧版只写本机库导致所有通信通道"没效果"
@@ -113,6 +115,8 @@ public final class DataHub {
             if (!secure && !db.friendExists(me(), from))
                 db.addFriendRequest(me(), from, name, displayName(me()));
             String store = secure ? text : MessageCodec.encode(text);
+            if (store.isEmpty()) { AppLog.e("DataHub.incoming", new IllegalStateException(
+                    "本机加密不可用，拒绝明文落库")); return; }
             db.insertMessage(from, me(), store, System.currentTimeMillis(), 1);
             try { com.yuegchat.app.utils.ChatStore.get(ctx).addUnread(from); } catch (Throwable ignored) {}
             RefreshBus.emit(RefreshBus.MESSAGE);
@@ -174,7 +178,9 @@ public final class DataHub {
 
     public long sendGroup(String gid, String plain) {
         try {
-            long r = db.insertGroupMessage(gid, me(), MessageCodec.encode(plain));
+            String eg = MessageCodec.encode(plain);
+            if (eg.isEmpty()) return -1;
+            long r = db.insertGroupMessage(gid, me(), eg);
             if (r >= 0) {
                 RefreshBus.emit(RefreshBus.GROUP);
                 com.yuegchat.app.net.TransportHub.deliver(ctx, "", gid, plain);
@@ -190,7 +196,9 @@ public final class DataHub {
             ensureUser(from, name == null || name.isEmpty() ? "群成员" : name);
             // 本机没有该群时自动建立镜像群，保证「加入过群号就能收到消息」
             db.joinGroup(gid, me());
-            db.insertGroupMessage(gid, from, MessageCodec.encode(text));
+            String ig = MessageCodec.encode(text);
+            if (ig.isEmpty()) return;
+            db.insertGroupMessage(gid, from, ig);
             RefreshBus.emit(RefreshBus.GROUP);
             RefreshBus.emit(RefreshBus.MESSAGE);
         } catch (Throwable t) { AppLog.e("DataHub.incomingGroup", t); }

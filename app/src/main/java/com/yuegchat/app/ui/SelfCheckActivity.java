@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.43-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.44-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -89,7 +89,7 @@ public class SelfCheckActivity extends BaseActivity {
             String st = com.yuegchat.app.yec.Yec.get().status();
             // 1.0.39：不再依赖 selfTest 写过的 yec.selftest 版本号判就绪，
             // 否则自检一旦未跑完，本项就会误报"异常"（真机截图里的异常即由此而来）
-            boolean ok = st.contains("YEC/1.0.43") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.44") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -97,7 +97,7 @@ public class SelfCheckActivity extends BaseActivity {
         safe("yec-stack", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.Yec.Report r = cachedReport != null
                     ? cachedReport : com.yuegchat.app.yec.Yec.get().selfTest();
-            boolean ok = r.fail == 0 && r.pass >= 46
+            boolean ok = r.fail == 0 && r.pass >= 49
                     && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
                     && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
                     && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
@@ -148,7 +148,7 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yec.YecReplayWindow.get().status().contains("持久化已启用");
             check("评审整改：自检幂等/安装留痕/窗口持久化", ok,
                     "自检 " + (a == null ? 0 : a.pass) + " 项 · 幂等复跑内置 · 安装 "
-                    + com.yuegchat.app.yec.YecRuntime.get().installedCount() + "/12 组件 · "
+                    + com.yuegchat.app.yec.YecRuntime.get().installedCount() + "/13 组件 · "
                     + com.yuegchat.app.yec.YecReplayWindow.get().status() + " · "
                     + com.yuegchat.app.yec.YecMetrics.get().summary());
         }});
@@ -184,6 +184,21 @@ public class SelfCheckActivity extends BaseActivity {
             check("输入保护与 IM 强制加密判据", ok,
                     "EditText 跳过图标标准化/字号缩放 · 输入态暂停全树重扫 · 点击立即解冻 · "
                     + com.yuegchat.app.yec.YecIm.get().status());
+        }});
+        safe("yec-keyvault", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecKeyVault.selfTest()
+                    && com.yuegchat.app.yec.YecKeyVault.available()
+                    && com.yuegchat.app.utils.CryptoUtils.getMasterKey().length() >= 40
+                    && com.yuegchat.app.core.RustCore.available()
+                    && com.yuegchat.app.yec.YecIm.get().requireEncrypted()
+                    && com.yuegchat.app.net.OfflineQueue.get().plaintextCount(
+                            SelfCheckActivity.this) == 0
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 13;
+            check("YEC 加密内核加固（Keystore/拒绝降级/密文队列）", ok,
+                    com.yuegchat.app.yec.YecKeyVault.status() + " · "
+                    + com.yuegchat.app.core.RustCore.loadStatus() + " · "
+                    + com.yuegchat.app.yec.YecIm.get().status() + " · "
+                    + com.yuegchat.app.yec.YecMetrics.get().summary());
         }});
         safe("yec-send", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yec.YecSend.selfTest()

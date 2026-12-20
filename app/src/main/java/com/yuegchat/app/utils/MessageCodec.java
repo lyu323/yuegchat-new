@@ -15,10 +15,15 @@ public final class MessageCodec {
      */
     public static String encode(String plain) {
         if (plain == null) return "";
+        // 1.0.44：主密钥不可用时拒绝降级成明文/可预测派生密钥（P0-1）。
+        // 旧版 vaultSeal 失败 → CryptoUtils.encrypt → 直接返回 plain，业务层
+        // 会把明文写进消息库并发出去，等于加密系统被静默绕过。
+        String k = CryptoUtils.getMasterKey();
+        if (k.isEmpty()) return "";
         try {
-            return com.yuegchat.app.yec.YecCipher.vaultSeal(CryptoUtils.getMasterKey(), plain);
+            return com.yuegchat.app.yec.YecCipher.vaultSeal(k, plain);
         } catch (Throwable t) {
-            try { return CryptoUtils.encrypt(plain); } catch (Throwable ignored) { return plain; }
+            try { return CryptoUtils.encrypt(plain); } catch (Throwable ignored) { return ""; }
         }
     }
 
