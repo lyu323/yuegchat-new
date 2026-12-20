@@ -4,22 +4,22 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
      Locking 7 packages to highest compatible versions
       Adding jni-sys v0.3.1 (available: v0.4.1)
  Downloading crates ...
-  Downloaded jni-sys v0.3.1
   Downloaded proc-macro2 v1.0.107
-  Downloaded jni-sys v0.4.1
-  Downloaded quote v1.0.47
+  Downloaded jni-sys v0.3.1
   Downloaded jni-sys-macros v0.4.1
   Downloaded unicode-ident v1.0.27
+  Downloaded jni-sys v0.4.1
+  Downloaded quote v1.0.47
   Downloaded syn v2.0.119
    Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
    Compiling jni-sys v0.3.1
    Compiling syn v2.0.119
    Compiling jni-sys-macros v0.4.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 16.85s
+    Finished `release` profile [optimized] target(s) in 19.13s
      Running unittests src/lib.rs (target/release/build/yuegchat-core/9d6354c6d32416b4/out/yuegchat_core-9d6354c6d32416b4)
 
 running 32 tests
@@ -28,33 +28,33 @@ test crypto::tests::hex_roundtrip ... ok
 test cache::tests::eviction_order ... ok
 test crypto::tests::hkdf_stable ... ok
 test crypto::tests::hmac_vector ... ok
+test index::tests::index_ranks ... ok
 test crypto::tests::pbkdf2_vector ... ok
 test crypto::tests::sha256_vectors ... ok
+test metrics::tests::ring_wraps_at_64 ... ok
 test index::tests::score_orders ... ok
 test metrics::tests::empty_is_zero ... ok
-test metrics::tests::ring_wraps_at_64 ... ok
-test index::tests::index_ranks ... ok
 test metrics::tests::window_rate_and_latency ... ok
 test ratchet::tests::chain_is_one_way_and_deterministic ... ok
 test ratchet::tests::fixed_vectors ... ok
+test ratchet::tests::group_epoch_changes_key ... ok
 test ratchet::tests::skipped_keys_are_one_shot ... ok
-test route::tests::aliases_consistent ... ok
 test route::tests::no_false_positive ... ok
+test route::tests::aliases_consistent ... ok
+test seal::tests::ratchet_is_stable_and_changes ... ok
 test route::tests::profile_labels_all_mapped ... ok
 test seal::tests::canonical_is_symmetric ... ok
 test seal::tests::rejects_replay_and_old_timestamp ... ok
-test ratchet::tests::group_epoch_changes_key ... ok
-test seal::tests::ratchet_is_stable_and_changes ... ok
 test seal::tests::ring_wraps ... ok
-test tests::core_self_check_all_pass ... ok
 test tests::dedupe_is_sticky ... ok
-test tests::readable_codes_roundtrip ... ok
-test x25519::tests::extra_vectors ... ok
-test x25519::tests::iterative_step_and_bad_inputs ... ok
 test tests::metrics_ewma_smoothing ... ok
 test tests::protocol_variants ... ok
-test x25519::tests::rfc7748_scalar_mult_vectors ... ok
+test tests::readable_codes_roundtrip ... ok
+test x25519::tests::extra_vectors ... ok
+test tests::core_self_check_all_pass ... ok
+test x25519::tests::iterative_step_and_bad_inputs ... ok
 test x25519::tests::rfc7748_alice_bob_agreement ... ok
+test x25519::tests::rfc7748_scalar_mult_vectors ... ok
 
 test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -62,41 +62,41 @@ test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 0 tests
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
 NDK=/usr/local/lib/android/sdk/ndk/30.0.16248370
 info: downloading 4 components
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 8.58s
+    Finished `release` profile [optimized] target(s) in 8.46s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.53s
+    Finished `release` profile [optimized] target(s) in 1.60s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.14s
+    Finished `release` profile [optimized] target(s) in 0.97s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.29s
+    Finished `release` profile [optimized] target(s) in 1.10s
 ../../app/src/main/jniLibs/arm64-v8a/:
 total 440
--rwxr-xr-x 1 runner runner 446960 Dec 20 01:48 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 446960 Dec 20 02:27 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/armeabi-v7a/:
 total 316
--rwxr-xr-x 1 runner runner 322796 Dec 20 01:48 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 322796 Dec 20 02:27 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86/:
 total 500
--rwxr-xr-x 1 runner runner 511320 Dec 20 01:48 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 511320 Dec 20 02:28 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86_64/:
 total 480
--rwxr-xr-x 1 runner runner 490104 Dec 20 01:48 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 490104 Dec 20 02:28 libyuegchat_core.so
 == 后端 Rust 单文件编译检查（含内嵌网站） ==
 backend/server.rs 编译通过
 == 后端网站与接口自检 ==
