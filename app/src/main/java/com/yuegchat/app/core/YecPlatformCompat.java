@@ -81,7 +81,7 @@ public final class YecPlatformCompat {
             case 2: return "系统信号终止";
             case 3: return "系统低内存回收";
             case 4: return "Java 崩溃";
-            case 4_NATIVE: return "Native 崩溃（so 加载/对齐常见问题）";
+            case 5: return "Native 崩溃（so 加载/对齐常见问题）";
             case 6: return "ANR 被系统终止";
             case 7: return "初始化失败";
             case 8: return "权限变更";
