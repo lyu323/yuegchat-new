@@ -43,7 +43,7 @@ public final class YecGuard {
                 audits.add(0, "强制退出告警 " + (where == null ? "unknown" : where));
                 while (audits.size() > 24) audits.remove(audits.size() - 1);
             }
-            AppLog.e("YecGuard 检测到强制退出路径：" + where, null);
+            AppLog.e("YecGuard 检测到强制退出路径：" + where, (Throwable) null);
         } catch (Throwable ignored) {}
     }
 

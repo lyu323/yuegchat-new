@@ -57,7 +57,7 @@ public final class YecRuntime {
             new Thread(new Runnable() { @Override public void run() {
                 boolean ok = productionCheck();
                 YecMetrics.get().productionResult(ok);
-                if (!ok) try { com.yuegchat.app.core.AppLog.e("YEC 生产轻量自检未通过", null); }
+                if (!ok) try { com.yuegchat.app.core.AppLog.e("YEC 生产轻量自检未通过", "check-failed"); }
                     catch (Throwable ignored) {}
             }}, "yec-production-check").start();
         } catch (Throwable t) { guarded("YecRuntime.productionThread", t); }

@@ -81,7 +81,7 @@ public final class YecIm {
         // 1.0.40：开启强制加密时，没有 YEC 信封的明文一律拒绝发送（不进离线队列）
         if (requireEncrypted && !isYecEnvelope(body)) {
             rejected++;
-            try { com.yuegchat.app.core.AppLog.e("YecIm.outbound 明文被强制加密策略拒绝", null); }
+            try { com.yuegchat.app.core.AppLog.e("YecIm.outbound 明文被强制加密策略拒绝", "no-envelope"); }
             catch (Throwable ignored) {}
             return false;
         }
