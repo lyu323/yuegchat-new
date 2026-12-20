@@ -152,6 +152,12 @@ public final class TransportHub {
             Envelope e = Envelope.parse(raw);
             if (e != null) {
                 if (e.from.equals(me)) return;                       // 自己广播回来的回环
+                // 1.0.32：VoIP 呼叫信令复用现有通道，但不落聊天库、不发消息通知、
+                // 不进离线补发语义（实时呼叫补发无意义），交给状态机统一处理。
+                if (com.yuegchat.app.voip.VoipSignaling.isSignal(e.payload)) {
+                    com.yuegchat.app.voip.VoipManager.get().onSignal(ctx, e.from, e.payload);
+                    return;
+                }
                 // 1.0.25 微信 Sequence/ACK 水位：检测缺失区间（只做可观测，不静默补造消息）
                 long gap = com.yuegchat.app.core.ProtocolPolicy.observe(e.from, e.seq);
                 if (gap > 0) AppLog.e("ProtocolPolicy.gap", new IllegalStateException(

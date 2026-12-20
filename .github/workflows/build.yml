@@ -89,7 +89,7 @@ jobs:
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
                     b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
                     b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
-                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.31-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.32-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
                     b'Lcom/yuegchat/app/core/ProtocolPolicy;', b'Lcom/yuegchat/app/net/OfflineQueue;',
                     b'Lcom/yuegchat/app/net/PeerDirectory;', b'Lcom/yuegchat/app/net/RelayRouter;',
                     b'Lcom/yuegchat/app/utils/RatchetSession;', b'Lcom/yuegchat/app/utils/GroupEpoch;',
@@ -106,7 +106,13 @@ jobs:
                     b'chipRow', b'GridScanView', b'startScan', b'torchOn',
                     '添加我为朋友'.encode(), '更多二维码服务'.encode(), '面对面'.encode(),
                     '恢复默认'.encode(), '换个样式'.encode(), '换风格'.encode(),
-                    '我的二维码'.encode(), '轻触照亮'.encode()]:
+                    '我的二维码'.encode(), '轻触照亮'.encode(),
+                    b'YUEGVOIP1:', b'Lcom/yuegchat/app/voip/VoipSignaling;',
+                    b'Lcom/yuegchat/app/voip/VoipManager;', b'Lcom/yuegchat/app/voip/VoipAudioEngine;',
+                    b'Lcom/yuegchat/app/voip/VoipCallActivity;', b'AUDIO_PORT', b'sealFrame',
+                    b'openFrame', b'pauseFor', b'resumeFor', b'configSig', b'drawStatic',
+                    b'drawDynamic', b'signature', b'LISTENERS', b'staticLayer',
+                    '加密语音通话'.encode(), '端到端加密'.encode(), '呼叫超时'.encode()]:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',

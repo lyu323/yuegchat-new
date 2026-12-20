@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -61,6 +63,7 @@
         <activity android:name="com.yuegchat.app.ui.FileTransferActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.InviteActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.SecureCallActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.voip.VoipCallActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.CollectionActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.CommunicationHubActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.activities.UserProfileActivity" android:exported="false"/>

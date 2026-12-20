@@ -3,6 +3,7 @@ package com.yuegchat.app.ui;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -43,8 +44,8 @@ public final class GlassKit {
     private static final String KEY = "glass_mode";
     private static final List<WeakReference<FrostDrawable>> LIVE =
             new ArrayList<WeakReference<FrostDrawable>>();
-    // 1.0.29：24fps，降低光带/光斑的闪烁感（用户反馈「过于晃眼」）
-    private static final long FRAME_MS = 42L;
+    // 1.0.32：20fps。毛玻璃档不启动 animator，只有液态/动态/极光需要逐帧重绘。
+    private static final long FRAME_MS = 50L;
 
     private GlassKit() {}
 
@@ -102,6 +103,35 @@ public final class GlassKit {
         }
     }
 
+    /** 1.0.32：旧版 pauseAll()/resumeAll() 是全局操作，任意二级页 pause 就把
+     *  所有页面（含前台页）的玻璃 animator 一起停掉、resume 再全部重启 —— 切页、
+     *  弹权限框、通知栏下拉都会让全屏玻璃「整体一跳」，就是全局一闪一闪的主因。
+     *  现在只按 owner 归属处理该 Activity 自己的叠层。 */
+    public static void pauseFor(Activity a) {
+        if (a == null) return;
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) {
+                FrostDrawable d = w.get();
+                if (d != null && d.owner != null && d.owner.get() == a) {
+                    try { d.pause(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+    }
+
+    public static void resumeFor(Context c, Activity a) {
+        if (a == null || !animated(c)) return;
+        synchronized (LIVE) {
+            for (WeakReference<FrostDrawable> w : LIVE) {
+                FrostDrawable d = w.get();
+                if (d != null && d.owner != null && d.owner.get() == a) {
+                    try { d.resume(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+    }
+
+    /** 仅在应用整体退到后台/回前台时使用（保留兼容，不再由页面生命周期调用） */
     public static void pauseAll() {
         synchronized (LIVE) {
             for (WeakReference<FrostDrawable> w : LIVE) {
@@ -145,7 +175,7 @@ public final class GlassKit {
         synchronized (LIVE) {
             for (WeakReference<FrostDrawable> w : LIVE) if (w.get() != null) n++;
         }
-        return modeName(c) + " · 全局叠层 " + n + " 处 · 动效 " + (animated(c) ? "30fps" : "静态/关闭");
+        return modeName(c) + " · 全局叠层 " + n + " 处 · 动效 " + (animated(c) ? "20fps" : "静态/关闭");
     }
 
     /** 已实际叠层的 View 数（自检页/设置页展示，用来证明「全局生效」而非只改了几个容器） */
@@ -168,13 +198,19 @@ public final class GlassKit {
         try {
             Object tag = v.getTag(com.yuegchat.app.R.id.glass_tag);
             if (tag instanceof FrostDrawable) {
-                ((FrostDrawable) tag).configure(c, mode(c), animated(c));
-                // 切主题后底层也同步淡化到位，避免残留上一档的不透明底色
-                android.graphics.drawable.Drawable bg = v.getBackground();
-                if (bg instanceof android.graphics.drawable.LayerDrawable) {
-                    try { ((android.graphics.drawable.LayerDrawable) bg).getDrawable(0)
-                            .setAlpha(fadeAlpha(mode(c))); } catch (Throwable ignored) {}
+                FrostDrawable g = (FrostDrawable) tag;
+                int sig = configSig(c, v);
+                if (g.sig != sig) {
+                    g.configure(c, mode(c), animated(c), sig);
+                    // 切主题后底层也同步淡化到位，避免残留上一档的不透明底色
+                    android.graphics.drawable.Drawable bg = v.getBackground();
+                    if (bg instanceof android.graphics.drawable.LayerDrawable) {
+                        try { ((android.graphics.drawable.LayerDrawable) bg).getDrawable(0)
+                                .setAlpha(fadeAlpha(mode(c))); } catch (Throwable ignored) {}
+                    }
                 }
+                // 1.0.32：签名未变时绝不 configure/invalidateSelf。旧版每 220ms 布局回调
+                // 都会对全树每片玻璃重算 accent/radius 并 invalidateSelf → 全屏周期性同帧重绘。
                 return false;
             }
             android.graphics.drawable.Drawable oldBg = v.getBackground();
@@ -182,7 +218,7 @@ public final class GlassKit {
             // 下层内容被实色挡死 → 资料页/抽屉看起来和图二那种透明玻璃完全不一样。
             // 现在先把原背景淡化成半透明副本，再叠玻璃层，背后内容真正透得出来。
             android.graphics.drawable.Drawable faded = fadeCopy(oldBg, mode(c));
-            FrostDrawable glass = new FrostDrawable(c, mode(c), 16, animated(c));
+            FrostDrawable glass = new FrostDrawable(c, mode(c), 16, animated(c), configSig(c, v));
             android.graphics.drawable.LayerDrawable layer = new android.graphics.drawable.LayerDrawable(
                     new android.graphics.drawable.Drawable[]{faded, glass});
             // 不手动 setBounds：View.setBackground 会按自身尺寸 (0,0,w,h) 设置，
@@ -192,6 +228,17 @@ public final class GlassKit {
             register(glass);
             return true;
         } catch (Throwable t) { return false; }
+    }
+
+    /** 叠层配置指纹：模式/强调色/圆角/动效/尺寸任一变化才需要重新着色 */
+    private static int configSig(Context c, View v) {
+        int h = mode(c);
+        h = h * 31 + UiKit.accent(c);
+        h = h * 31 + (int) (UiKit.radiusScale(c) * 1000);
+        h = h * 31 + (animated(c) ? 1 : 0);
+        h = h * 31 + v.getWidth();
+        h = h * 31 + v.getHeight();
+        return h;
     }
 
     /** 原背景淡化强度：模式越「动态」越透，保证下层内容可见 */
@@ -236,28 +283,46 @@ public final class GlassKit {
         private float strength = 1f;
         private float radius = 24f, phase = 0f;
         private boolean animate = false, released = false;
+        private int sig = 0;
+        // 1.0.32：静态玻璃层（底渐变/散射/磨砂/描边）按尺寸与配色缓存成一张 Bitmap，
+        // 动画帧只画这张图 + 动态光斑。旧版每帧 new 十余个 Shader 并循环几百个 drawRect，
+        // 全局 N 处叠层 × 24fps 造成 GC 抖动与掉帧，视觉上就是「全局一闪一闪」。
+        private Bitmap staticLayer;
+        private int staticSig = 0;
         private ValueAnimator animator;
         private long lastFrame = 0L;
         WeakReference<Context> owner;
 
         FrostDrawable(Context c, int mode, int radiusDp, boolean animate) {
+            this(c, mode, radiusDp, animate, 0);
+        }
+
+        FrostDrawable(Context c, int mode, int radiusDp, boolean animate, int sig) {
             owner = new WeakReference<Context>(c);
             this.radius = UiKit.dp(c, radiusDp);
+            this.sig = sig;
             fill.setStyle(Paint.Style.FILL);
             edge.setStyle(Paint.Style.STROKE);
             blob.setStyle(Paint.Style.FILL);
             band.setStyle(Paint.Style.FILL);
             scatter.setStyle(Paint.Style.FILL);
-            configure(c, mode, animate);
+            configure(c, mode, animate, sig);
         }
 
-        void configure(Context c, int m, boolean anim) {
+        /** onThemeChanged 走这里：档位确实变化，强制重新着色 */
+        void configure(Context c, int m, boolean anim) { configure(c, m, anim, sig); }
+
+        void configure(Context c, int m, boolean anim, int configSignature) {
             this.mode = m;
             this.accent = UiKit.accent(c);
             // 1.0.30：圆角档位切换后现存叠层同步更新，不必 recreate 页面（避免整页黑闪）
             this.radius = UiKit.dp(c, (int) (16 * UiKit.radiusScale(c)));
             this.strength = (m == FROST ? 0.75f : m == LIQUID ? 1.15f : m == DYNAMIC ? 1.45f : 1.75f);
-            if (anim && !released) start(); else stop();
+            this.sig = configSignature;
+            staticSig = 0;   // 配色/圆角变了，静态缓存作废
+            // 毛玻璃是静态观感，不需要逐帧重绘；液态/动态/极光才启动 animator
+            boolean needAnim = anim && m != FROST;
+            if (needAnim && !released) start(); else stop();
             invalidateSelf();
         }
 
@@ -288,25 +353,48 @@ public final class GlassKit {
 
         void resume() { if (animator != null) { try { animator.resume(); } catch (Throwable ignored) {} } }
 
-        void release() { released = true; stop(); }
+        void release() {
+            released = true; stop();
+            if (staticLayer != null) { try { staticLayer.recycle(); } catch (Throwable ignored) {} staticLayer = null; }
+        }
 
         @Override protected void onBoundsChange(android.graphics.Rect bounds) { super.onBoundsChange(bounds); }
 
         @Override public void draw(Canvas canvas) {
             android.graphics.Rect b = getBounds();
-            float w = b.width(), h = b.height();
+            int w = b.width(), h = b.height();
             if (w <= 0 || h <= 0) return;
-            rect.set(0, 0, w, h);
-            float r = Math.min(radius, Math.min(w, h) / 2f);
-            canvas.save();
-            clip.reset();
-            clip.addRoundRect(rect, r, r, Path.Direction.CW);
-            // 部分 ROM 硬件加速下 clipPath 可能不支持：降级为矩形裁剪，绝不因渲染异常拖垮页面
-            try { canvas.clipPath(clip); } catch (Throwable ignored) { canvas.clipRect(rect); }
+            float fw = w, fh = h;
+            rect.set(0, 0, fw, fh);
+            float r = Math.min(radius, Math.min(fw, fh) / 2f);
 
-            // 底层：半透明暗色渐变（毛玻璃"雾化"感）
+            // 静态层：只在尺寸/配色/圆角变化时重建一次，动画帧直接复用
+            int ss = 31 * mode + accent + (int) (radius * 7) + (int) (strength * 100)
+                    + w * 7 + h;
+            if (staticLayer == null || staticSig != ss) {
+                staticSig = ss;
+                try {
+                    Bitmap nb = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    drawStatic(new Canvas(nb), fw, fh, r);
+                    if (staticLayer != null) staticLayer.recycle();
+                    staticLayer = nb;
+                } catch (Throwable t) { staticLayer = null; }
+            }
+            canvas.save();
+            try {
+                clip.reset();
+                clip.addRoundRect(rect, r, r, Path.Direction.CW);
+                try { canvas.clipPath(clip); } catch (Throwable ignored) { canvas.clipRect(rect); }
+                if (staticLayer != null)
+                    canvas.drawBitmap(staticLayer, 0, 0, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                else drawStatic(canvas, fw, fh, r);   // 内存不足时降级直接画
+                drawDynamic(canvas, fw, fh);
+            } finally { canvas.restore(); }
+        }
+
+        /** 不随动画相位变化的部分：底色渐变、散射雾、磨砂细线、高光描边 */
+        private void drawStatic(Canvas canvas, float w, float h, float r) {
             int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
-            // 1.0.28：底色改半透明（旧版 0xE2/0xD6 几乎实色，挡死下层 → 没有玻璃感）
             int base = mode == FROST ? 0x8A1B2231 : 0x7E18202E;
             int mist = (int) (0x16 + 0x18 * strength);
             fill.setShader(new LinearGradient(0, 0, w, h,
@@ -315,10 +403,6 @@ public final class GlassKit {
             canvas.drawRect(rect, fill);
             fill.setShader(null);
 
-            // 1.0.29 散射模糊层：纯 Canvas 拿不到下层像素做真高斯模糊，
-            // 用「多层大半径、低对比的冷灰白径向渐变」把背景色块均匀化、边界柔化，
-            // 视觉上接近图三系统毛玻璃那种「背景被虚化 + 一层灰白雾」的观感。
-            // 层数固定 3，不随动画帧变化，24fps 下开销可控。
             int scatAlpha = mode == FROST ? 0x22 : 0x18;
             for (int i = 0; i < 3; i++) {
                 float px = w * (0.2f + 0.3f * i), py = h * (0.25f + 0.25f * (i % 2));
@@ -329,16 +413,27 @@ public final class GlassKit {
                 canvas.drawRect(rect, scatter);
             }
             scatter.setShader(null);
-            // 磨砂颗粒：极淡的横向细线，模拟散射质感，不用随机噪声避免每帧抖动
             scatter.setColor(Color.argb(0x0A, 0xFF, 0xFF, 0xFF));
             for (float y = 0; y < h; y += 6f) canvas.drawRect(0, y, w, y + 0.6f, scatter);
 
+            edge.setShader(new LinearGradient(0, 0, w, 0,
+                    Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(22, ar, ag, ab),
+                    Shader.TileMode.CLAMP));
+            edge.setStrokeWidth(2.2f);
+            canvas.drawLine(r, 1.2f, w - r, 1.2f, edge);
+            edge.setShader(null);
+            edge.setColor(Color.argb(20, ar, ag, ab));
+            edge.setStrokeWidth(1.4f);
+            canvas.drawRoundRect(rect, r, r, edge);
+        }
+
+        /** 随相位漂移的部分：液态光斑 / 极光流光 / 动态光带，强度已按 1.0.29 收敛 */
+        private void drawDynamic(Canvas canvas, float w, float h) {
+            int ar = Color.red(accent), ag = Color.green(accent), ab = Color.blue(accent);
             float t = phase * (float) (Math.PI * 2);
             if (mode == LIQUID || mode == DYNAMIC || mode == AURORA) {
-                // 液态光斑：沿不同相位漂移；极光档用多色相循环，观感更丰富但不脏
                 int count = mode == AURORA ? 4 : 3;
                 for (int i = 0; i < count; i++) {
-                    // 1.0.29：漂移幅度与速度都收一半，避免大面积亮块来回扫造成晃眼
                     float tt = t * 0.5f;
                     float px = w * (0.5f + 0.22f * (float) Math.cos(tt + i * 2.1f));
                     float py = h * (0.5f + 0.24f * (float) Math.sin(tt * (i == 1 ? 1.3f : 0.8f) + i));
@@ -349,7 +444,6 @@ public final class GlassKit {
                         int hsv = Color.HSVToColor(0xFF, new float[]{hue, 0.42f, 1f});
                         cr = Color.red(hsv); cg = Color.green(hsv); cb = Color.blue(hsv);
                     } else {
-                        // 混入冷白减少暖色主题下的棕黄浑浊块，观感更接近图二的清透玻璃
                         cr = (ar + 0xE8) / 2; cg = (ag + 0xF4) / 2; cb = (ab + 0xFF) / 2;
                     }
                     blob.setShader(new RadialGradient(px, py, rad,
@@ -360,7 +454,6 @@ public final class GlassKit {
                 blob.setShader(null);
             }
             if (mode == AURORA) {
-                // 极光流光：三条斜向渐变光带缓慢横移
                 for (int i = 0; i < 3; i++) {
                     float off = w * ((phase + i * 0.33f) % 1f) - w * 0.25f;
                     band.setShader(new LinearGradient(off - w * 0.22f, 0, off + w * 0.22f, h,
@@ -370,7 +463,6 @@ public final class GlassKit {
                 band.setShader(null);
             }
             if (mode == DYNAMIC) {
-                // 流动光带 + 扫描线（叠加而非重绘整屏）
                 float y = h * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t * 0.5f)));
                 band.setShader(new LinearGradient(0, y - h * 0.12f, 0, y + h * 0.12f,
                         Color.TRANSPARENT, Color.argb((int) (6 * strength), ar, ag, ab),
@@ -380,18 +472,6 @@ public final class GlassKit {
                 band.setColor(Color.argb(5, 0xFF, 0xFF, 0xFF));
                 canvas.drawRect(0, y, w, y + 1.2f, band);
             }
-
-            // 顶部高光 + 细描边（玻璃边缘）
-            edge.setShader(new LinearGradient(0, 0, w, 0,
-                    Color.argb(0, 0xFF, 0xFF, 0xFF), Color.argb(22, ar, ag, ab),
-                    Shader.TileMode.CLAMP));
-            edge.setStrokeWidth(2.2f);
-            canvas.drawLine(r, 1.2f, w - r, 1.2f, edge);
-            edge.setShader(null);
-            edge.setColor(Color.argb(20, ar, ag, ab));
-            edge.setStrokeWidth(1.4f);
-            canvas.drawRoundRect(rect, r, r, edge);
-            canvas.restore();
         }
 
         @Override public void setAlpha(int a) { fill.setAlpha(a); }

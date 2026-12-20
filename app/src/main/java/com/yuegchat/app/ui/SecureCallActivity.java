@@ -119,6 +119,12 @@ public class SecureCallActivity extends BaseActivity {
                 new View.OnClickListener() { @Override public void onClick(View v) { sendNearby(); } }));
         box.addView(UiKit.iconRow(this, "打开聊天页", "消息在聊天页以 🔐 前缀直接解密显示", "打开",
                 new View.OnClickListener() { @Override public void onClick(View v) { openChat(); } }));
+        box.addView(UiKit.iconRow(this, "加密语音通话", "VoIP · 复用会话密钥的 AES-GCM 逐帧加密音频", "呼叫",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    String to = peer;
+                    if (to == null || to.isEmpty()) { UiKit.toast(SecureCallActivity.this, "请先选择/输入对端账号"); return; }
+                    com.yuegchat.app.voip.VoipManager.get().startCall(SecureCallActivity.this, to);
+                } }));
 
         box.addView(UiKit.section(this, "最近加密消息"));
         LinearLayout mc = UiKit.card(this);
