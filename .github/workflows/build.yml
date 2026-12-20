@@ -56,6 +56,18 @@ jobs:
           python3 ../../backend/test_cloud.py
           } 2>&1 | tee rust-build.log
 
+      - name: 多语言 YEC 核心互通自检（C / C++ / Python / Node.js）
+        run: |
+          set -o pipefail
+          {
+          set -e
+          node --version
+          gcc --version | head -1
+          g++ --version | head -1
+          python3 --version
+          make -C yec all
+          } 2>&1 | tee yec-cross.log
+
       - name: 从源码编译全新 APK
         run: |
           set -e
@@ -89,7 +101,7 @@ jobs:
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
                     b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
                     b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
-                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.37-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.38-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
                     b'Lcom/yuegchat/app/core/ProtocolPolicy;', b'Lcom/yuegchat/app/net/OfflineQueue;',
                     b'Lcom/yuegchat/app/net/PeerDirectory;', b'Lcom/yuegchat/app/net/RelayRouter;',
                     b'Lcom/yuegchat/app/utils/RatchetSession;', b'Lcom/yuegchat/app/utils/GroupEpoch;',
@@ -119,7 +131,7 @@ jobs:
                     b'Lcom/yuegchat/app/arch/mvvm/PayCodeViewModel;', b'Lcom/yuegchat/app/ui/GlassClock;',
                     b'onTouch', b'dispatchTouchEvent', b'row_value_', b'Tokens',
                     'MVC / MVP / MVVM 融合'.encode(), '全局去闪时钟'.encode(), '成长值'.encode(),
-                    b'YEC1:', b'YEC1PAY:', b'YEC1I:', b'YEC1N:', b'YEC/1.0.37', b'Lcom/yuegchat/app/yec/Yec;',
+                    b'YEC1:', b'YEC1PAY:', b'YEC1I:', b'YEC1N:', b'YEC/1.0.38', b'Lcom/yuegchat/app/yec/Yec;',
                     b'Lcom/yuegchat/app/yec/YecCipher;', b'Lcom/yuegchat/app/yec/YecBus;',
                     b'Lcom/yuegchat/app/yec/YecDispatcher;', b'Lcom/yuegchat/app/yec/YecStore;',
                     b'Lcom/yuegchat/app/yec/YecGuard;', b'Lcom/yuegchat/app/yec/YecSession;',
@@ -127,7 +139,7 @@ jobs:
                     b'moveTaskToBack', b'exitPrevented', b'authorizeOutgoing',
                     'YEC/1 自研加密系统'.encode(), 'YEC 高精密架构流水线'.encode(),
                     '钱包账务一致性'.encode(), 'YEC 不退出契约'.encode(),
-                    b'YEC1V:', b'YEC/1.0.37', b'yecAuto', b'yecTopicCount', b'coverage',
+                    b'YEC1V:', b'YEC/1.0.38', b'yecAuto', b'yecTopicCount', b'coverage',
                     b'reconcileIfNeeded', b'repairNow', b'wallet_points_log', b'logPoints',
                     b'updateRowValue', b'softRefresh', b'frameAad', b'commitQuiet', b'topicOf',
                     b'VAULT_PREFIX', b'vaultOpen', b'decodeVault', b'yecRequest',
@@ -171,7 +183,18 @@ jobs:
                     '防重放窗口已持久化'.encode(), '帧预算状态可观测'.encode(),
                     '评审整改：自检幂等/安装留痕/窗口持久化'.encode(),
                     '固定测试向量与信封模糊测试'.encode(),
-                    'YEC 防重放窗口'.encode(), '持久化已启用'.encode()]:
+                    'YEC 防重放窗口'.encode(), '持久化已启用'.encode(),
+                    b'Lcom/yuegchat/app/yec/YecInterop;',
+                    b'Lcom/yuegchat/app/yec/YecRuntime;',
+                    b'Lcom/yuegchat/app/yec/YecTopic;',
+                    b'Lcom/yuegchat/app/yec/YecReplayWindow;',
+                    b'YEC-CROSS-SECRET', b'YEC/1.0.38', b'1.0.38-ui',
+                    b'specFingerprint', b'verifyKat', b'verifyEnvelopeStructure',
+                    b'CROSS_SECRET', b'PURPOSES', b'LANGUAGES', b'HEAD_LEN',
+                    'YEC 跨语言 ·'.encode(), 'YEC 跨语言规范与 KAT'.encode(),
+                    '跨语言规范常量一致'.encode(), '跨语言 KAT 三向量复验'.encode(),
+                    '跨语言信封结构校验'.encode(), '6 套实现共协议'.encode(),
+                    'java'.encode(), b'rust', b'node']:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',
@@ -185,7 +208,7 @@ jobs:
           set -e
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
-          git add -f YUegChat-全新版.apk build.log rust-build.log 2>/dev/null || git add -f YUegChat-全新版.apk build.log
+          git add -f YUegChat-全新版.apk build.log rust-build.log yec-cross.log 2>/dev/null || git add -f YUegChat-全新版.apk build.log
           git commit -m "全新源码工程编译产物 [skip ci]" || echo 无变更
           git push || true
       - uses: actions/upload-artifact@v4
@@ -198,7 +221,7 @@ jobs:
         run: |
           git config user.name lyu323
           git config user.email lyu323@users.noreply.github.com
-          cat rust-build.log build.log > ci-failure.log 2>/dev/null || cp build.log ci-failure.log 2>/dev/null || true
+          cat rust-build.log yec-cross.log build.log > ci-failure.log 2>/dev/null || cp build.log ci-failure.log 2>/dev/null || true
           cp YUegChat-全新版.apk ci-apk.bin 2>/dev/null || true
           git add -f ci-failure.log ci-apk.bin
           git commit -m "CI 失败日志 [skip ci]" || echo 无变更

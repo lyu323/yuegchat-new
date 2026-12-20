@@ -34,11 +34,15 @@ import com.yuegchat.app.core.RustCore;
  *   设备长期密钥一旦泄漏，攻击者在该 epoch 内可持续解密；对支付、VoIP 等高价值
  *   场景，上线前应做一次外部密码学审查，并考虑引入非对称双棘轮。
  *
+ * 【1.0.38 多语言】同一份《YEC/1 报文格式规范》由 Java / Rust / C / C++ / Python /
+ *   Node.js 六套实现共遵守，由 yec/tests/cross_lang.py 做 KAT 与信封交叉互通测试；
+ *   规范常量收敛在 YecInterop，任一语言改动布局或用途域都会被 CI 比对拦下。
+ *
  * 零第三方依赖：只用 JCA 与既有 Rust 核心原语（sha256Hex/ctEq/sealCheck/canonical/ratchet）。
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.37";
+    public static final String VERSION = "YEC/1.0.38";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -305,6 +309,17 @@ public final class Yec {
         r.ok("防重放窗口已持久化", YecReplayWindow.get().status().contains("持久化已启用"));
         r.ok("帧预算状态可观测", YecRuntime.get().coverage().contains("预算 3/帧")
                 && !"未初始化".equals(YecRuntime.get().coverage()));
+        // ---- 1.0.38 跨语言规范锚点 ----
+        r.ok("跨语言规范常量一致", YecInterop.PURPOSES.length == 10
+                && YecInterop.HEAD_LEN == 55 && YecInterop.REPLAY_WIDTH == 64
+                && YecInterop.LANGUAGES.length == 6
+                && "YEC-CROSS-SECRET".equals(YecInterop.CROSS_SECRET)
+                && YecInterop.specFingerprint().length() == 64);
+        r.ok("跨语言 KAT 三向量复验", YecInterop.verifyKat());
+        try {
+            String env = YecCipher.seal(secret, a, b, 3, 9002L, 0, "跨语言结构校验");
+            r.ok("跨语言信封结构校验", YecInterop.verifyEnvelopeStructure(env));
+        } catch (Throwable t) { r.ok("跨语言信封结构校验", false); }
     }
 
     private static String hex(byte[] b) {

@@ -67,7 +67,7 @@ public final class YecRuntime {
                 + "\n" + YecArch.get().status() + "\n" + YecIm.get().status()
                 + "\n" + YecDiscovery.get().status()
                 + "\n" + YecReplayWindow.get().status()
-                + "\n" + YecGuard.get().auditTrail();
+                + "\n" + YecInterop.status() + "\n" + YecGuard.get().auditTrail();
     }
 
     public String status() {

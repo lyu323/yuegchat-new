@@ -1,0 +1,5 @@
+c/libyec.so
+c/yec-cli
+cpp/yec-cpp
+__pycache__/
+*.pyc

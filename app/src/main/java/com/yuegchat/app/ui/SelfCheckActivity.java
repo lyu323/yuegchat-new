@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.37-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.38-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -87,7 +87,7 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-arch", new Runnable() { @Override public void run() {
             String st = com.yuegchat.app.yec.Yec.get().status();
-            boolean ok = st.contains("YEC/1.0.37") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.38") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecStore.get().version("yec.selftest") > 0
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -95,7 +95,7 @@ public class SelfCheckActivity extends BaseActivity {
         safe("yec-stack", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.Yec.Report r = cachedReport != null
                     ? cachedReport : com.yuegchat.app.yec.Yec.get().selfTest();
-            boolean ok = r.fail == 0 && r.pass >= 35
+            boolean ok = r.fail == 0 && r.pass >= 41
                     && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
                     && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
                     && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
@@ -158,6 +158,14 @@ public class SelfCheckActivity extends BaseActivity {
             check("固定测试向量与信封模糊测试", ok,
                     "KAT 3 项 · 模糊 192 例 · 乱序窗口 · 同方向真重放 · "
                     + com.yuegchat.app.yec.YecReplayWindow.get().status());
+        }});
+        safe("yec-interop", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecInterop.verifyKat()
+                    && com.yuegchat.app.yec.YecInterop.PURPOSES.length == 10
+                    && com.yuegchat.app.yec.YecInterop.LANGUAGES.length == 6
+                    && com.yuegchat.app.yec.Yec.get().status().contains("YEC 跨语言");
+            check("YEC 跨语言规范与 KAT", ok,
+                    com.yuegchat.app.yec.YecInterop.status() + " · 6 套实现共协议");
         }});
         safe("yec-global", new Runnable() { @Override public void run() {
             String cover = com.yuegchat.app.yec.Yec.get().coverage();
