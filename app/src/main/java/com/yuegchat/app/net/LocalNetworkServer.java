@@ -227,7 +227,8 @@ public final class LocalNetworkServer {
             else if (path.startsWith("/api/peers")) resp = peersJson().toString();
             else if (path.startsWith("/api/messages")) resp = messagesJson(query(path, "peer")).toString();
             else if ("POST".equals(method) && path.startsWith("/api/message")) {
-                resp = handlePostMessage(payload).toString();
+                resp = handlePostMessage(payload,
+                        s.getInetAddress().getHostAddress()).toString();
             } else if ("POST".equals(method) && path.startsWith("/api/friend")) {
                 resp = handlePostFriend(payload).toString();
             } else {
@@ -437,7 +438,7 @@ public final class LocalNetworkServer {
         return j;
     }
 
-    private JSONObject handlePostMessage(String payload) {
+    private JSONObject handlePostMessage(String payload, final String sourceIp) {
         try {
             JSONObject j = new JSONObject(payload);
             String from = j.optString("from", ""), nm = j.optString("name", "联网用户");
@@ -445,7 +446,7 @@ public final class LocalNetworkServer {
             if (from.isEmpty() || text.trim().isEmpty())
                 return new JSONObject().put("ok", false).put("error", "from/text 不能为空");
             ensureRemoteUser(from, nm);
-            incoming(from, nm, text.trim());
+            incoming(from, nm, text.trim(), sourceIp);
             return new JSONObject().put("ok", true).put("delivered", true);
         } catch (Throwable t) {
             try { return new JSONObject().put("ok", false).put("error", "JSON 格式错误"); }
@@ -522,7 +523,8 @@ public final class LocalNetworkServer {
                         String to = j.optString("to", "");
                         if (!text.isEmpty()) {
                             broadcast(c.id.isEmpty() ? "匿名" : c.id,
-                                    c.label, text, to, c.id.isEmpty() ? "" : c.id);
+                                    c.label, text, to, c.id.isEmpty() ? "" : c.id,
+                                    c.socket == null ? "" : c.socket.getInetAddress().getHostAddress());
                         }
                     } else if ("ping".equals(t)) {
                         sendJson(c, new JSONObject().put("t", "pong").put("ts", System.currentTimeMillis()));
@@ -543,7 +545,8 @@ public final class LocalNetworkServer {
     }
 
     /** 服务端发出的消息：写本地库 + 转发给指定 / 全部连接 */
-    private void broadcast(String from, String nm, String text, String to, String exclude) {
+    private void broadcast(String from, String nm, String text, String to, String exclude,
+                           final String sourceIp) {
         JSONObject j = new JSONObject();
         try { j.put("t", "msg").put("from", from).put("name", nm)
                 .put("text", text).put("ts", System.currentTimeMillis()); }
@@ -559,7 +562,7 @@ public final class LocalNetworkServer {
         }
         // 广播型消息本机服务端也要收：否则 A 连到 B 发消息，B 本机看不到
         if (to.isEmpty() && com.yuegchat.app.net.Envelope.parse(text) != null) {
-            com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text);
+            com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text, sourceIp);
         }
         String shown = text;
         com.yuegchat.app.net.Envelope e = com.yuegchat.app.net.Envelope.parse(text);
@@ -570,12 +573,12 @@ public final class LocalNetworkServer {
     }
 
     /** 收到外部发来的消息：落库 + 建好友 + 通知 UI + 转发给其他连接 */
-    private void incoming(String from, String nm, String text) {
+    private void incoming(String from, String nm, String text, final String sourceIp) {
         ensureRemoteUser(from, nm);
         try {
             // 统一收件入口：编码/占位用户/好友策略/刷新事件由 DataHub 收口，
             // SECURE2 / SECURE1 密文原样落库，由聊天页用会话密钥解密
-            com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text);
+            com.yuegchat.app.net.TransportHub.onRaw(ctx, from, nm, text, sourceIp);
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("Server.incoming", t); }
         boolean secure = (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
                 || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX));
@@ -583,14 +586,14 @@ public final class LocalNetworkServer {
         log("◂ 收到 " + nm + " (" + from + ")：" + shown);
         if (listener != null) listener.onIncoming(from, nm, shown);
         // 转发仍用原始密文，保证对端能用自己的会话密钥解密
-        broadcast(from, nm, text, "", from);
+        broadcast(from, nm, text, "", from, sourceIp);
         changed();
     }
 
     /** 供 TCP 客户端把收到的消息落到本机库并通知 UI */
     public void onRemoteMessage(String from, String nm, String text) {
         if (from == null || from.isEmpty()) return;
-        incoming(from, nm == null ? "联网用户" : nm, text == null ? "" : text);
+        incoming(from, nm == null ? "联网用户" : nm, text == null ? "" : text, "");
     }
 
     /** 远端账号不在本机 users 表，插入占位行让聊天页能正常显示 */

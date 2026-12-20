@@ -210,6 +210,9 @@ public final class YecDeviceEnv {
             if ((ai.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
                 mark("当前包为 debuggable 构建", RISK_NOTICE);
         } catch (Throwable ignored) {}
+        // 1.0.55：融合 YEC 深度 root 探测（含 /proc/kallsyms、/sys/module、getprop、
+        // 包可见性恢复后的管理器扫描），命中强信号直接高危环境 root
+        try { YecRootProbe.applyTo(this); } catch (Throwable ignored) {}
         if (risk >= RISK_HIGH) {
             try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
         }
@@ -281,7 +284,16 @@ public final class YecDeviceEnv {
         try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
     }
 
-    private void mark(String what, int level) {
+    /** 1.0.55：深度 root 探测结论回灌（同包组件调用，统一走 mark 口径） */
+    void markRootProbe(String detail, int score) {
+        rooted = true; rootManager = true;
+        rootDetail = detail;
+        mark("检出 root 环境（KernelSU/Magisk/APatch 类深度探测 " + score + " 分）", RISK_HIGH);
+        findings.put("root 方案明细(深度探测)", detail);
+        try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
+    }
+
+    void mark(String what, int level) {
         findings.put(what, level == RISK_HIGH ? "高风险" : "提示");
         if (level > risk) risk = level;
     }

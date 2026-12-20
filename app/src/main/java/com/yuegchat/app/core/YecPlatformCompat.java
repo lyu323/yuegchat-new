@@ -68,11 +68,26 @@ public final class YecPlatformCompat {
             java.util.List<android.app.ApplicationExitInfo> ls =
                     am.getHistoricalProcessExitReasons(null, 0, 3);
             if (ls == null || ls.isEmpty()) return "无历史退出记录";
-            android.app.ApplicationExitInfo e = ls.get(0);
-            return reasonName(e.getReason()) + " · " + shortDesc(e.getDescription())
-                    + " · " + new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
-                            java.util.Locale.getDefault()).format(new java.util.Date(e.getTimestamp()));
-        } catch (Throwable t) { return "退出原因读取失败：" + t.getClass().getSimpleName(); }
+            // 1.0.55：部分厂商实现会返回含 null 元素的列表或在 getter 上抛 NPE
+            // （vivo Android 17 报告「退出原因读取失败：NullPointerException」），逐段兜底
+            for (android.app.ApplicationExitInfo e : ls) {
+                if (e == null) continue;
+                int reason; String desc; long ts;
+                try { reason = e.getReason(); } catch (Throwable t) { continue; }
+                try { desc = e.getDescription(); } catch (Throwable t) { desc = ""; }
+                try { ts = e.getTimestamp(); } catch (Throwable t) { ts = System.currentTimeMillis(); }
+                String time = "时间未知";
+                try { time = new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
+                        java.util.Locale.getDefault()).format(new java.util.Date(ts)); }
+                catch (Throwable ignored) {}
+                return reasonName(reason) + " · " + shortDesc(desc) + " · " + time;
+            }
+            return "无有效历史退出记录";
+        } catch (Throwable t) {
+            // 1.0.55：把具体异常与已装守卫状态一起留痕，便于定位是厂商实现问题还是本 App 崩溃
+            return "退出原因读取失败：" + t.getClass().getSimpleName()
+                    + "（诊断层已兜底，不影响 App 运行）";
+        }
     }
 
     private static String reasonName(int r) {

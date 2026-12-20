@@ -82,6 +82,13 @@ public final class YecRuntime {
                 guarded("YecRuntime.YecBackend.contract", new IllegalStateException("后端接口预留契约异常"));
         } });
         // 1.0.54：本地库完整性校验作为第 18 组件（Keystore 主密钥 HMAC 基线 + 双锚）
+        // 1.0.55：深度 root 探测作为第 21 组件（只触发后台线程，不阻塞启动）
+        init("YecRootProbe", new Runnable() { @Override public void run() {
+            YecRootProbe.init(app);
+            if (!YecRootProbe.selfTest())
+                guarded("YecRuntime.YecRootProbe.contract",
+                        new IllegalStateException("深度 root 探测契约异常"));
+        } });
         init("YecDbGuard", new Runnable() { @Override public void run() {
             YecDbGuard.init(app);
         } });
@@ -100,9 +107,9 @@ public final class YecRuntime {
         } });
         // 全部组件成功后才标记就绪（与"是否跑过自检"解耦，评审 P0-3）
         // installed 严格由成功组件数累加，足以证明全量就绪；去掉历史指标残留造成的误判
-        ready = installed >= 20;
+        ready = installed >= 21;
         try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
-                + installed + "/20 组件 · ready=" + ready); } catch (Throwable ignored) {}
+                + installed + "/21 组件 · ready=" + ready); } catch (Throwable ignored) {}
         // 1.0.40：生产环境轻量自检放后台线程，不阻塞主线程；失败写日志 + 埋点
         try {
             new Thread(new Runnable() { @Override public void run() {
@@ -119,7 +126,7 @@ public final class YecRuntime {
         try {
             return YecConstants.consistent()
                     && YecTopic.duplicateCheck().isEmpty()
-                    && installed >= 20
+                    && installed >= 21
                     && YecReplayWindow.get().status().contains("持久化已启用")
                     && YecCrypto.nearSeqStatus().contains("持久化已启用")
                     && YecMedia.selfTest() && YecSend.selfTest()
@@ -151,7 +158,7 @@ public final class YecRuntime {
     public int installedCount() { return installed; }
     /** 组件安装明细：成功数 + 失败名单（自检页/状态矩阵可观测） */
     public String installDetail() {
-        return "YEC 运行时安装 " + installed + "/20 组件 · ready=" + ready
+        return "YEC 运行时安装 " + installed + "/21 组件 · ready=" + ready
                 + (failed.isEmpty() ? " · 无失败组件" : " · 失败组件 " + failed.toString());
     }
     public String failedComponents() {

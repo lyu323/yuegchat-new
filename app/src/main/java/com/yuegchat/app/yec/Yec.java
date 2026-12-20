@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.54";
+    public static final String VERSION = "YEC/1.0.55";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -398,9 +398,9 @@ public final class Yec {
             return YecProfileCard.selfTest() && YecRuntime.get().installedCount() >= 15
                     && YecProfileCard.build(null).isEmpty();
         }});
-        ok(r, "17 组件全量就绪与失败名单可观测", new Check() { @Override public boolean run() {
-            return YecRuntime.get().installedCount() >= 17
-                    && YecRuntime.get().installDetail().contains("/17 组件")
+        ok(r, "21 组件全量就绪与失败名单可观测", new Check() { @Override public boolean run() {
+            return YecRuntime.get().installedCount() >= 21
+                    && YecRuntime.get().installDetail().contains("/21 组件")
                     && YecRuntime.get().failedComponents() != null;
         }});
         ok(r, "YEC 后端接口预留（未启用）", new Check() { @Override public boolean run() {
@@ -589,7 +589,32 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && YecDisplayName.status().contains(
                             com.yuegchat.app.yushield.YuShield.VERSION)
-                    && Yec.VERSION.equals("YEC/1.0.54");
+                    && Yec.VERSION.equals("YEC/1.0.55");
+        }});
+        ok(r, "1.0.55 视频帧位图安全与通话心跳", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.voip.VoipVideoEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipSignaling.TICK_MS > 0
+                    && com.yuegchat.app.voip.VoipSignaling.TICK_LOST_MS
+                            > com.yuegchat.app.voip.VoipSignaling.TICK_MS
+                    && com.yuegchat.app.voip.VoipManager.get().modeStatus().contains("视频面");
+        }});
+        ok(r, "1.0.55 环境共享全自动与收敛", new Check() { @Override public boolean run() {
+            return YecDeviceShare.selfTest() && YecDeviceShare.autoEnabled()
+                    && YecDeviceShare.status().contains("全自动推送")
+                    && com.yuegchat.app.net.TransportHub.isControlForTest("YECD1:Pabc")
+                    && com.yuegchat.app.utils.MessageCodec.controlPlaceholder("YECD1:Pabc")
+                            .equals("[设备环境共享]");
+        }});
+        ok(r, "1.0.55 深度 root 探测与高危结论", new Check() { @Override public boolean run() {
+            return YecRootProbe.selfTest()
+                    && YecRootProbe.status().contains("深度 root 探测")
+                    && (YecRootProbe.result().score == 0 || YecRootProbe.result().rooted);
+        }});
+        ok(r, "1.0.55 本地库复原拦截与追溯", new Check() { @Override public boolean run() {
+            return YecDbGuard.selfTest()
+                    && YecDbGuard.status().contains("可信快照立即复原")
+                    && YecDbGuard.status().contains("追溯历史")
+                    && !YecDbGuard.history(null).isEmpty();
         }});
         ok(r, "1.0.54 加密视频面与形态分离", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipVideoEngine.selfTest()
@@ -618,7 +643,7 @@ public final class Yec {
             return com.yuegchat.app.core.YecPlatformCompat.selfTest()
                     && com.yuegchat.app.core.YecPlatformCompat.soAligned()
                     && com.yuegchat.app.core.YecPlatformCompat.status().contains("上次退出")
-                    && Yec.VERSION.equals("YEC/1.0.54");
+                    && Yec.VERSION.equals("YEC/1.0.55");
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

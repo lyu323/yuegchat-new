@@ -25,7 +25,10 @@ public final class VoipSignaling {
     public static final long RING_TIMEOUT_MS = 30000L;
 
     public static final String INVITE = "INVITE", RINGING = "RINGING", ACCEPT = "ACCEPT",
-            REJECT = "REJECT", HANGUP = "HANGUP", BUSY = "BUSY";
+            REJECT = "REJECT", HANGUP = "HANGUP", BUSY = "BUSY",
+            /** 1.0.55：通话中双向心跳，一端进程死亡后另一端能自动收尾 */
+            TICK = "TICK";
+    public static final long TICK_MS = 4000L, TICK_LOST_MS = 12000L;
 
     /** 分帧用竖线字段，内容里不允许出现 |（IP/端口/账号都不会含） */
     public static String build(String type, String callId, String from, String to, String extra) {

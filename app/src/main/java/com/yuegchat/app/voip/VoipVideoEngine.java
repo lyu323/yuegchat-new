@@ -280,9 +280,18 @@ public final class VoipVideoEngine {
                 lastRecvSeq = s;
             }
             seenWindow[slot] = true;
+            // 1.0.55：绝不使用 inPurgeable/inInputShareable —— 这类 ashmem 位图会被
+            // 系统在 ImageView 仍持有时回收，绘制阶段抛
+            // "Canvas: trying to use a recycled bitmap"（X100s Pro 崩溃日志根因）。
+            // 解到独立堆位图后再 copy 一份，彻底与解码缓冲/复用池解耦。
             BitmapFactory.Options op = new BitmapFactory.Options();
-            op.inPurgeable = true; op.inInputShareable = true;
-            return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, op);
+            op.inPurgeable = false; op.inInputShareable = false;
+            op.inPreferredConfig = Bitmap.Config.RGB_565;
+            Bitmap b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, op);
+            if (b == null || b.isRecycled()) return null;
+            Bitmap safe = b.copy(Bitmap.Config.RGB_565, false);
+            if (safe != b) b.recycle();
+            return safe;
         } catch (Throwable t) { return null; }
     }
 
@@ -361,6 +370,7 @@ public final class VoipVideoEngine {
                 + " · 发 " + framesSent + " / 收 " + framesRecv
                 + " / 拒绝 " + framesRejected + " 帧"
                 + (lastFrameAt > 0 ? "" : " · 尚未收到对端画面")
+                + (networkOn && remote != null ? " · 对端 " + remote.getHostAddress() + ":" + remotePort : "")
                 + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
     }
 

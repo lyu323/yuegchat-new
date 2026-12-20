@@ -42,6 +42,9 @@ public final class VoipManager {
     private VoipVideoEngine.FrameListener videoListener;
     private String videoPeerIp = "";
     private int videoPeerPort = VoipSignaling.VIDEO_PORT;
+    /** 1.0.55：信令包真实来源 IP（对方自报网卡地址不可信，尤其 5G+WiFi 双网卡机型） */
+    private volatile String signalSourceIp = "";
+    private long lastPeerSeen = 0L, lastTickSent = 0L;
 
     private VoipManager() {}
 
@@ -91,13 +94,22 @@ public final class VoipManager {
 
     /** 收信令（已在 TransportHub 的收件线程，UI 操作统一 post 主线程） */
     public void onSignal(final Context c, String from, String payload) {
+        onSignal(c, from, payload, "");
+    }
+
+    /** 1.0.55：带来源 IP 的收信令入口，由 TransportHub.onRaw 调用 */
+    public void onSignal(final Context c, String from, String payload, String sourceIp) {
         final String[] f = VoipSignaling.parse(payload);
         if (f == null) return;
         final String type = f[0], cid = f[1], extra = f.length > 4 ? f[4] : "";
         Context ctx = c == null ? null : c.getApplicationContext();
         if (ctx == null) ctx = App.app();
         final Context app = ctx;
+        if (sourceIp != null && !sourceIp.isEmpty()
+                && !"0.0.0.0".equals(sourceIp) && !"127.0.0.1".equals(sourceIp))
+            signalSourceIp = sourceIp;
         synchronized (this) {
+            lastPeerSeen = System.currentTimeMillis();
             if (VoipSignaling.INVITE.equals(type)) {
                 if (state != IDLE) {
                     VoipSignaling.send(app, from, VoipSignaling.BUSY, cid, "");
@@ -134,6 +146,10 @@ public final class VoipManager {
                 info = "对方忙";
                 remoteEnded = true;
                 end(app, false);
+            } else if (VoipSignaling.TICK.equals(type)) {
+                // 1.0.55：通话中双向心跳；只刷新存活时间，不发通知、不落库、不重绘
+                if (state == ACTIVE && cid.equals(callId)) lastPeerSeen = System.currentTimeMillis();
+                return;
             } else if (VoipSignaling.HANGUP.equals(type)) {
                 if (!cid.equals(callId)) return;
                 info = "通话已结束";
@@ -193,6 +209,7 @@ public final class VoipManager {
         try { video.stop(); } catch (Throwable ignored) {}
         videoPeerIp = ""; videoPeerPort = VoipSignaling.VIDEO_PORT;
         videoHolder = null; videoListener = null;
+        signalSourceIp = ""; lastPeerSeen = 0L; lastTickSent = 0L;
         state = IDLE; callId = ""; remoteAddr = ""; voipKey = ""; videoCall = false;
         audioDiag = "未启动";
         activeAt = 0L;
@@ -239,13 +256,19 @@ public final class VoipManager {
             return;
         }
         String[] e = VoipSignaling.splitExtra(addr);
-        String ip = e[0].isEmpty() ? addr : e[0];
+        // 1.0.55 根因修复：extra 里的 host 是对方 LanHub.localIp() 自报值，
+        // 在 5G+WiFi 双网卡机型上常是蜂窝网地址（对端不可达）→ 音视频「发 N / 收 0」。
+        // 优先用信令 HTTP/LAN 包的真实来源 IP，其次已学习到的可达端点，最后才用自报值。
+        String ip = signalSourceIp;
+        if (ip.isEmpty()) {
+            try { ip = com.yuegchat.app.net.YecTransfer.hostFor(c, peer); } catch (Throwable ignored) {}
+        }
+        if (ip.isEmpty()) ip = e[0].isEmpty() ? addr : e[0];
         int port = VoipSignaling.AUDIO_PORT;
         try { if (!e[1].isEmpty()) port = Integer.parseInt(e[1]); }
         catch (Throwable ignored) {}
         if (ip.isEmpty() || "0.0.0.0".equals(ip)) {
-            try { ip = com.yuegchat.app.net.YecTransfer.hostFor(c, peer); }
-            catch (Throwable ignored) {}
+            ip = signalSourceIp;
         }
         if (ip.contains(":")) {   // hostFor 可能返回 host:port
             try {
@@ -273,6 +296,7 @@ public final class VoipManager {
             catch (Throwable ignored) { videoPeerPort = VoipSignaling.VIDEO_PORT; }
             // 1.0.54：视频通话接通后立即挂上加密视频收发面（若画面区已就绪）
             if (videoCall) startVideo(c, key);
+            lastPeerSeen = System.currentTimeMillis();
             setAudioDiag("密钥 " + (fallback ? "会话密钥兜底" : "X25519 协商")
                     + " · 对端 " + ip + ":" + port + " · " + audio.status()
                     + (videoCall ? "\n" + video.status() : ""));
@@ -305,13 +329,25 @@ public final class VoipManager {
         if (!videoCall) return;
         Context app = com.yuegchat.app.App.app();
         if (app == null) return;
+        String key = "";
+        if (state == ACTIVE) try {
+            key = voipKey.isEmpty() ? SecureSession.key(app, peer) : voipKey;
+            // 1.0.55：通话已接通但画面区才创建 → 一次性 start(带密钥+对端地址)，
+            // 不走「先空密钥预览再 attachNetwork」两段式，避免网络面漏挂。
+            if (!videoPeerIp.isEmpty() && !key.isEmpty() && !video.isRunning()) {
+                try { video.start(app, key, videoPeerIp, videoPeerPort,
+                        videoHolder, videoListener); }
+                catch (Throwable t) {
+                    com.yuegchat.app.core.AppLog.e("VoipManager.videoStart", t);
+                }
+            }
+        } catch (Throwable ignored) {}
         if (!video.isRunning()) {
             // 来电未接听：只开本机预览，不启网络、不发明文帧
             try { video.start(app, "", "", VoipSignaling.VIDEO_PORT, videoHolder, videoListener); }
             catch (Throwable t) { com.yuegchat.app.core.AppLog.e("VoipManager.videoPreview", t); }
         } else video.attachPreview(videoHolder);
-        if (state == ACTIVE) try {
-            String key = voipKey.isEmpty() ? SecureSession.key(app, peer) : voipKey;
+        if (state == ACTIVE && !key.isEmpty()) try {
             startVideo(app, key);
         } catch (Throwable ignored) {}
     }
@@ -350,8 +386,27 @@ public final class VoipManager {
         cancelTicker();
         ticker = new Runnable() { @Override public void run() {
             if (state != ACTIVE) return;
+            long now = System.currentTimeMillis();
             Listener l = listener;
-            if (l != null) try { l.onTick((System.currentTimeMillis() - activeAt) / 1000L); } catch (Throwable ignored) {}
+            if (l != null) try { l.onTick((now - activeAt) / 1000L); } catch (Throwable ignored) {}
+            // 1.0.55：通话中链路心跳 —— 一端进程崩溃/被系统杀掉时，
+            // 另一端 12s 内自动收尾，不再永远定格在「通话中」（图三另一台仍显示通话界面）
+            if (now - lastTickSent >= VoipSignaling.TICK_MS) {
+                lastTickSent = now;
+                try {
+                    Context app = com.yuegchat.app.App.app();
+                    if (app != null) VoipSignaling.send(app, peer, VoipSignaling.TICK, callId, "");
+                } catch (Throwable ignored) {}
+            }
+            if (lastPeerSeen > 0L && now - lastPeerSeen > VoipSignaling.TICK_LOST_MS) {
+                synchronized (VoipManager.this) {
+                    info = "对端链路失联，已自动结束通话";
+                    remoteEnded = true;
+                }
+                Context app = com.yuegchat.app.App.app();
+                end(app, false); fire();
+                return;
+            }
             AppExecutors.mainDelayed(this, 1000L);
         }};
         AppExecutors.mainDelayed(ticker, 1000L);

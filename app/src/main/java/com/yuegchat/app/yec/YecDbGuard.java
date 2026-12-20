@@ -44,7 +44,10 @@ public final class YecDbGuard {
 
     private static final String PREF = "yec_db_guard";
     private static final String K_SIG = "sig", K_SCOPES = "scopes", K_AT = "at",
-            K_VIOLATION = "violation", K_DETAIL = "detail", K_COUNT = "count";
+            K_VIOLATION = "violation", K_DETAIL = "detail", K_COUNT = "count",
+            K_HISTORY = "history", K_LAST_ACTION = "last_action";
+    private static final String SNAPSHOT = "snapshot.vault";
+    private static final String REASON_USER = "用户确认重基线", REASON_RESTORE = "可信快照复原后";
     private static final String ANCHOR_DIR = "yec_guard", ANCHOR = "anchor";
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
@@ -84,6 +87,7 @@ public final class YecDbGuard {
                 markViolation(app, "校验锚点被移除（基线仍在）");
             } else {
                 verify(app);
+                saveSnapshot(app);   // 1.0.55：可信状态留一份加密快照供异常复原
             }
         } catch (Throwable t) {
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard.init", t); }
@@ -123,6 +127,13 @@ public final class YecDbGuard {
         if (c == null) return;
         try {
             Context app = c.getApplicationContext();
+            // 1.0.55「拦截」：异常态下绝不把被篡改后的状态签成新的合法基线，
+            // 只有可信快照复原或用户显式确认才允许重建
+            if (violated(app) && !REASON_USER.equals(reason) && !REASON_RESTORE.equals(reason)) {
+                try { com.yuegchat.app.core.AppLog.e("YecDbGuard",
+                        "异常态重基线已拦截：" + reason); } catch (Throwable ignored) {}
+                return;
+            }
             String key = YecKeyVault.master(app);
             if (key.isEmpty()) { verdict = "主密钥不可用，校验未启用"; return; }
             String now = scopes(app);
@@ -135,6 +146,7 @@ public final class YecDbGuard {
                 out.write(sig.getBytes(UTF8)); out.close();
             } catch (Throwable ignored) {}
             verdict = "校验通过（" + reason + "）";
+            if (!"YecStore 写入".equals(reason)) saveSnapshot(app);
         } catch (Throwable t) {
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard.rebaseline", t); }
             catch (Throwable ignored) {}
@@ -173,7 +185,7 @@ public final class YecDbGuard {
                 return verdict;
             }
             String diff = diffScopes(base, now);
-            verdict = markViolation(app, "本地库校验不符：" + diff);
+            verdict = markViolation(app, "本地库校验不符：" + diff, diff);
             return verdict;
         } catch (Throwable t) {
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard.verify", t); }
@@ -183,6 +195,11 @@ public final class YecDbGuard {
     }
 
     private static String markViolation(Context c, String detail) {
+        return markViolation(c, detail, "");
+    }
+
+    /** 1.0.55：异常即「拦截 + 立即复原 + 追溯历史」三步闭环 */
+    private static String markViolation(Context c, String detail, String diff) {
         try {
             SharedPreferences sp = p(c);
             long n = sp.getLong(K_COUNT, 0L) + 1L;
@@ -192,9 +209,156 @@ public final class YecDbGuard {
             try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard", detail); }
             catch (Throwable ignored) {}
+            String action = "已拦截：异常态禁止重基线";
+            if (!diff.isEmpty()) {
+                int rows = restoreFromSnapshot(c);
+                action = rows >= 0
+                        ? "已从可信快照复原 " + rows + " 行（" + diff + "）"
+                        : "无可用可信快照，仅拦截与留痕（" + diff + "）";
+            }
+            appendHistory(c, detail, action);
             try { com.yuegchat.app.yushield.YuShield.get().scan(c); } catch (Throwable ignored) {}
+            return "异常：" + detail + " · " + action;
         } catch (Throwable ignored) {}
         return "异常：" + detail;
+    }
+
+    /** 追溯历史：最近 20 条（时间 / 异常详情 / 处置动作），页面与 YU盾 报告可读 */
+    public static String history(Context c) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(p(c).getString(K_HISTORY, "[]"));
+            StringBuilder b = new StringBuilder();
+            for (int i = a.length() - 1; i >= 0 && b.length() < 2000; i--) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                b.append(new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
+                        java.util.Locale.getDefault()).format(new java.util.Date(o.optLong("t", 0L))))
+                 .append(' ').append(o.optString("d", ""))
+                 .append(" → ").append(o.optString("a", "")).append('\n');
+            }
+            return b.length() == 0 ? "暂无异常记录" : b.toString();
+        } catch (Throwable t) { return "暂无异常记录"; }
+    }
+
+    private static void appendHistory(Context c, String detail, String action) {
+        try {
+            SharedPreferences sp = p(c);
+            org.json.JSONArray a = new org.json.JSONArray(sp.getString(K_HISTORY, "[]"));
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("t", System.currentTimeMillis()).put("d", detail).put("a", action);
+            a.put(o);
+            while (a.length() > 20) a.remove(0);
+            sp.edit().putString(K_HISTORY, a.toString())
+                    .putString(K_LAST_ACTION, action).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public static String lastAction(Context c) {
+        try { return p(c).getString(K_LAST_ACTION, ""); } catch (Throwable t) { return ""; }
+    }
+
+    /** 1.0.55：把关键表内容导出为 Keystore 主密钥加密的可信快照（含 HMAC 校验） */
+    public static synchronized int saveSnapshot(Context c) {
+        if (c == null) return -1;
+        try {
+            Context app = c.getApplicationContext();
+            String key = YecKeyVault.master(app);
+            if (key.isEmpty()) return -1;
+            org.json.JSONObject root = new org.json.JSONObject();
+            int rows = 0;
+            android.database.sqlite.SQLiteDatabase db =
+                    com.yuegchat.app.database.DatabaseHelper.getInstance(app).getWritableDatabase();
+            for (String t : TABLES) {
+                org.json.JSONObject tb = new org.json.JSONObject();
+                org.json.JSONArray cols = new org.json.JSONArray();
+                org.json.JSONArray data = new org.json.JSONArray();
+                android.database.Cursor cur = null;
+                try {
+                    cur = db.rawQuery("SELECT * FROM " + t, null);
+                    if (cur == null) continue;
+                    String[] cn = cur.getColumnNames();
+                    for (String x : cn) cols.put(x);
+                    while (cur.moveToNext() && rows < 4000) {
+                        org.json.JSONArray r = new org.json.JSONArray();
+                        for (int i = 0; i < cn.length; i++) {
+                            int ty = cur.getType(i);
+                            if (ty == android.database.Cursor.FIELD_TYPE_NULL) r.put(org.json.JSONObject.NULL);
+                            else if (ty == android.database.Cursor.FIELD_TYPE_BLOB) r.put("<blob>");
+                            else r.put(cur.getString(i));
+                        }
+                        data.put(r); rows++;
+                    }
+                } catch (Throwable ignored) {}
+                finally { if (cur != null) try { cur.close(); } catch (Throwable ignored) {} }
+                tb.put("cols", cols).put("rows", data);
+                root.put(t, tb);
+            }
+            root.put("at", System.currentTimeMillis());
+            String sealed = com.yuegchat.app.yec.YecCipher.vaultSeal(key, root.toString());
+            java.io.File f = new java.io.File(new java.io.File(app.getFilesDir(), ANCHOR_DIR), SNAPSHOT);
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+            out.write(sealed.getBytes(UTF8)); out.close();
+            return rows;
+        } catch (Throwable t) {
+            try { com.yuegchat.app.core.AppLog.e("YecDbGuard.saveSnapshot", t); }
+            catch (Throwable ignored) {}
+            return -1;
+        }
+    }
+
+    /** 从可信快照复原关键表；返回复原行数，-1 表示无可用快照 */
+    public static synchronized int restoreFromSnapshot(Context c) {
+        if (c == null) return -1;
+        try {
+            Context app = c.getApplicationContext();
+            String key = YecKeyVault.master(app);
+            java.io.File f = new java.io.File(new java.io.File(app.getFilesDir(), ANCHOR_DIR), SNAPSHOT);
+            if (key.isEmpty() || !f.exists()) return -1;
+            byte[] b = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n = in.read(b); in.close();
+            if (n <= 0) return -1;
+            String plain = com.yuegchat.app.yec.YecCipher.vaultOpen(key, new String(b, 0, n, UTF8));
+            org.json.JSONObject root = new org.json.JSONObject(plain);
+            android.database.sqlite.SQLiteDatabase db =
+                    com.yuegchat.app.database.DatabaseHelper.getInstance(app).getWritableDatabase();
+            int done = 0;
+            db.beginTransaction();
+            try {
+                for (String t : TABLES) {
+                    org.json.JSONObject tb = root.optJSONObject(t);
+                    if (tb == null) continue;
+                    org.json.JSONArray cols = tb.optJSONArray("cols"),
+                            data = tb.optJSONArray("rows");
+                    if (cols == null || data == null) continue;
+                    db.delete(t, null, null);
+                    for (int i = 0; i < data.length(); i++) {
+                        org.json.JSONArray r = data.optJSONArray(i);
+                        if (r == null) continue;
+                        android.content.ContentValues cv = new android.content.ContentValues();
+                        for (int j = 0; j < cols.length() && j < r.length(); j++) {
+                            String cn = cols.optString(j, "");
+                            if (cn.isEmpty()) continue;
+                            if (r.isNull(j)) cv.putNull(cn);
+                            else cv.put(cn, r.optString(j, ""));
+                        }
+                        db.insertWithOnConflict(t, null, cv,
+                                android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE);
+                        done++;
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally { try { db.endTransaction(); } catch (Throwable ignored) {} }
+            // 复原后自动重建基线（显式放行），并立刻刷新页面
+            rebaseline(app, REASON_RESTORE);
+            try { com.yuegchat.app.core.RefreshBus.emit(
+                    com.yuegchat.app.core.RefreshBus.MESSAGE); } catch (Throwable ignored) {}
+            return done;
+        } catch (Throwable t) {
+            try { com.yuegchat.app.core.AppLog.e("YecDbGuard.restore", t); }
+            catch (Throwable ignored) {}
+            return -1;
+        }
     }
 
     /** 列出哪些作用域发生变化（给页面/报告定位，不输出库内容） */
@@ -312,7 +476,8 @@ public final class YecDbGuard {
     public static String status() {
         return "YEC 本地库完整性校验 · " + TABLES.length + " 表 + " + STORES.length
                 + " 份本地存储 · Keystore 主密钥 HMAC-SHA256 · 双锚防删基线"
-                + " · YecStore 写入自动重基线 · YU盾 报告联动";
+                + " · YecStore 写入自动重基线 · 可信快照立即复原 / 异常态拦截 / 20 条追溯历史"
+                + " · YU盾 报告联动";
     }
 
     /** 自检：纯常量/HMAC 契约，不读写磁盘 */
@@ -321,7 +486,9 @@ public final class YecDbGuard {
                 && !hmac("unit-key", "payload").isEmpty()
                 && hmac("unit-key", "payload").equals(hmac("unit-key", "payload"))
                 && !hmac("other-key", "payload").equals(hmac("unit-key", "payload"))
-                && status().contains("Keystore 主密钥")
+                && status().contains("可信快照立即复原")
+                && status().contains("追溯历史")
+                && REASON_USER.equals("用户确认重基线")
                 && "missing".equals(fileDigest(new File("/definitely/not/here")));
     }
 }

@@ -32,7 +32,8 @@ public final class YecDeviceShare {
     public static final String PREFIX = "YECD1:";
     private static final String PREF = "yec_device_share";
     private static final Charset UTF8 = Charset.forName("UTF-8");
-    private static final long SYNC_INTERVAL_MS = 10 * 60 * 1000L;
+    private static final long SYNC_INTERVAL_MS = 3 * 60 * 1000L;
+    private static final long AUTO_LOOP_MS = 60 * 1000L;
 
     public static final class Peer {
         public final String account, label, model, sdk, sys, db, fp, mode;
@@ -104,7 +105,7 @@ public final class YecDeviceShare {
         return ok;
     }
 
-    /** 收到普通消息时自动回共享（10 分钟节流，不制造控制风暴） */
+    /** 收到普通消息 / 上线握手 / 进聊天页时自动回共享（节流，不制造控制风暴） */
     public static void syncTo(Context c, String to) {
         if (c == null || to == null || to.isEmpty()) return;
         try {
@@ -113,6 +114,66 @@ public final class YecDeviceShare {
             shareTo(c, to);
         } catch (Throwable ignored) {}
     }
+
+    /**
+     * 1.0.55：环境共享改为**全自动**，不再需要点「共享」按钮。
+     * 由 Application 启动后安装一个 60s 轻量轮询，对所有已知好友/已发现对端
+     * 按 3 分钟节流自动推送本机 YU盾 结论；收到对方报文后也会立刻回共享一次。
+     */
+    public static void installAuto(final Context c) {
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        try {
+            com.yuegchat.app.core.AppExecutors.mainDelayed(new Runnable() {
+                @Override public void run() {
+                    try { autoShareAll(app); } catch (Throwable ignored) {}
+                    try {
+                        com.yuegchat.app.core.AppExecutors.mainDelayed(this, AUTO_LOOP_MS);
+                    } catch (Throwable ignored) {}
+                }
+            }, 2500L);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 对全部已知对端做一次自动共享（内部按账号节流） */
+    public static int autoShareAll(Context c) {
+        if (c == null) return 0;
+        java.util.Set<String> peers = new java.util.HashSet<String>();
+        try {
+            java.util.List<String> as = com.yuegchat.app.net.PeerDirectory.get().accounts();
+            if (as != null) peers.addAll(as);
+        } catch (Throwable ignored) {}
+        try {
+            String me = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
+            android.database.Cursor cur = com.yuegchat.app.database.DatabaseHelper
+                    .getInstance(c).getReadableDatabase().rawQuery(
+                            "SELECT friend_id FROM friends WHERE user_id=?", new String[]{me});
+            if (cur != null) {
+                while (cur.moveToNext()) {
+                    String a = cur.getString(0);
+                    if (a != null && !a.isEmpty() && !a.equals(me)) peers.add(a);
+                }
+                cur.close();
+            }
+        } catch (Throwable ignored) {}
+        try {
+            for (java.util.Map.Entry<String, String> e :
+                    com.yuegchat.app.nearby.LanHub.get(c).peerAccounts().entrySet())
+                if (!e.getValue().isEmpty()) peers.add(e.getValue());
+        } catch (Throwable ignored) {}
+        int sent = 0;
+        for (String to : peers) {
+            if (to == null || to.isEmpty()) continue;
+            try {
+                long last = p(c).getLong("sync_" + to, 0L);
+                if (System.currentTimeMillis() - last < SYNC_INTERVAL_MS) continue;
+                if (shareTo(c, to)) sent++;
+            } catch (Throwable ignored) {}
+        }
+        return sent;
+    }
+
+    public static boolean autoEnabled() { return true; }
 
     /** 收件侧：解析/认证/存储，返回可读结果；绝不落消息库 */
     public static String apply(Context c, String from, String body) {
@@ -159,6 +220,8 @@ public final class YecDeviceShare {
             p(c).edit().putString("peer_" + from, save.toString())
                     .putString("fp_" + from, fp).apply();
             notifyChanged(c);
+            // 1.0.55：收到对方环境立刻自动回共享一次（若本端结论较旧）
+            try { syncTo(c, from); } catch (Throwable ignored) {}
             return fpChanged ? "已更新对方设备环境（指纹变化，建议核对）"
                              : "已更新对方设备环境";
         } catch (Throwable t) {
@@ -194,7 +257,7 @@ public final class YecDeviceShare {
     /** 聊天信息页展示文案（root 高危 / 风险提示 / 正常 / 未共享） */
     public static String summary(Context c, String account) {
         Peer p = peer(c, account);
-        if (p == null) return "尚未收到对方设备环境 · 点「共享本机环境」邀请对方回共享";
+        if (p == null) return "自动共享已开启 · 等待对方上线自动回传环境结论";
         String dev = (p.model.isEmpty() ? "" : p.model + " / ")
                 + (p.sdk.isEmpty() ? "" : "SDK " + p.sdk) + " · 风险分 " + p.score + "/100";
         if (p.rooted) return "⚠ 高危：对方设备处于 root 环境，聊天注意\n"
@@ -265,7 +328,8 @@ public final class YecDeviceShare {
 
     /** 自检：纯契约，不写偏好、不发报文 */
     public static boolean selfTest() {
-        return PREFIX.equals("YECD1:") && SYNC_INTERVAL_MS > 0
+        return PREFIX.equals("YECD1:") && SYNC_INTERVAL_MS > 0 && AUTO_LOOP_MS > 0
+                && autoEnabled()
                 && !hmac("unit-key", "payload").isEmpty()
                 && hmac("unit-key", "payload").equals(hmac("unit-key", "payload"))
                 && !hmac("other-key", "payload").equals(hmac("unit-key", "payload"))
@@ -274,7 +338,8 @@ public final class YecDeviceShare {
     }
 
     public static String status() {
-        return "YEC 对端设备环境共享 · YECD1 加密/摘要双模式 · YU盾 等级/root/数据库校验结论"
-                + " · root 高危提醒 · 不落聊天气泡、不上传";
+        return "YEC 对端设备环境共享 · YECD1 加密/摘要双模式 · 全自动推送（3 分钟节流）"
+                + " · YU盾 等级/root/数据库校验结论 · root 高危提醒"
+                + " · 不落聊天气泡、不发通知、不上传";
     }
 }

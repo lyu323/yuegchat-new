@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.54";
+    public static final String VERSION = "YUS/1.0.55";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -51,6 +51,7 @@ public final class YuShield {
     public static void init(Context c) { I.scan(c); }
 
     public synchronized void scan(Context c) {
+        try { com.yuegchat.app.yec.YecRootProbe.rescan(c); } catch (Throwable ignored) {}
         List<YuShieldReport.Item> out = new ArrayList<YuShieldReport.Item>();
         int s = 0;
         boolean anomalyHit = false, runtimeHit = false, rootHit = false;
@@ -144,6 +145,12 @@ public final class YuShield {
                         YuShieldPolicy.W_BACKEND, false));
             } catch (Throwable ignored) {}
             // 1.0.54：对端环境共享 / 本地库校验 / 视频面 / 高版本兼容 写进同一份报告
+            try {
+                out.add(new YuShieldReport.Item("YEC 深度 root 探测联动",
+                        com.yuegchat.app.yec.YecRootProbe.status(),
+                        YuShieldPolicy.W_BACKEND,
+                        com.yuegchat.app.yec.YecRootProbe.result().rooted));
+            } catch (Throwable ignored) {}
             try {
                 int risky = com.yuegchat.app.yec.YecDeviceShare.riskyCount(c);
                 out.add(new YuShieldReport.Item("对端设备环境共享联动",
@@ -256,7 +263,7 @@ public final class YuShield {
     }
 
     /**
-     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.54"，org.json 会把 '/' 写成 "\/"，
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.55"，org.json 会把 '/' 写成 "\/"，
      * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
      * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
      * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，

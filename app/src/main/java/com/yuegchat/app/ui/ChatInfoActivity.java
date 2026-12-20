@@ -134,14 +134,14 @@ public class ChatInfoActivity extends BaseActivity {
 
         // 1.0.54：设备环境共享（YEC×YU盾）——显示对方环境、root 高危提醒
         LinearLayout rowShare = UiKit.iconRow(this, "设备环境共享",
-                "把本机 YU盾 结论共享给对方，并查看对方环境", "共享 ›",
+                "自动共享已开启 · 无需手动发送，收发均不落聊天界面", "立即同步 ›",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         boolean ok = com.yuegchat.app.yec.YecDeviceShare.shareTo(
                                 ChatInfoActivity.this, peer);
                         UiKit.toast(ChatInfoActivity.this, ok
-                                ? "已共享本机环境结论（对方上线会自动收到）"
-                                : "共享报文生成失败");
+                                ? "已立即同步本机环境结论（平时自动共享）"
+                                : "同步报文生成失败");
                         refreshStatus();
                     }
                 });
@@ -228,9 +228,11 @@ public class ChatInfoActivity extends BaseActivity {
         tvDb = cardBody("", com.yuegchat.app.yec.YecUiContract.OK);
         tvDb.setMaxLines(4);
         dbCard.addView(tvDb);
+        LinearLayout dbBtns = new LinearLayout(this);
+        dbBtns.setOrientation(LinearLayout.HORIZONTAL);
         TextView rebase = UiKit.text(this, "重新建立校验基线 ›", 10,
                 com.yuegchat.app.yec.YecUiContract.BACK);
-        rebase.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        rebase.setPadding(0, UiKit.dp(this, 6), UiKit.dp(this, 16), 0);
         rebase.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.yec.YecDbGuard.rebaselineByUser(ChatInfoActivity.this);
@@ -238,7 +240,20 @@ public class ChatInfoActivity extends BaseActivity {
                 refreshStatus();
             }
         });
-        dbCard.addView(rebase);
+        dbBtns.addView(rebase);
+        TextView restore = UiKit.text(this, "立即从可信快照复原 ›", 10,
+                com.yuegchat.app.yec.YecUiContract.MEDIA);
+        restore.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        restore.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                int n = com.yuegchat.app.yec.YecDbGuard.restoreFromSnapshot(ChatInfoActivity.this);
+                UiKit.toast(ChatInfoActivity.this, n >= 0
+                        ? "已复原 " + n + " 行并重建基线" : "无可用可信快照");
+                refreshStatus();
+            }
+        });
+        dbBtns.addView(restore);
+        dbCard.addView(dbBtns);
         box.addView(dbCard);
 
         final LinearLayout contractCard = UiKit.card(this);
@@ -360,8 +375,12 @@ public class ChatInfoActivity extends BaseActivity {
         } catch (Throwable ignored) {}
         if (tvDb != null) try {
             com.yuegchat.app.yec.YecDbGuard.verify(this);
+            String hist = com.yuegchat.app.yec.YecDbGuard.history(this);
             tvDb.setText(com.yuegchat.app.yec.YecDbGuard.verdict(this)
-                    + "\n" + com.yuegchat.app.yec.YecDbGuard.status());
+                    + "\n" + com.yuegchat.app.yec.YecDbGuard.status()
+                    + "\n最近处置：" + (com.yuegchat.app.yec.YecDbGuard.lastAction(this).isEmpty()
+                            ? "无" : com.yuegchat.app.yec.YecDbGuard.lastAction(this))
+                    + "\n追溯历史：" + hist.split("\n")[0]);
             tvDb.setTextColor(com.yuegchat.app.yec.YecDbGuard.violated(this)
                     ? com.yuegchat.app.yec.YecUiContract.FAIL
                     : com.yuegchat.app.yec.YecUiContract.OK);

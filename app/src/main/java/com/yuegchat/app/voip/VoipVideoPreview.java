@@ -41,11 +41,13 @@ public final class VoipVideoPreview {
 
         int w = UiKit.dp(c, 84), h = UiKit.dp(c, 112);
         local = new SurfaceView(c);
+        // 1.0.55：SurfaceView 设不透明 background 会盖住相机预览（真机小窗黑块根因）；
+        // 提到媒体叠层并去掉背景，边框交给父容器画布。
+        local.setZOrderMediaOverlay(true);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
         lp.gravity = Gravity.TOP | Gravity.END;
         lp.rightMargin = UiKit.dp(c, 8);
         lp.topMargin = UiKit.dp(c, 8);
-        local.setBackground(UiKit.round(0xFF1C2333, 10, c));
         root.addView(local, lp);
 
         hint = UiKit.text(c, "视频画面 · 等待接通", 10, UiKit.C_FFFFFF);
@@ -61,8 +63,11 @@ public final class VoipVideoPreview {
 
     /** 对端解密帧到达（已由引擎 post 到主线程） */
     public void onRemoteFrame(Bitmap b) {
-        if (b == null) return;
+        if (b == null || b.isRecycled()) return;
         try {
+            // 1.0.55：先摘掉旧 drawable 再挂新的；绝不 recycle 旧位图（交给 GC），
+            // 避免绘制线程正在用旧帧时对象被回收触发 Canvas 崩溃。
+            remote.setImageDrawable(null);
             remote.setImageBitmap(b);
             waiting.setVisibility(android.view.View.GONE);
             hint.setText("对端画面 · AES-256-GCM 逐帧认证 · UDP 直连");

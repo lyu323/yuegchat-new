@@ -93,7 +93,8 @@ public final class TransportHub {
         // 旧版只在 0 通道时入队，UDP 广播「写成功」但对端后台时消息照样永久丢失。
         // ACK/peer 公告/VoIP 实时信令不进台账（补投无意义且会制造风暴）。
         if (!Envelope.T_ACK.equals(env.type) && !Envelope.T_PEER.equals(env.type)
-                && !com.yuegchat.app.voip.VoipSignaling.isSignal(text)) {
+                && !com.yuegchat.app.voip.VoipSignaling.isSignal(text)
+                && !isControl(text)) {   // 1.0.55：环境共享等控制报文不进在途台账/离线补投
             try { OfflineQueue.get().enqueue(ctx, env.msgId, raw); }
             catch (Throwable ignored) {}
         }
@@ -209,7 +210,21 @@ public final class TransportHub {
                 // 1.0.32：VoIP 呼叫信令复用现有通道，但不落聊天库、不发消息通知、
                 // 不进离线补发语义（实时呼叫补发无意义），交给状态机统一处理。
                 if (com.yuegchat.app.voip.VoipSignaling.isSignal(e.payload)) {
-                    com.yuegchat.app.voip.VoipManager.get().onSignal(ctx, e.from, e.payload);
+                    // 1.0.55：带回真实来源 IP，音视频 UDP 不再依赖对方自报的网卡地址
+                    com.yuegchat.app.voip.VoipManager.get().onSignal(
+                            ctx, e.from, e.payload, sourceIp);
+                    return;
+                }
+                // 1.0.55：设备环境共享是内部控制报文 —— 不落聊天库、不弹消息通知、
+                // 不产生 "[设备环境共享]" 气泡（图二通知栏异常根因），只更新本地结论
+                if (e.payload != null && e.payload.startsWith(
+                        com.yuegchat.app.yec.YecDeviceShare.PREFIX)) {
+                    try { com.yuegchat.app.yec.YecDeviceShare.apply(ctx, e.from, e.payload); }
+                    catch (Throwable ignored) {}
+                    try {
+                        com.yuegchat.app.yec.MessageReliability.sendAck(
+                                ctx, e.msgId, e.from, sourceIp);
+                    } catch (Throwable ignored) {}
                     return;
                 }
                 // 1.0.25 微信 Sequence/ACK 水位：检测缺失区间（只做可观测，不静默补造消息）

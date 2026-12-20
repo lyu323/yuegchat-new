@@ -49,6 +49,9 @@ public class App extends Application {
                 // 1.0.51：启动后向在线对端索要离线期间消息 + 统一补投自身台账
                 try { com.yuegchat.app.yec.MessageReliability.sync(App.this, ""); }
                 catch (Throwable ignored) {}
+                // 1.0.55：设备环境共享全自动，无需手动点「共享」
+                try { com.yuegchat.app.yec.YecDeviceShare.installAuto(App.this); }
+                catch (Throwable ignored) {}
             }
         }, com.yuegchat.app.core.StartupGuard.degraded() ? 4000L : 1800L);
     }

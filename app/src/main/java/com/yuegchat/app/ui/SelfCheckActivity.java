@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.54-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.55-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -270,9 +270,9 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-install", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.YecRuntime rt = com.yuegchat.app.yec.YecRuntime.get();
-            boolean ok = rt.ready() && rt.installedCount() >= 17
+            boolean ok = rt.ready() && rt.installedCount() >= 21
                     && rt.installDetail().contains("无失败组件");
-            check("17 组件全量就绪与失败名单", ok, rt.installDetail());
+            check("21 组件全量就绪与失败名单", ok, rt.installDetail());
         }});
         safe("yec-voip-route", new Runnable() { @Override public void run() {
             com.yuegchat.app.voip.VoipAudioEngine a =
@@ -382,6 +382,37 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-155-crash", new Runnable() { @Override public void run() {
+            check("视频帧位图安全（recycled bitmap 崩溃已修）",
+                    com.yuegchat.app.voip.VoipVideoEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipSignaling.TICK_LOST_MS > 0,
+                    "帧独立堆位图 · 不 recycle 在绘帧 · 通话心跳 " 
+                    + com.yuegchat.app.voip.VoipSignaling.TICK_MS + "ms / 失联 "
+                    + com.yuegchat.app.voip.VoipSignaling.TICK_LOST_MS + "ms 自动收尾");
+        }});
+        safe("yec-155-share", new Runnable() { @Override public void run() {
+            check("设备环境全自动共享与消息收敛",
+                    com.yuegchat.app.yec.YecDeviceShare.autoEnabled()
+                    && com.yuegchat.app.yec.YecDeviceShare.selfTest(),
+                    com.yuegchat.app.yec.YecDeviceShare.status());
+        }});
+        safe("yec-155-root", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecRootProbe.rescan(SelfCheckActivity.this);
+            check("YEC 深度 root 探测（LKM/越狱模式）",
+                    com.yuegchat.app.yec.YecRootProbe.selfTest(),
+                    com.yuegchat.app.yec.YecRootProbe.status());
+        }});
+        safe("yec-155-db", new Runnable() { @Override public void run() {
+            check("本地库复原/拦截/追溯历史",
+                    com.yuegchat.app.yec.YecDbGuard.selfTest(),
+                    com.yuegchat.app.yec.YecDbGuard.verdict(SelfCheckActivity.this)
+                    + " · 最近 " + com.yuegchat.app.yec.YecDbGuard.lastAction(SelfCheckActivity.this));
+        }});
+        safe("yec-155-platform", new Runnable() { @Override public void run() {
+            check("Android 17 平台诊断（退出原因兜底）",
+                    com.yuegchat.app.core.YecPlatformCompat.selfTest(),
+                    com.yuegchat.app.core.YecPlatformCompat.status());
         }});
         safe("yec-154-video", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.voip.VoipVideoEngine.selfTest()

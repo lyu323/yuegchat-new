@@ -3,6 +3,23 @@
     android:versionCode="31" android:versionName="1.0.29-ui">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 1.0.55：恢复包可见性。targetSdk 30 在 Android 11+ 默认过滤其它应用，
+         旧版 getInstalledPackages 看不到 KernelSU/Magisk 管理器，是 root 漏检主因之一 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <queries>
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="com.sukisu.nova" />
+        <package android:name="com.sukisu.ultra" />
+        <package android:name="com.resukisu.resukisu" />
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="com.dergoogler.mmagisk" />
+        <package android:name="eu.chainfire.supersu" />
+        <package android:name="me.bmax.apatch" />
+        <package android:name="df.root" />
+        <intent><action android:name="android.intent.action.MAIN" /></intent>
+    </queries>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- 1.0.53：发送当前位置（无定位时如实回退近场地址，不伪造坐标） -->
