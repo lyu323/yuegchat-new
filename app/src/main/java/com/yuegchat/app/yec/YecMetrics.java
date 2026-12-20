@@ -28,9 +28,8 @@ public final class YecMetrics {
             SharedPreferences p = c.getApplicationContext()
                     .getSharedPreferences("yec_metrics_v1", Context.MODE_PRIVATE);
             sp = p;
-            String ver = "";
-            try { ver = com.yuegchat.app.BuildConfig.VERSION_NAME; } catch (Throwable ignored) {}
-            buildVersion = ver == null ? "" : ver;
+            // 1.0.49：用 YEC 版本常量做分区键，不依赖 AGP 的 BuildConfig 生成开关
+            buildVersion = Yec.VERSION;
             String seen = p.getString("build_version", "");
             boolean upgraded = !buildVersion.isEmpty() && !buildVersion.equals(seen);
             if (upgraded) {
