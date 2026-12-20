@@ -34,7 +34,7 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
     /** 1.0.33：所有触摸事件统一告知玻璃时钟，按下/滑动期间冻结动画，
      *  避免滚动重绘与 N 片玻璃的逐帧 invalidate 抢主线程造成「一闪一闪」。 */
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        try { com.yuegchat.app.ui.GlassClock.get().onTouch(ev); } catch (Throwable ignored) {}
+        try { com.yuegchat.app.yec.Yec.get().onTouch(ev); } catch (Throwable ignored) {}
         return super.dispatchTouchEvent(ev);
     }
 

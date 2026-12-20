@@ -160,13 +160,8 @@ public final class UiEngine {
     }
 
     private static void scan(Activity a, View root, boolean force) {
-        int sig = signature(a, root);
-        synchronized (SIGNATURES) {
-            Integer prev = SIGNATURES.get(a);
-            if (!force && prev != null && prev.intValue() == sig) return;   // 指纹未变：零遍历
-            SIGNATURES.put(a, sig);
-        }
-        // 极端情况下布局风暴仍保留最小间隔保护（指纹已挡掉绝大多数回调）
+        // 1.0.34：先做时间节流再算指纹。旧版每次布局回调都先全树 nodeCount（O(N)），
+        // 节流检查却在指纹之后，滑动引起的布局风暴仍会持续消耗主线程。
         if (!force) {
             long now = android.os.SystemClock.elapsedRealtime();
             synchronized (LAST_SCAN) {
@@ -174,6 +169,12 @@ public final class UiEngine {
                 if (last != null && now - last < 220L) return;
                 LAST_SCAN.put(a, now);
             }
+        }
+        int sig = signature(a, root);
+        synchronized (SIGNATURES) {
+            Integer prev = SIGNATURES.get(a);
+            if (!force && prev != null && prev.intValue() == sig) return;   // 指纹未变：零遍历
+            SIGNATURES.put(a, sig);
         }
         // 字号档位变化时由 repaint/指纹变化触发一次，不再每 220ms 全树 setTextSize 检查
         UiKit.applyTextScale(a, root);

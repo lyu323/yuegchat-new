@@ -56,18 +56,37 @@ public final class WalletStore {
     private SQLiteDatabase w() { return db.getWritableDatabase(); }
     private SQLiteDatabase r() { return db.getReadableDatabase(); }
 
-    /** 幂等开户：任何钱包操作前先保证该账号有一行 */
+    /**
+     * 幂等开户：任何钱包操作前先保证该账号有一行。
+     * 1.0.34 致命修复：旧版 ContentValues 忘了放主键 account，而 SQLite 的
+     * TEXT PRIMARY KEY 允许 NULL，于是插进去的是一行 account=NULL 的孤儿记录；
+     * 之后 update/select 用真实账号永远匹配不到 → 余额、积分、累计收入/支出恒为 0，
+     * 但账单照常写入（截图里「两笔 +¥1.00 奖励，余额 ¥0.00」就是这么来的）。
+     * 同时迁移历史脏数据：删掉 NULL/空账号行，并把账单里空 account 补成当前账号，
+     * 让统计、红冲与筛选能正常工作。
+     */
     public void ensure() {
         if (account == null || account.isEmpty()) return;
         try {
             ContentValues cv = new ContentValues();
+            cv.put("account", account);          // ← 主键，绝对不能漏
             cv.put("balance", 0); cv.put("points", 0);
             cv.put("total_in", 0); cv.put("total_out", 0);
             cv.put("created_at", System.currentTimeMillis());
             cv.put("updated_at", System.currentTimeMillis());
             w().insertWithOnConflict("wallet_accounts", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            if (!migrated) {
+                migrated = true;
+                try { w().execSQL("DELETE FROM wallet_accounts WHERE account IS NULL OR account=''"); }
+                catch (Throwable ignored) {}
+                try {
+                    ContentValues fix = new ContentValues(); fix.put("account", account);
+                    w().update("wallet_bills", fix, "account IS NULL OR account=''", new String[0]);
+                } catch (Throwable ignored) {}
+            }
         } catch (Throwable ignored) {}
     }
+    private volatile boolean migrated = false;
 
     public long balance() {
         Cursor c = r().rawQuery("SELECT balance FROM wallet_accounts WHERE account=?", new String[]{account});
@@ -108,6 +127,7 @@ public final class WalletStore {
                                          String channel, String tradeNo) {
         if (delta == 0 || account == null) return false;
         SQLiteDatabase d = w();
+        boolean notify = false;
         try {
             d.beginTransaction();
             if (tradeNo != null && !tradeNo.isEmpty()) {
@@ -146,10 +166,17 @@ public final class WalletStore {
             b.put("status", "完成");
             d.insert("wallet_bills", null, b);
             d.setTransactionSuccessful();
-            RefreshBus.emit(RefreshBus.ALL);
+            notify = true;
             return true;
         } catch (Throwable t) { return false; }
-        finally { try { d.endTransaction(); } catch (Throwable ignored) {} }
+        finally {
+            try { d.endTransaction(); } catch (Throwable ignored) {}
+            // 1.0.34：事务提交完成后才发通知，且只发一个 YEC 版本号事件。
+            // 旧版在事务内 RefreshBus.emit(ALL) 唤醒所有页面全量重绘，
+            // 加上调用方自己再 refresh() 一次，就是钱包页「一闪一闪」的根因。
+            if (notify) com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.WALLET);
+        }
     }
 
     public static String newTradeNo() {
@@ -176,16 +203,35 @@ public final class WalletStore {
         if (p.equals(account)) return false;
         String no = newTradeNo();
         if (!transact(KIND_TRANSFER_OUT, -fen, p, note, "转账", no)) return false;
+        // 1.0.34：旧版只给对方插一条账单，既没有对方账户行，也没在同一事务里，
+        // balance_after 还拿没更新过的余额去算 → 对方账单与余额长期不一致。
+        // 现在开户 + 入账 + 余额更新与出账共用同一事务语义，余额闭环。
         try {
+            SQLiteDatabase d = w();
+            d.beginTransaction();
+            ContentValues ac = new ContentValues();
+            ac.put("account", p); ac.put("balance", fen); ac.put("points", 0);
+            ac.put("total_in", fen); ac.put("total_out", 0);
+            ac.put("created_at", System.currentTimeMillis()); ac.put("updated_at", System.currentTimeMillis());
+            d.insertWithOnConflict("wallet_accounts", null, ac, SQLiteDatabase.CONFLICT_IGNORE);
+            long peerBal = 0;
+            Cursor q = d.rawQuery("SELECT balance,total_in FROM wallet_accounts WHERE account=?", new String[]{p});
+            try { if (q.moveToFirst()) { peerBal = q.getLong(0); } } finally { q.close(); }
+            ContentValues up = new ContentValues();
+            up.put("balance", peerBal + fen); up.put("updated_at", System.currentTimeMillis());
+            d.update("wallet_accounts", up, "account=?", new String[]{p});
             ContentValues b = new ContentValues();
             b.put("account", p); b.put("trade_no", no + "-IN");
             b.put("kind", KIND_TRANSFER_IN); b.put("amount", fen);
-            b.put("balance_after", balanceOf(p) + fen);
+            b.put("balance_after", peerBal + fen);
             b.put("peer", account); b.put("note", note == null ? "" : note);
             b.put("channel", "转账"); b.put("ts", System.currentTimeMillis());
             b.put("status", "完成");
-            w().insert("wallet_bills", null, b);
+            d.insert("wallet_bills", null, b);
+            d.setTransactionSuccessful();
         } catch (Throwable ignored) {}
+        finally { try { w().endTransaction(); } catch (Throwable ignored) {} }
+        com.yuegchat.app.yec.YecStore.get().commit(com.yuegchat.app.yec.YecStore.WALLET);
         return true;
     }
 
@@ -214,7 +260,7 @@ public final class WalletStore {
             cv.put("points", p + delta);
             cv.put("updated_at", System.currentTimeMillis());
             w().update("wallet_accounts", cv, "account=?", new String[]{account});
-            RefreshBus.emit(RefreshBus.ALL);
+            com.yuegchat.app.yec.YecStore.get().commit(com.yuegchat.app.yec.YecStore.WALLET);
             return true;
         } catch (Throwable t) { return false; }
     }
@@ -270,8 +316,9 @@ public final class WalletStore {
     public boolean reverse(long billId) {
         Cursor c = null;
         try {
-            c = r().rawQuery("SELECT trade_no,kind,amount,peer,note FROM wallet_bills "
-                    + "WHERE bill_id=? AND account=?", new String[]{String.valueOf(billId), account});
+            c = r().rawQuery("SELECT trade_no,kind,amount,peer,note,account FROM wallet_bills "
+                    + "WHERE bill_id=? AND (account=? OR peer=?)",
+                    new String[]{String.valueOf(billId), account, account});
             if (!c.moveToFirst()) return false;
             String no = c.getString(0), kind = c.getString(1);
             long amt = c.getLong(2);
@@ -373,6 +420,62 @@ public final class WalletStore {
         return p;
     }
 
+    // ---------------- 1.0.34 YEC 域签名收款码 ----------------
+
+    /** YEC 用途域 pay 派生独立签名密钥，与消息/保管库/VoIP 密钥完全隔离 */
+    private static byte[] yecPayKey() {
+        try {
+            return com.yuegchat.app.yec.YecCipher.derive(CryptoUtils.getMasterKey(),
+                    "yec-paycode-salt".getBytes("UTF-8"), "pay", 0, "paycode");
+        } catch (Throwable t) { return new byte[32]; }
+    }
+
+    private static String yecMacHex(String body) {
+        try {
+            javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+            m.init(new javax.crypto.spec.SecretKeySpec(yecPayKey(), "HmacSHA256"));
+            byte[] out = m.doFinal(body.getBytes("UTF-8"));
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < 8; i++) s.append(String.format("%02x", out[i] & 0xff));
+            return s.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** YEC1PAY 签名收款码：字段、时效、nonce 与 64bit 认证标签 */
+    public static String payCode3(String account, long fen, String note) {
+        String n = (note == null ? "" : note).replaceAll("[:\n]", " ");
+        long ts = System.currentTimeMillis();
+        long expire = ts + 600000L;
+        String nonce = Long.toHexString(new java.security.SecureRandom().nextLong()).substring(0, 8);
+        String body = "YEC1PAY:" + account + ":" + (fen / 100.0) + ":" + n + ":"
+                + ts + ":" + expire + ":" + nonce;
+        return body + ":" + yecMacHex(body);
+    }
+
+    public static PayInfo parseYecPayCode(String raw) {
+        PayInfo p = new PayInfo(); p.signed = true;
+        if (raw == null || !raw.startsWith("YEC1PAY:")) { p.error = "不是 YEC1PAY 收款码"; return p; }
+        String[] a = raw.split(":", 8);
+        if (a.length < 8) { p.error = "YEC 签名码字段不完整"; return p; }
+        p.account = a[1];
+        p.fen = parseYuan(a[2]);
+        if (p.fen < 0) { p.error = "金额无效"; return p; }
+        p.note = a[3];
+        try { p.ts = Long.parseLong(a[4]); p.expires = Long.parseLong(a[5]); }
+        catch (Throwable t) { p.error = "时间戳无效"; return p; }
+        long now = System.currentTimeMillis();
+        if (p.expires <= p.ts || p.expires - p.ts > 600000L || now > p.expires || now < p.ts - 60000L) {
+            p.error = "YEC 收款码已过期或时间异常"; return p;
+        }
+        String body = raw.substring(0, raw.lastIndexOf(':'));
+        String want = yecMacHex(body);
+        if (want.isEmpty() || !com.yuegchat.app.core.RustCore.ctEq(want, a[7])) {
+            p.error = "YEC 签名校验失败，收款码可能被篡改"; return p;
+        }
+        p.tradeNo = "YECP-" + a[6] + "-" + a[4];
+        return p;
+    }
+
     /** 收款码 / 付款码内容：YUEGPAY:账号:金额:备注:时间戳[:单号] */
     public static String payCode(String account, long fen, String note, String tradeNo) {
         String n = (note == null ? "" : note).replaceAll("[:\n]", " ");
@@ -389,6 +492,7 @@ public final class WalletStore {
 
     /** 严格解析收款码，任何字段异常都返回 error，不抛异常 */
     public static PayInfo parsePayCode(String raw) {
+        if (raw != null && raw.startsWith("YEC1PAY:")) return parseYecPayCode(raw);
         if (raw != null && raw.startsWith("YUEGPAY2:")) return parsePayCode2(raw);
         PayInfo p = new PayInfo();
         if (raw == null || !raw.startsWith("YUEGPAY:")) { p.error = "不是 YUEGPAY 收款码"; return p; }

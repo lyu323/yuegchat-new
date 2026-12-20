@@ -334,7 +334,10 @@ public class SecureCallActivity extends BaseActivity {
         String plain = input.getText().toString().trim();
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
-            String cipher = com.yuegchat.app.utils.MessageCipher.seal(plain, k, account, peer);
+            // 1.0.34：默认改发 YEC/1 自研信封（epoch 棘轮 + 头部 AAD 认证 + 四道防重放）
+            com.yuegchat.app.yec.YecSession.Ticket t =
+                    com.yuegchat.app.yec.YecSession.next(SecureCallActivity.this, peer);
+            String cipher = com.yuegchat.app.utils.MessageCipher.sealYec(plain, k, account, peer, t.epoch, t.seq);
             hub.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             hub.sendSecure(peer, cipher);
             String host = hostInput.getText().toString().trim();
@@ -353,7 +356,9 @@ public class SecureCallActivity extends BaseActivity {
         String plain = input.getText().toString().trim();
         if (plain.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
         try {
-            String cipher = com.yuegchat.app.utils.MessageCipher.seal(plain, k, account, peer);
+            com.yuegchat.app.yec.YecSession.Ticket t =
+                    com.yuegchat.app.yec.YecSession.next(SecureCallActivity.this, peer);
+            String cipher = com.yuegchat.app.utils.MessageCipher.sealYec(plain, k, account, peer, t.epoch, t.seq);
             hub.ensureUser(peer, "会话对象");   // 只补资料行，不写 friends 表
             hub.sendSecure(peer, cipher);
             com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(this);

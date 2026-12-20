@@ -111,13 +111,24 @@ public final class WalletSecurity {
         return "";
     }
 
-    /** 支出/敏感操作统一授权：先限额，再口令（异步弹框），通过后执行 onOk */
-    public static void authorize(final Activity a, final long fen, String title, final Runnable onOk) {
+    /**
+     * 1.0.34 方向修正：限额只约束「支出」，充值/收款/奖励是收入，
+     * 不该被单笔/日累计支出限额卡住；旧版 authorize(a, fen>0) 对充值也做限额，
+     * 用户充 6000 元会被"超过单笔限额"误拒。
+     * authorize = 仅口令（敏感操作）；authorizeOutgoing = 限额 + 口令（支出）。
+     */
+    public static void authorizeOutgoing(final Activity a, final long fen, String title, final Runnable onOk) {
         if (a == null || a.isFinishing()) return;
         if (fen > 0) {
             String err = checkLimit(a, fen);
             if (!err.isEmpty()) { UiKit.toast(a, err); return; }
         }
+        authorize(a, 0, title, onOk);
+    }
+
+    /** 敏感操作统一授权：只走支付口令（异步弹框），通过后执行 onOk */
+    public static void authorize(final Activity a, final long fen, String title, final Runnable onOk) {
+        if (a == null || a.isFinishing()) return;
         if (!pinEnabled(a)) { try { onOk.run(); } catch (Throwable ignored) {} return; }
         long left = lockRemaining(a);
         if (left > 0) { UiKit.toast(a, "支付口令已锁定，" + (left / 1000 + 1) + " 秒后重试"); return; }

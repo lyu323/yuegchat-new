@@ -158,7 +158,8 @@ public class HomeActivity extends BaseActivity {
         } else {
             long now = System.currentTimeMillis();
             if (now - lastBack < 2000L) {
-                super.onBackPressed();
+                // 1.0.34：不 finish 主页（会清空任务栈回桌面），只退到后台保留栈
+                com.yuegchat.app.yec.YecGuard.get().safeBack(this);
             } else {
                 lastBack = now;
                 UiKit.toast(this, "再按一次返回键退出");

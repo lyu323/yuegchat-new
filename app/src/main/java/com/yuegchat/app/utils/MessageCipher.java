@@ -36,6 +36,18 @@ public final class MessageCipher {
     /** 方向无关的规范化会话上下文：收发两端构造出相同 AAD */
     public static String canonical(String a, String b) { return RustCore.canonical(a, b); }
 
+    /** 1.0.34：YEC/1 自研信封（epoch 棘轮 + 头部 AAD 认证 + 四道防重放） */
+    public static final String YEC_PREFIX = com.yuegchat.app.yec.YecCipher.PREFIX;
+
+    public static String sealYec(String plain, String sessionKey, String from, String to,
+                                 long epoch, long seq) throws Exception {
+        return com.yuegchat.app.yec.YecCipher.seal(sessionKey, from, to, epoch, seq, 0, plain);
+    }
+
+    public static String openYec(String cipher, String sessionKey, String from, String to) throws Exception {
+        return com.yuegchat.app.yec.YecCipher.open(cipher, sessionKey, from, to).plain;
+    }
+
     private static byte[] aad(String from, String to, long ts) {
         try { return (AAD_TAG + canonical(from, to) + "|" + ts).getBytes("UTF-8"); }
         catch (Throwable t) { return (AAD_TAG + "|" + ts).getBytes(); }

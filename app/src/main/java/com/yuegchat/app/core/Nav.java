@@ -95,7 +95,9 @@ public final class Nav {
             Intent i = new Intent(a, login);
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             if (!Router.start(a, i)) { UiKit.toast(a, "退出失败，请重试"); return; }
-            try { UiKit.back(a); } catch (Throwable ignored) {}
+            // 1.0.34：旧版在这里 UiKit.back(a) —— 主页是 task root，back 会先
+            // Router.home(CLEAR_TOP) 把刚启动的登录页清掉，再 finish 主页 → 任务栈空 → 回桌面。
+            // 这是「抽屉点退出登录就莫名退出 App」的真实路径。现在只让登录页压栈，不动主页。
         } catch (Throwable t) { AppLog.e("Nav.logout", t); UiKit.toast(a, "退出失败"); }
     }
 }

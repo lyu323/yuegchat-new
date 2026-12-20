@@ -29,7 +29,7 @@ public final class PayCodeViewModel extends ArchViewModel {
         String amt = amountYuan == null || amountYuan.isEmpty() ? "0" : amountYuan;
         String n = note == null || note.isEmpty() ? "收款" : note;
         long fen = WalletStore.parseYuan(amt);
-        String payload = WalletStore.payCode2(account, fen > 0 ? fen : 0, n);
+        String payload = WalletStore.payCode3(account, fen > 0 ? fen : 0, n);
         amount.setValue(amt);
         caption.setValue(ProfileStore.displayName(a, account) + " 收款 ¥" + amt + " · " + n
                 + "\n· 签名码 · 10 分钟内有效");

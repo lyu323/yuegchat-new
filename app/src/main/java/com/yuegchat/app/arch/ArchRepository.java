@@ -42,11 +42,15 @@ public final class ArchRepository {
     public void putInt(Context c, String key, int v) {
         try { UiKit.prefs(c).edit().putInt(key, v).apply(); } catch (Throwable ignored) {}
         ArchBus.get().emit("pref:" + key);
+        try { com.yuegchat.app.yec.YecStore.get().commit(
+                com.yuegchat.app.yec.YecStore.APPEARANCE); } catch (Throwable ignored) {}
     }
 
     public void putBoolean(Context c, String key, boolean v) {
         try { UiKit.prefs(c).edit().putBoolean(key, v).apply(); } catch (Throwable ignored) {}
         ArchBus.get().emit("pref:" + key);
+        try { com.yuegchat.app.yec.YecStore.get().commit(
+                com.yuegchat.app.yec.YecStore.APPEARANCE); } catch (Throwable ignored) {}
     }
 
     public int getInt(Context c, String key, int def) {

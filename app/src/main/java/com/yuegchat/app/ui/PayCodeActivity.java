@@ -44,7 +44,7 @@ public class PayCodeActivity extends BaseActivity {
         setContentView(sv);
 
         box.addView(UiKit.header(this, "收付款",
-                "YUEGPAY2 签名收款码 · 10 分钟有效 · 不联网、不结算",
+                "YEC1PAY 域分离签名收款码 · 10 分钟有效 · 不联网、不结算",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(PayCodeActivity.this); } }));
 
         box.addView(UiKit.iconRow(this, "生成收款码", "填写金额与备注，生成标准 QR 码", "生成",
@@ -80,8 +80,9 @@ public class PayCodeActivity extends BaseActivity {
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "· 收款码为 YUEGPAY2:账号:金额:备注:时间戳:过期:nonce:HMAC，HMAC 防篡改\n"
-              + "· 10 分钟有效，过期或改金额都会验签失败；旧 YUEGPAY 码仍兼容\n"
+                "· 收款码为 YEC1PAY:账号:金额:备注:时间戳:过期:nonce:YEC-MAC\n"
+              + "· 签名密钥由 YEC 用途域 pay 独立派生，与消息/保管库/VoIP 密钥隔离\n"
+              + "· 10 分钟有效，过期或改金额都会验签失败；YUEGPAY2 / YUEGPAY 旧码仍兼容\n"
               + "· 本地版没有支付与结算后端，不会产生真实资金往来\n"
               + "· 想跨设备传递文本请用「联网服务」或「近场通信」", 11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);

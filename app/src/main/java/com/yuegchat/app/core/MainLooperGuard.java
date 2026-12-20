@@ -55,6 +55,14 @@ public final class MainLooperGuard {
         arm();
     }
 
+    /** 绕过节流：内层 loop 已明确退役，必须立即恢复兜底 */
+    private static void forceRearm() {
+        if (!installed || quitting) return;
+        lastRearmAt = android.os.SystemClock.elapsedRealtime();
+        rearmed++;
+        arm();
+    }
+
     private static void arm() {
         try {
             new Handler(Looper.getMainLooper()).post(new Runnable() {
@@ -66,6 +74,10 @@ public final class MainLooperGuard {
                             // 但由 rearm() 在下次异常/恢复路径上重新武装，避免永久失去兜底
                             try { AppLog.e("MainLooperGuard", new IllegalStateException("主线程队列已退出")); }
                             catch (Throwable ignored) {}
+                            // 1.0.34：旧版内层 loop 正常返回后守卫永久退役，之后任意一条
+                            // 主线程消息抛异常就会直达系统默认处理器杀进程 ——
+                            // 「长时间用着突然退出」的隐藏路径。现在自动重新武装。
+                            try { forceRearm(); } catch (Throwable ignored) {}
                             return;
                         } catch (Throwable t) {
                             handle(appCtx, t);
@@ -93,13 +105,11 @@ public final class MainLooperGuard {
         boolean same = sig.equals(lastSig) && now - lastSigAt < 5000L;
         lastSig = sig; lastSigAt = now;
 
-        // 生命周期类异常：framework 状态机可能已损坏，尝试回主页但不结束进程
-        // 只有「生命周期类异常 + 前台已经没有页面」才回主页；
-        // 普通点击异常绝不碰 Activity 栈，避免守卫自己造成「像退出 App」的跳变
-        if (com.yuegchat.app.App.foreground() == null
-                && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
-            try { Router.home(c, null); } catch (Throwable ignored) {}
-        }
+        // 1.0.34：恢复判断统一收口到 YecGuard（只在前台且允许恢复时回主页）。
+        // 旧版用 foreground()==null 判定，会把「App 在后台」误判成「需要恢复」，
+        // 从 Application 用 NEW_TASK 把 App 自己拉回前台，看着像莫名跳变。
+        try { com.yuegchat.app.yec.YecGuard.get().recoverIfForeground(c, t); }
+        catch (Throwable ignored) {}
         if (!same && now - lastToastAt > 3000L && c != null) {
             lastToastAt = now;
             final String msg = "已拦截界面异常，页面保持可用：" + CrashLog.shortCause(t);

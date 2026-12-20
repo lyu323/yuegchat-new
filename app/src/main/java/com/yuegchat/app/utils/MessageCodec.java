@@ -27,6 +27,8 @@ public final class MessageCodec {
 
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        // 1.0.34 YEC/1 自研加密信封（优先于旧格式）
+        if (stored.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)) return decodeYec(stored, peer);
         // 1.0.22 端到端：会话上下文绑定 + 防重放窗口
         if (stored.startsWith(com.yuegchat.app.utils.MessageCipher.PREFIX)) return decodeSealed(stored, peer);
         // 新版端到端：会话密钥 + GCM 认证
@@ -61,6 +63,22 @@ public final class MessageCodec {
         } catch (Throwable t) {
             String m = t.getMessage();
             return "🔒 加密消息（" + (m == null ? "校验失败" : m) + "）";
+        }
+    }
+
+    /** YEC/1：epoch 代密钥 + 头部 AAD 认证 + 序号/重放窗口 */
+    private static String decodeYec(String stored, String peer) {
+        android.content.Context c = com.yuegchat.app.App.app();
+        if (c == null) return "🔒 YEC 加密消息（会话未初始化）";
+        String k = SecureSession.key(c, peer);
+        if (k.isEmpty()) return "🔒 YEC 加密消息（未导入会话密钥）";
+        String me = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
+        try {
+            String s = com.yuegchat.app.utils.MessageCipher.openYec(stored, k, peer, me);
+            return "🔐 " + (s == null ? "" : s);
+        } catch (Throwable t) {
+            String m = t.getMessage();
+            return "🔒 YEC 加密消息（" + (m == null ? "校验失败" : m) + "）";
         }
     }
 

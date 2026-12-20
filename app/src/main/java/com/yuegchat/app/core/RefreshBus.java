@@ -30,20 +30,33 @@ public final class RefreshBus {
         CLIENTS.removeAll(dead);
     }
 
+    /**
+     * 1.0.34：旧版把每次写入广播给所有注册页面（含后台页），每个页面各自
+     * 全量重建视图树；一次操作触发多个 emit 时就是「全局一闪一闪」。
+     * 现在：只派发给前台页、同类型事件在同一帧合并，且经 YEC 帧预算调度器。
+     */
     public static synchronized void emit(final int type) {
         final List<Client> snapshot = new ArrayList<Client>();
         List<WeakReference<Client>> dead = new ArrayList<WeakReference<Client>>();
         for (WeakReference<Client> w : CLIENTS) {
             Client c = w.get();
-            if (c == null) dead.add(w); else snapshot.add(c);
+            if (c == null) { dead.add(w); continue; }
+            if (c instanceof android.app.Activity) {
+                try {
+                    if (!com.yuegchat.app.yec.YecGuard.get().isForegroundHost((android.app.Activity) c)) continue;
+                } catch (Throwable ignored) {}
+            }
+            snapshot.add(c);
         }
         CLIENTS.removeAll(dead);
-        AppExecutors.main(new Runnable() {
-            @Override public void run() {
-                for (Client c : snapshot) {
-                    try { c.onRefresh(type); } catch (Throwable t) { AppLog.e("RefreshBus.client", t); }
-                }
-            }
-        });
+        com.yuegchat.app.yec.YecDispatcher.get().schedule("refreshbus:" + type,
+                com.yuegchat.app.yec.YecDispatcher.NORMAL,
+                new Runnable() {
+                    @Override public void run() {
+                        for (Client c : snapshot) {
+                            try { c.onRefresh(type); } catch (Throwable t) { AppLog.e("RefreshBus.client", t); }
+                        }
+                    }
+                });
     }
 }

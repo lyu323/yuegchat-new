@@ -595,34 +595,16 @@ public final class UiKit {
 
     /**
      * 统一返回：无论从哪里进来（快捷菜单 / 通知 / 崩溃恢复），都回到主页而不是退出 App。
-     * 旧版二级页一律 finish()，当页面是 task 根（通知、NEW_TASK 启动）时按返回直接回桌面，
-     * 就是「一返回就关闭」。这里显式把 HomeActivity 拉回栈顶。
+    /**
+     * 统一返回（1.0.34 收口到 YEC 不退出契约）。
+     * 旧实现：task root 时先 Router.home() 再无条件 a.finish()；
+     * 若 a 本身就是主页（或刚被 Router.start 之后仍是 root），home 成功返回后
+     * 直接 finish 掉栈里最后一个 Activity → 「点某个功能就回到桌面」反复修不好的真凶。
+     * 现在一律由 YecGuard.safeBack 判定，主页/根页面只 moveTaskToBack，永不 finish。
      */
     public static void back(Activity a) {
         if (a == null) { try { a = com.yuegchat.app.App.foreground(); } catch (Throwable ignored) {} }
-        if (a == null || a.isFinishing()) return;
-        try {
-            // 1.0.29：task root 时先把主页拉回栈顶；home 失败再降级为普通启动，
-            // 只有两次都失败才放弃（绝不「home 失败还 finish」把用户送回桌面）
-            if (a.isTaskRoot()) {
-                boolean ok = Router.home(a, null);
-                if (!ok) ok = tryHomeFallback(a);
-                if (!ok) return;
-            }
-            a.finish();
-        } catch (Throwable t) {
-            AppLog.e("UiKit.back", t);
-            // 异常兜底也不直接 finish：先确保有页面承接
-            try { if (a.isTaskRoot() && !tryHomeFallback(a)) return; a.finish(); }
-            catch (Throwable ignored) {}
-        }
-        try { if (animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
-        catch (Throwable ignored) {}
-    }
-
-    private static boolean tryHomeFallback(Activity a) {
-        try { Router.go(a, com.yuegchat.app.activities.HomeActivity.class); return true; }
-        catch (Throwable t) { AppLog.e("UiKit.back.fallback", t); return false; }
+        com.yuegchat.app.yec.YecGuard.get().safeBack(a);
     }
 
     /** 统一页面跳转：带动效偏好 */

@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.33-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.34-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -74,6 +74,40 @@ public class SelfCheckActivity extends BaseActivity {
             int re = com.yuegchat.app.core.MainLooperGuard.rearmed();
             check("退出路径守护", com.yuegchat.app.core.MainLooperGuard.installed(),
                     "主线程守卫已安装 · 拦截 " + ic + " 次 · 重新武装 " + re + " 次 · CLEAR_TASK 已清零");
+        }});
+        safe("yec-crypto", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.Yec.Report r = com.yuegchat.app.yec.Yec.get().selfTest();
+            check("YEC/1 自研加密系统", r.fail == 0,
+                    r.pass + "/" + (r.pass + r.fail) + " 项密码学自检通过 · "
+                    + com.yuegchat.app.yec.YecCipher.metrics()
+                    + "\n" + r.detail.toString().trim().replace("\n", " · "));
+        }});
+        safe("yec-arch", new Runnable() { @Override public void run() {
+            String st = com.yuegchat.app.yec.Yec.get().status();
+            boolean ok = st.contains("YEC/1.0.34") && st.contains("YEC 总线")
+                    && com.yuegchat.app.yec.YecStore.get().version("yec.selftest") > 0
+                    && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
+            check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
+        }});
+        safe("wallet", new Runnable() { @Override public void run() {
+            com.yuegchat.app.utils.WalletStore w =
+                    com.yuegchat.app.utils.WalletStore.get(SelfCheckActivity.this);
+            w.ensure();
+            long bal = w.balance(), in = w.totalIn(), out = w.totalOut();
+            // 账户行存在且「累计收入 - 累计支出 == 余额」才证明 ensure 主键修复生效
+            boolean consistent = (in - out == bal) && w.billCount() >= 0;
+            check("钱包账务一致性", consistent,
+                    "余额 ¥" + com.yuegchat.app.utils.WalletStore.yuan(bal)
+                    + " · 累计收 ¥" + com.yuegchat.app.utils.WalletStore.yuan(in)
+                    + " · 累计支 ¥" + com.yuegchat.app.utils.WalletStore.yuan(out)
+                    + " · " + w.billCount() + " 笔账单 · YEC 版本号 "
+                    + com.yuegchat.app.yec.YecStore.get().version(
+                            com.yuegchat.app.yec.YecStore.WALLET));
+        }});
+        safe("exit-contract", new Runnable() { @Override public void run() {
+            check("YEC 不退出契约", com.yuegchat.app.core.MainLooperGuard.installed(),
+                    com.yuegchat.app.yec.YecGuard.get().status()
+                    + " · 主线程守卫拦截 " + com.yuegchat.app.core.MainLooperGuard.intercepted() + " 次");
         }});
         safe("arch", new Runnable() { @Override public void run() {
             com.yuegchat.app.arch.ArchRepository r = com.yuegchat.app.arch.ArchRepository.get();

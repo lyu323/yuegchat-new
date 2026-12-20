@@ -220,7 +220,8 @@ public final class TransportHub {
     private static void notifyMsg(Context c, String from, String nm, String text) {
         try {
             NotifyHelper.message(c, from, nm,
-                    text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")) ? "[加密通话消息]" : text);
+                    text != null && (text.startsWith("SECURE3:") || text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
+                    || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)) ? "[YEC 加密消息]" : text);
         } catch (Throwable t) { AppLog.e("TransportHub.notify", t); }
     }
 

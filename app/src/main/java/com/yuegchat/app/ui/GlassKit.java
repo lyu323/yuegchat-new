@@ -344,7 +344,16 @@ public final class GlassKit {
         void pause() { paused = true; }
         void resume() { paused = false; }
 
-        @Override public boolean active() { return animate && !released && !paused; }
+        @Override public boolean active() {
+            if (!animate || released || paused) return false;
+            // 1.0.34：后台页叠层不参与统一时钟，避免一次 tick 让几十页一起重绘
+            try {
+                Context c = owner == null ? null : owner.get();
+                if (c instanceof android.app.Activity
+                        && com.yuegchat.app.App.foreground() != c) return false;
+            } catch (Throwable ignored) {}
+            return true;
+        }
 
         @Override public void tick(float p) {
             if (!active()) return;

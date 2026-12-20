@@ -103,7 +103,8 @@ public final class DataHub {
     public void incoming(String from, String name, String text) {
         if (from == null || from.isEmpty() || text == null) return;
         try {
-            boolean secure = text.startsWith("SECURE2:") || text.startsWith("SECURE1:");
+            boolean secure = text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
+                    || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX);
             ensureUser(from, name);
             if (!secure && !db.friendExists(me(), from))
                 db.addFriendRequest(me(), from, name, displayName(me()));

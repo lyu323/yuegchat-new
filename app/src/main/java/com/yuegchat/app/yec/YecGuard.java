@@ -1,0 +1,99 @@
+package com.yuegchat.app.yec;
+
+import android.app.Activity;
+
+import com.yuegchat.app.core.AppLog;
+import com.yuegchat.app.ui.UiKit;
+
+/**
+ * YEC 架构 · 生命周期与"不退出"承诺守卫。
+ *
+ * 这是「莫名其妙退出 App」反复修不好的收口点：此前修复分散在
+ * MainLooperGuard / CrashHandler / UiKit.back / Nav.logout / Router.home 五处，
+ * 每处各自判断"能不能 finish / 能不能 CLEAR_TASK"，口径不一致，总有一条组合路径
+ * 把最后一个 Activity finish 掉或清空任务栈 → 用户看到的就是「点一下回到桌面」。
+ *
+ * YEC 统一契约（唯一权威）：
+ *  1) 任何路径都不调用 killProcess / System.exit / CLEAR_TASK
+ *  2) 任务栈根页面（主页）永不 finish，返回一律 moveTaskToBack（保留栈与状态）
+ *  3) 非根页面返回：先确认有页面承接，再 finish
+ *  4) 异常恢复只在 App 明确处于前台时发生；后台异常只留痕，绝不把 App 拉回前台
+ *  5) 所有"本应退出"的拦截计数可观测（YecMetrics）
+ */
+public final class YecGuard {
+
+    private static final YecGuard I = new YecGuard();
+    public static YecGuard get() { return I; }
+
+    private volatile long lastForegroundAt = 0L;
+
+    private YecGuard() {}
+
+    /** 由 Application 生命周期回调标记，判断"最近是否在前台" */
+    public void markForeground(boolean fg) {
+        if (fg) lastForegroundAt = android.os.SystemClock.elapsedRealtime();
+    }
+
+    public boolean appForeground() {
+        try { if (com.yuegchat.app.App.foreground() != null) return true; } catch (Throwable ignored) {}
+        return android.os.SystemClock.elapsedRealtime() - lastForegroundAt < 1500L;
+    }
+
+    /** 总线派发前的宿主判定：只有前台 Activity 接收事件，后台页不会被唤醒重绘 */
+    public boolean isForegroundHost(Activity a) {
+        if (a == null || a.isFinishing()) return false;
+        try { return com.yuegchat.app.App.foreground() == a; } catch (Throwable ignored) {}
+        return true;
+    }
+
+    /**
+     * 统一返回：替代 UiKit.back 里的分散逻辑。
+     * 主页/任务根一律 moveTaskToBack（等价于按 Home 键，栈完整保留）；
+     * 绝不 finish 最后一个页面，绝不因"恢复主页成功"就 finish 自己。
+     */
+    public void safeBack(Activity a) {
+        if (a == null || a.isFinishing()) return;
+        try {
+            boolean root = a.isTaskRoot();
+            boolean home = isHome(a);
+            if (root || home) {
+                YecMetrics.get().exitPrevented();
+                try { a.moveTaskToBack(true); }
+                catch (Throwable t) { /* 退到后台失败也绝不 finish */ }
+                return;
+            }
+            a.finish();
+            try { if (UiKit.animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
+            catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            YecMetrics.get().guarded();
+            AppLog.e("YecGuard.safeBack", t);
+            try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+        }
+    }
+
+    private boolean isHome(Activity a) {
+        try { return a instanceof com.yuegchat.app.activities.HomeActivity; }
+        catch (Throwable ignored) { return false; }
+    }
+
+    /** 异常恢复唯一入口：后台绝不启动 Activity；前台才考虑回主页 */
+    public boolean recoverIfForeground(android.content.Context c, Throwable t) {
+        try { com.yuegchat.app.core.CrashLog.write(c, "yec-guard", t); } catch (Throwable ignored) {}
+        try { AppLog.e("YecGuard", t); } catch (Throwable ignored) {}
+        YecMetrics.get().guarded();
+        if (!appForeground()) return false;
+        if (!com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) return false;
+        try {
+            android.os.Bundle b = new android.os.Bundle();
+            b.putBoolean("crash_recover", true);
+            b.putString("crash_summary", com.yuegchat.app.core.CrashLog.shortCause(t));
+            return com.yuegchat.app.core.Router.home(c, b);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public String status() {
+        return "YEC 不退出契约 · " + (appForeground() ? "前台" : "后台")
+                + " · " + YecMetrics.get().summary();
+    }
+}

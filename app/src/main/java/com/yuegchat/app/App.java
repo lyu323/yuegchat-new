@@ -65,10 +65,12 @@ public class App extends Application {
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
+                try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.UiEngine.resume(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityPaused(android.app.Activity a) {
                 if (foreground == a) foreground = null;
+                try { com.yuegchat.app.yec.YecGuard.get().markForeground(false); } catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.UiEngine.pause(a); } catch (Throwable ignored) {}
             }
             @Override public void onActivityStopped(android.app.Activity a) {}
@@ -113,16 +115,10 @@ public class App extends Application {
                 return;
             }
 
-            // 主线程兜底：guard 已安装时不会走到这里；万一走到，尝试恢复主页但绝不 killProcess
-            if (app != null && !crashLoop(app)
-                    && com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) {
+            // 主线程兜底：统一由 YEC 不退出契约判定，后台异常绝不启动 Activity
+            if (app != null && !crashLoop(app)) {
                 try {
-                    // 1.0.24：绝不使用 CLEAR_TASK —— 一旦清栈后新 Activity 未起来，
-                    // 用户就会直接掉回桌面（旧版「点一下就退出」的隐藏路径之一）
-                    android.os.Bundle b = new android.os.Bundle();
-                    b.putBoolean("crash_recover", true);
-                    b.putString("crash_summary", com.yuegchat.app.core.CrashLog.shortCause(ex));
-                    if (com.yuegchat.app.core.Router.home(app, b)) return;
+                    if (com.yuegchat.app.yec.YecGuard.get().recoverIfForeground(app, ex)) return;
                 } catch (Throwable ignored) {}
             }
             // 1.0.29 深度排查：这是全工程唯一会把异常交给系统默认处理器（→ 杀进程 → 回桌面）
