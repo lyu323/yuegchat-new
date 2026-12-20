@@ -32,20 +32,20 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseShaders
-> Task :app:processReleaseManifestForPackage
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
 > Task :app:collectReleaseDependencies
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseJavaResource
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
 > Task :app:mergeExtDexRelease
 > Task :app:processReleaseResources
-> Task :app:mergeReleaseJavaResource
 
 > Task :app:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
