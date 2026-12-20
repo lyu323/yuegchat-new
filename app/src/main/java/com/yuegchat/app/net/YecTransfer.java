@@ -56,9 +56,31 @@ public final class YecTransfer {
     private YecTransfer() {}
 
     public static void init(Context c) {
-        // 轻量：不预建连接、不扫描目录，组件安装只做状态清零
         PULLING.clear(); PUSHING.clear();
-        lastStatus = "就绪 · 分块 " + (YecConstants.MEDIA_CHUNK / 1024) + "KB";
+        try {
+            endpointPrefs = c.getApplicationContext().getSharedPreferences(
+                    "yec_endpoints_v1", android.content.Context.MODE_PRIVATE);
+            synchronized (ENDPOINTS) {
+                ENDPOINTS.clear();
+                for (Map.Entry<String, ?> e : endpointPrefs.getAll().entrySet())
+                    if (e.getValue() instanceof String && e.getKey().startsWith("ep|"))
+                        ENDPOINTS.put(e.getKey().substring(3), (String) e.getValue());
+            }
+        } catch (Throwable ignored) {}
+        lastStatus = "就绪 · 分块 " + (YecConstants.MEDIA_CHUNK / 1024) + "KB"
+                + " · 已知地址 " + ENDPOINTS.size();
+    }
+
+    /** 记录账号的可达地址（IP 或 host:port），自动学习，供推送/拉取共用 */
+    public static void rememberEndpoint(String account, String host) {
+        if (account == null || account.isEmpty() || host == null) return;
+        String h = host.trim();
+        if (h.isEmpty() || "0.0.0.0".equals(h) || h.startsWith("127.")) return;
+        synchronized (ENDPOINTS) { ENDPOINTS.put(account, h); }
+        try {
+            if (endpointPrefs != null) endpointPrefs.edit()
+                    .putString("ep|" + account, h).apply();
+        } catch (Throwable ignored) {}
     }
 
     /** 是否有正在进行的接收任务（供聊天卡片显示「正在接收文件」） */
@@ -77,10 +99,51 @@ public final class YecTransfer {
             if (h != null && !h.trim().isEmpty()) return h.trim();
         } catch (Throwable ignored) {}
         try {
+            synchronized (ENDPOINTS) {
+                String cached = from == null ? "" : ENDPOINTS.get(from);
+                if (cached != null && !cached.isEmpty()) return cached;
+            }
+        } catch (Throwable ignored) {}
+        try {
             String ip = PeerDirectory.get().ipOf(from);
             if (ip != null && !ip.isEmpty()) return ip;
         } catch (Throwable ignored) {}
+        // 局域网发现表里若已有该账号对应的 IP，也作为兜底
+        try {
+            com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(c);
+            Map<String, String> accs = lan.peerAccounts();   // ip -> account
+            if (from != null) {
+                for (Map.Entry<String, String> e : accs.entrySet())
+                    if (from.equals(e.getValue())) return e.getKey();
+            }
+        } catch (Throwable ignored) {}
         return "";
+    }
+
+    /** 1.0.45：手动重试接收（卡片点击），返回是否已启动任务 */
+    public static boolean retry(final Context c, final String from, final YecMedia.Info info) {
+        if (c == null || info == null || info.local) return false;
+        final String host = hostFor(c, from);
+        if (host.isEmpty()) {
+            lastStatus = "仍无可对端地址：请在「联网服务」设置远端主机，或让对方在线后重发";
+            return false;
+        }
+        final String sha = info.sha;
+        if (!PULLING.add(sha)) return true;
+        try { RefreshBus.emit(RefreshBus.MESSAGE); } catch (Throwable ignored) {}
+        try {
+            com.yuegchat.app.core.AppExecutors.io(new Runnable() {
+                @Override public void run() {
+                    try { pull(c, host, info, from); }
+                    catch (Throwable t) { AppLog.e("YecTransfer.retry", t); }
+                    finally {
+                        PULLING.remove(sha);
+                        try { RefreshBus.emit(RefreshBus.MESSAGE); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        } catch (Throwable t) { PULLING.remove(sha); return false; }
+        return true;
     }
 
     /** 统一收件钩子：由 DataHub.incoming 调用，覆盖 LAN/BT/TCP/HTTP/扫码全部通道 */
@@ -298,6 +361,7 @@ public final class YecTransfer {
     public static String status() {
         return "YEC 媒体传输 · 推送 " + pushed + " / 接收 " + pulled + " / 失败 " + failed
                 + " · 分块 " + chunks + " @ " + (YecConstants.MEDIA_CHUNK / 1024) + "KB"
+                + " · 已知地址 " + ENDPOINTS.size()
                 + " · 进行中 收" + PULLING.size() + "/发" + PUSHING.size()
                 + " · " + lastStatus;
     }

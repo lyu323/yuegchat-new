@@ -516,7 +516,7 @@ public class ChatActivity extends BaseActivity {
         com.yuegchat.app.core.IconStamp.tagNoIcon(title);
         card.addView(title);
         String remoteTip = com.yuegchat.app.net.YecTransfer.isPulling(info.sha)
-                ? " · 正在接收文件…" : " · 文件在发送方设备本机留存";
+                ? " · 正在接收文件…" : " · 点击重试接收文件";
         TextView sub = UiKit.text(this, info.kindName() + " · " + info.sizeText()
                 + (info.local ? " · 点击打开" : remoteTip), 10, UiKit.C_44FFFFFF);
         com.yuegchat.app.core.IconStamp.tagNoIcon(sub);
@@ -527,10 +527,29 @@ public class ChatActivity extends BaseActivity {
         stamp.setGravity(mine ? GravityCompat.END : GravityCompat.START);
         com.yuegchat.app.core.IconStamp.tagNoIcon(stamp);
         card.addView(stamp);
-        if (info.local) card.setOnClickListener(new View.OnClickListener() {
+        card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!com.yuegchat.app.yec.YecMedia.open(ChatActivity.this, info))
-                    UiKit.toast(ChatActivity.this, "没有可打开的应用或文件已移除");
+                if (info.local) {
+                    // 1.0.45：应用内预览（图片/视频/文本不依赖外部应用）
+                    try {
+                        android.content.Intent it = new android.content.Intent(
+                                ChatActivity.this, com.yuegchat.app.ui.MediaViewerActivity.class);
+                        it.putExtra(com.yuegchat.app.ui.MediaViewerActivity.EXTRA_PATH, info.path);
+                        it.putExtra(com.yuegchat.app.ui.MediaViewerActivity.EXTRA_MIME, info.mime);
+                        it.putExtra(com.yuegchat.app.ui.MediaViewerActivity.EXTRA_NAME, info.name);
+                        startActivity(it);
+                    } catch (Throwable t) {
+                        if (!com.yuegchat.app.yec.YecMedia.open(ChatActivity.this, info))
+                            UiKit.toast(ChatActivity.this,
+                                    com.yuegchat.app.yec.YecMedia.lastOpenError.isEmpty()
+                                            ? "打开失败" : com.yuegchat.app.yec.YecMedia.lastOpenError);
+                    }
+                } else {
+                    boolean started = com.yuegchat.app.net.YecTransfer.retry(
+                            ChatActivity.this, friendId, info);
+                    UiKit.toast(ChatActivity.this, started ? "正在重新接收文件…"
+                            : com.yuegchat.app.net.YecTransfer.status());
+                }
             }
         });
         row.addView(card);

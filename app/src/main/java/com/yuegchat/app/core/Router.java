@@ -37,6 +37,7 @@ public final class Router {
         ROUTES.put("group_chat", com.yuegchat.app.ui.GroupChatActivity.class);
         ROUTES.put("topic", com.yuegchat.app.ui.CommunityTopicActivity.class);
         ROUTES.put("pay", com.yuegchat.app.ui.PayCodeActivity.class);
+        ROUTES.put("payment_code", com.yuegchat.app.ui.PaymentCodeActivity.class);
         ROUTES.put("file", com.yuegchat.app.ui.FileTransferActivity.class);
         ROUTES.put("invite", com.yuegchat.app.ui.InviteActivity.class);
         ROUTES.put("secure", com.yuegchat.app.ui.SecureCallActivity.class);

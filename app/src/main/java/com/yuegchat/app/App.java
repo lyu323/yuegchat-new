@@ -59,6 +59,9 @@ public class App extends Application {
         UiKit.applyTheme(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
+                // 1.0.45：活跃页面栈追踪，供 YecGuard 判断「finish 后是否还有页面承接」
+                try { com.yuegchat.app.yec.YecGuard.get().onActivityCreated(a); }
+                catch (Throwable ignored) {}
                 // 1.0.41：静态外观入口（主题/图标/字号，无叠层与视图树监听）
                 try { UiKit.applyImmersive(a); } catch (Throwable ignored) {}
                 try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
@@ -78,6 +81,8 @@ public class App extends Application {
             @Override public void onActivityStopped(android.app.Activity a) {}
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) {}
             @Override public void onActivityDestroyed(android.app.Activity a) {
+                try { com.yuegchat.app.yec.YecGuard.get().onActivityDestroyed(a); }
+                catch (Throwable ignored) {}
                 if (foreground == a) foreground = null;
                 try { com.yuegchat.app.core.UiEngine.detach(a); } catch (Throwable ignored) {}
             }

@@ -125,6 +125,16 @@ public final class DataHub {
             // 1.0.43：结构化媒体元数据到达时，按指纹异步拉取文件字节（覆盖全部收件通道）
             try { com.yuegchat.app.net.YecTransfer.onIncoming(ctx, from, text); }
             catch (Throwable ignored) {}
+            // 1.0.45：转账到账通知入账（幂等交易号，多通道重复投递不重复加钱）
+            try {
+                if (text.startsWith("YECT1:")) {
+                    String receipt = com.yuegchat.app.utils.WalletStore
+                            .applyTransferNotice(ctx, from, text);
+                    if (!receipt.isEmpty() && receipt.startsWith("收到转账"))
+                        com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.WALLET);
+                }
+            } catch (Throwable ignored) {}
         } catch (Throwable t) { AppLog.e("DataHub.incoming", t); }
     }
 

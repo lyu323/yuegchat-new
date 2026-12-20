@@ -12,7 +12,8 @@ public final class YecMetrics {
             mediaImported = 0, mediaRejected = 0,
             transferPushed = 0, transferPulled = 0, transferFailed = 0,
             sendSubmitted = 0, sendDelivered = 0, sendFailed = 0,
-            keyVaultFailures = 0, rustLoadFailures = 0, rustCryptoFallbacks = 0;
+            keyVaultFailures = 0, rustLoadFailures = 0, rustCryptoFallbacks = 0,
+            envScanFailures = 0, envRiskHigh = 0;
     private volatile SharedPreferences sp;
     /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
     private volatile long installFailuresThisRun = 0;
@@ -39,6 +40,8 @@ public final class YecMetrics {
             keyVaultFailures = p.getLong("keyVaultFailures", 0L);
             rustLoadFailures = p.getLong("rustLoadFailures", 0L);
             rustCryptoFallbacks = p.getLong("rustCryptoFallbacks", 0L);
+            envScanFailures = p.getLong("envScanFailures", 0L);
+            envRiskHigh = p.getLong("envRiskHigh", 0L);
         } catch (Throwable ignored) {}
     }
 
@@ -59,6 +62,8 @@ public final class YecMetrics {
                 .putLong("keyVaultFailures", keyVaultFailures)
                 .putLong("rustLoadFailures", rustLoadFailures)
                 .putLong("rustCryptoFallbacks", rustCryptoFallbacks)
+                .putLong("envScanFailures", envScanFailures)
+                .putLong("envRiskHigh", envRiskHigh)
                 .putLong("lastIsolated", isolated).apply(); }
         catch (Throwable ignored) {}
     }
@@ -86,6 +91,12 @@ public final class YecMetrics {
     public long keyVaultFailuresCount() { return keyVaultFailures; }
     public long rustLoadFailuresCount() { return rustLoadFailures; }
     public long rustCryptoFallbacksCount() { return rustCryptoFallbacks; }
+
+    /** 1.0.45：设备检测与环境检测指标 */
+    public void envScanFailure() { envScanFailures++; flush(); }
+    public void envRiskHigh() { envRiskHigh++; flush(); }
+    public long envScanFailuresCount() { return envScanFailures; }
+    public long envRiskHighCount() { return envRiskHigh; }
 
     /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
     public void productionResult(boolean ok) {
@@ -116,6 +127,7 @@ public final class YecMetrics {
                 + " · 密钥库失败 " + keyVaultFailures
                 + " · Rust 加载失败 " + rustLoadFailures
                 + " / 密码学兜底 " + rustCryptoFallbacks
+                + " · 环境扫描失败 " + envScanFailures + " / 高风险 " + envRiskHigh
                 + " · " + persisted();
     }
     public long events() { return events; }

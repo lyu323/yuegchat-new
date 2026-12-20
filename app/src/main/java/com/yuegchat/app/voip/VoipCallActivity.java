@@ -24,7 +24,7 @@ import com.yuegchat.app.utils.ProfileStore;
 public class VoipCallActivity extends BaseActivity implements VoipManager.Listener {
 
     private static final int REQ_AUDIO = 8801;
-    private TextView stateText, timerText, nameText;
+    private TextView stateText, timerText, nameText, audioText;
     private LinearLayout incomingRow, activeRow;
     private LinearLayout muteBtn, speakerBtn;
     private String peer = "";
@@ -81,6 +81,12 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         timerText.setGravity(Gravity.CENTER_HORIZONTAL);
         timerText.setPadding(0, UiKit.dp(this, 8), 0, 0);
         box.addView(timerText);
+
+        // 1.0.45：音频收发诊断，没声音时可直接看出卡在采集/发送/接收/解密哪一段
+        audioText = UiKit.text(this, "", 10, UiKit.TEXT_SUB);
+        audioText.setGravity(Gravity.CENTER_HORIZONTAL);
+        audioText.setPadding(0, UiKit.dp(this, 10), 0, 0);
+        box.addView(audioText);
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
@@ -208,7 +214,11 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     }
 
     @Override public void onState(int state, String info) { render(state, info); }
-    @Override public void onTick(long seconds) { if (timerText != null) timerText.setText(fmt(seconds)); }
+    @Override public void onTick(long seconds) {
+        if (timerText != null) timerText.setText(fmt(seconds));
+        if (audioText != null) try { audioText.setText(VoipManager.get().audio().status()); }
+        catch (Throwable ignored) {}
+    }
 
     @Override protected void onResume() {
         super.onResume();

@@ -26,6 +26,15 @@ public final class YecGuard {
     public static YecGuard get() { return I; }
 
     private volatile long lastForegroundAt = 0L;
+    /**
+     * 1.0.45：「莫名其妙退出 App」重点排查成果 —— 活跃 Activity 栈追踪。
+     * 旧版 safeFinish 只靠 a.isTaskRoot() 判断：当任务栈里其它页面已被
+     * CLEAR_TOP/系统回收清掉、或页面从 NEW_TASK 单独栈启动时，当前页虽非 root，
+     * finish 后依然没有任何页面承接 → 直接回桌面。现在以真实活跃页面数为准。
+     */
+    private final java.util.List<java.lang.ref.WeakReference<Activity>> active =
+            java.util.Collections.synchronizedList(
+                    new java.util.ArrayList<java.lang.ref.WeakReference<Activity>>());
     /** 1.0.36：退出路径审计 —— 记录每一条「本应把 App 带向桌面」的尝试及拦截结果 */
     private final java.util.List<String> audits = new java.util.ArrayList<String>();
     private volatile int blocked = 0, finishes = 0, intentGuards = 0;
@@ -45,6 +54,39 @@ public final class YecGuard {
             }
             AppLog.e("YecGuard 检测到强制退出路径：" + where, (Throwable) null);
         } catch (Throwable ignored) {}
+    }
+
+    /** 由 Application 生命周期回调维护活跃页面栈 */
+    public void onActivityCreated(Activity a) {
+        if (a == null) return;
+        synchronized (active) {
+            java.util.Iterator<java.lang.ref.WeakReference<Activity>> it = active.iterator();
+            while (it.hasNext()) {
+                Activity x = it.next().get();
+                if (x == null || x == a || x.isFinishing() || x.isDestroyed()) it.remove();
+            }
+            active.add(new java.lang.ref.WeakReference<Activity>(a));
+        }
+    }
+
+    public void onActivityDestroyed(Activity a) {
+        if (a == null) return;
+        synchronized (active) {
+            java.util.Iterator<java.lang.ref.WeakReference<Activity>> it = active.iterator();
+            while (it.hasNext()) { Activity x = it.next().get(); if (x == null || x == a) it.remove(); }
+        }
+    }
+
+    /** 当前仍存活且未 finishing 的页面数 */
+    public int activeCount() {
+        synchronized (active) {
+            java.util.Iterator<java.lang.ref.WeakReference<Activity>> it = active.iterator();
+            while (it.hasNext()) {
+                Activity x = it.next().get();
+                if (x == null || x.isFinishing() || x.isDestroyed()) it.remove();
+            }
+            return active.size();
+        }
     }
 
     /** 由 Application 生命周期回调标记，判断"最近是否在前台" */
@@ -118,10 +160,19 @@ public final class YecGuard {
             }
             return;
         }
+        int alive = activeCount();
+        if (alive <= 1) {
+            // 1.0.45：当前是唯一活页，finish 就会回桌面 —— 改由主页接管，绝不 finish
+            blocked++;
+            YecMetrics.get().exitPrevented();
+            audit(path, "唯一活页 finish 被拦截 → 主页接管（活跃页 " + alive + "）");
+            rootToHome(a, path + ".onlyPage");
+            return;
+        }
         try {
             a.finish();
             finishes++;
-            audit(path, "非根页面已安全 finish");
+            audit(path, "非根页面已安全 finish（活跃页 " + alive + "）");
         } catch (Throwable t) {
             blocked++;
             audit(path, "finish 异常已拦截");
@@ -209,6 +260,15 @@ public final class YecGuard {
         try { AppLog.e("YecGuard", t); } catch (Throwable ignored) {}
         YecMetrics.get().guarded();
         if (!appForeground()) return false;
+        // 1.0.45：普通点击/刷新异常一律留在当前页，不再 CLEAR_TOP 清栈回主页
+        // （用户体感就是「点一下功能突然跳走/像退出」）。只有页面生命周期异常
+        // 或已无活跃页面时才允许主页恢复。
+        int alive = activeCount();
+        boolean lifecycle = com.yuegchat.app.core.MainLooperGuard.lifecycleCrash(t);
+        if (alive > 0 && !lifecycle) {
+            audit("recover", "已有 " + alive + " 个活跃页，保持当前页不回主页");
+            return false;
+        }
         if (!com.yuegchat.app.core.StartupGuard.allowHomeRecovery()) return false;
         try {
             android.os.Bundle b = new android.os.Bundle();
@@ -221,6 +281,7 @@ public final class YecGuard {
     public String status() {
         return "YEC 不退出契约 · " + (appForeground() ? "前台" : "后台")
                 + " · 拦截 " + blocked + " / 安全 finish " + finishes
-                + " / Intent 守卫 " + intentGuards + " · " + YecMetrics.get().summary();
+                + " / Intent 守卫 " + intentGuards + " · 活跃页 " + activeCount()
+                + " · " + YecMetrics.get().summary();
     }
 }

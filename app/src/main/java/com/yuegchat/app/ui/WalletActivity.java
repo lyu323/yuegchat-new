@@ -97,6 +97,10 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         quick.addView(quickBtn("收款码", new Runnable() { @Override public void run() {
             UiKit.go(WalletActivity.this, PayCodeActivity.class);
         } }));
+        // 1.0.45：付款码入口（此前只有收款码，用户反馈「没有付款码」）
+        quick.addView(quickBtn("付款码", new Runnable() { @Override public void run() {
+            UiKit.go(WalletActivity.this, PaymentCodeActivity.class);
+        } }));
         quick.addView(quickBtn("扫码收款", new Runnable() { @Override public void run() { askScanReceive(); } }));
         box.addView(quick);
 
@@ -365,27 +369,95 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 }).setNegativeButton("取消", null).show();
     }
 
-    private void askTransfer() {
+    /** 1.0.45：好友选择器（真机反馈「转账界面不能选择好友，只能输入账号」） */
+    private void pickFriend(final EditText target) {
+        final java.util.List<String[]> friends = new java.util.ArrayList<String[]>();
+        Cursor c = null;
+        try {
+            c = com.yuegchat.app.data.DataHub.get(this).friends();
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String id = "", nm = "";
+                    try { id = c.getString(c.getColumnIndex("friend_id")); } catch (Throwable ignored) {}
+                    try { nm = c.getString(c.getColumnIndex("friend_name")); } catch (Throwable ignored) {}
+                    if (id != null && !id.isEmpty() && !id.equals(ws.account()))
+                        friends.add(new String[]{id, nm == null || nm.isEmpty() ? id : nm});
+                }
+            }
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        if (friends.isEmpty()) { UiKit.toast(this, "暂无可选好友，可手动输入账号"); return; }
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 8), UiKit.dp(this, 18), 0);
+        final com.yuegchat.app.ui.CyberBuilder.CyberAlert[] holder =
+                new com.yuegchat.app.ui.CyberBuilder.CyberAlert[1];
+        for (final String[] f : friends) {
+            TextView row = UiKit.text(this, f[1] + "  (" + f[0] + ")", 13, UiKit.TEXT);
+            row.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 12), UiKit.dp(this, 6), UiKit.dp(this, 12));
+            row.setBackground(UiKit.round(UiKit.C_1C2333, 10, this));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = UiKit.dp(this, 6);
+            row.setLayoutParams(lp);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    target.setText(f[0]);
+                    target.setSelection(f[0].length());
+                    try { if (holder[0] != null) holder[0].dismiss(); } catch (Throwable ignored) {}
+                }
+            });
+            UiKit.press(row);
+            l.addView(row);
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(l);
+        com.yuegchat.app.ui.CyberBuilder b = new com.yuegchat.app.ui.CyberBuilder(this)
+                .setTitle("选择转账好友（" + friends.size() + "）")
+                .setView(sv)
+                .setNegativeButton("取消", null);
+        holder[0] = b.show();
+    }
+
+    private void askTransfer() { askTransferTo(""); }
+
+    /** preset 非空时预填对方账号（好友选择 / 付款码扫码复用） */
+    private void askTransferTo(String preset) {
         final EditText p = textEdit("对方账号（yg…）");
+        if (preset != null && !preset.isEmpty()) p.setText(preset);
         final EditText a = amountEdit("转账金额（元）");
         final EditText n = textEdit("备注（可选）");
-        new CyberBuilder(this).setTitle("转账（本地记账）").setMessage("转账为离线信息交换，不产生真实资金往来。")
-                .setView(form(p, a, n))
+        LinearLayout f = form(p, a, n);
+        TextView pick = UiKit.text(this, "▸ 从好友列表选择", 13, UiKit.C_00E5FF);
+        pick.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickFriend(p); }
+        });
+        UiKit.press(pick);
+        f.addView(pick, 1);   // 紧跟账号输入框
+        new CyberBuilder(this).setTitle("转账（本地记账）")
+                .setMessage("选好友或输入账号；扣款后通过到账通知投递给对方，本机不产生真实资金往来。")
+                .setView(f)
                 .setPositiveButton("确认转账", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         final long fen = WalletStore.parseYuan(a.getText().toString());
                         String peer = p.getText().toString().trim();
-                        if (fen < 0 || peer.isEmpty()) { UiKit.toast(WalletActivity.this, "请填写完整"); return; }
+                        if (fen <= 0 || peer.isEmpty()) { UiKit.toast(WalletActivity.this, "请填写金额与对方账号"); return; }
                         if (peer.equals(ws.account())) { UiKit.toast(WalletActivity.this, "不能转给自己"); return; }
                         final String note = n.getText().toString().trim();
                         final String to = peer;
                         com.yuegchat.app.utils.WalletSecurity.authorizeOutgoing(WalletActivity.this, fen,
                                 "转账确认", new Runnable() { @Override public void run() {
-                            boolean ok = ws.transfer(to, fen, note);
-                            UiKit.toast(WalletActivity.this, ok ? "已转账 ¥" + WalletStore.yuan(fen)
-                                    : "余额不足或账号无效");
-                            if (ok) UiKit.copy(WalletActivity.this, "转账信息码",
-                                    WalletStore.payCode2(to, fen, note));
+                            // 1.0.45：不再给本机「对方账户行」加钱、不再复制收款码让自己加钱。
+                            // 只扣本机一笔支出，再用 YECT1 到账通知把入账投递到对方设备。
+                            String no = ws.transferWithReceipt(to, fen, note);
+                            if (no.isEmpty()) { UiKit.toast(WalletActivity.this, "余额不足或账号无效"); return; }
+                            String me = ws.account();
+                            String notice = WalletStore.transferNotice(no, me, to, fen, note);
+                            long sent = notice.isEmpty() ? -1L
+                                    : com.yuegchat.app.yec.YecSend.submit(WalletActivity.this, to, notice);
+                            UiKit.toast(WalletActivity.this, sent >= 0
+                                    ? "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知已发给 " + to
+                                    : "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知未发出（可稍后重试）");
                         }});
                     }
                 }).setNegativeButton("取消", null).show();
@@ -400,6 +472,14 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                         WalletStore.PayInfo p = WalletStore.parsePayCode(code.getText().toString().trim());
                         if (!p.valid()) { UiKit.toast(WalletActivity.this, p.error.isEmpty() ? "收款码无效" : p.error); return; }
                         if (p.account.equals(ws.account())) { UiKit.toast(WalletActivity.this, "不能向自己收款"); return; }
+                        // 1.0.45：扫到「付款码」（金额 0 的 YEC1PAY 身份码）→ 直接向该账号转账，
+                        // 到账通知投递给对方，不再误记成自己的一笔收入。
+                        if (p.fen <= 0 && "付款码".equals(p.note)) {
+                            final String who = p.account;
+                            UiKit.toast(WalletActivity.this, "已识别 " + who + " 的付款码，请填写转账金额");
+                            askTransferTo(who);
+                            return;
+                        }
                         final WalletStore.PayInfo pi = p;
                         com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, 0,
                                 "收款确认", new Runnable() { @Override public void run() {

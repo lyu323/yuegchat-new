@@ -27,6 +27,8 @@ public final class VoipManager {
 
     private int state = IDLE;
     private String callId = "", peer = "", remoteAddr = "";
+    /** 1.0.45：信令交换公钥派生出的专用通话密钥，独立于消息会话密钥 */
+    private String voipKey = "";
     private String info = "";
     private long activeAt = 0L;
     private Listener listener;
@@ -57,7 +59,8 @@ public final class VoipManager {
             info = "未与该联系人建立加密会话密钥，对方接听后将无法解密音频";
         }
         String host = com.yuegchat.app.nearby.LanHub.get(c).localIp();
-        String extra = host + ":" + VoipSignaling.AUDIO_PORT;
+        String pub = com.yuegchat.app.utils.YuegKeyExchange.publicHex(c);
+        String extra = VoipSignaling.extraOf(host, VoipSignaling.AUDIO_PORT, pub);
         VoipSignaling.send(c, to, VoipSignaling.INVITE, callId, extra);
         armTimeout(c);
         openUi(c);
@@ -80,7 +83,10 @@ public final class VoipManager {
                 }
                 state = INCOMING; peer = from; callId = cid; remoteAddr = extra;
                 info = "邀请你进行加密语音通话";
-                if (!SecureSession.has(app, from)) info += "\n（尚未建立会话密钥，需先导入）";
+                // 1.0.45：随信令交换 X25519 公钥 → 自动派生通话密钥
+                ensureVoipKey(app, from, extra);
+                if (voipKey.isEmpty() && !SecureSession.has(app, from))
+                    info += "\n（未建立会话密钥，接听后可能无声音）";
                 VoipSignaling.send(app, from, VoipSignaling.RINGING, cid, "");
                 armTimeout(app);
             } else if (VoipSignaling.RINGING.equals(type)) {
@@ -88,6 +94,7 @@ public final class VoipManager {
             } else if (VoipSignaling.ACCEPT.equals(type)) {
                 if (state != OUTGOING || !cid.equals(callId)) return;
                 remoteAddr = extra;
+                ensureVoipKey(app, peer, extra);
                 state = ACTIVE; activeAt = System.currentTimeMillis();
                 info = "通话中 · 端到端加密";
                 cancelTimeout();
@@ -123,7 +130,8 @@ public final class VoipManager {
             cancelTimeout();
         }
         String host = com.yuegchat.app.nearby.LanHub.get(app).localIp();
-        String mine = host + ":" + VoipSignaling.AUDIO_PORT;
+        String mine = VoipSignaling.extraOf(host, VoipSignaling.AUDIO_PORT,
+                com.yuegchat.app.utils.YuegKeyExchange.publicHex(app));
         VoipSignaling.send(app, to, VoipSignaling.ACCEPT, cid, mine);
         startAudio(app, addr);
         startTicker();
@@ -153,23 +161,54 @@ public final class VoipManager {
     private synchronized void end(Context c, boolean sendHangup) {
         cancelTimeout(); cancelTicker();
         try { audio.stop(); } catch (Throwable ignored) {}
-        state = IDLE; callId = ""; remoteAddr = "";
+        state = IDLE; callId = ""; remoteAddr = ""; voipKey = "";
         activeAt = 0L;
     }
 
+    /** 由对端信令里的 X25519 公钥派生专用通话密钥（两端的 shared 相同） */
+    private void ensureVoipKey(Context c, String who, String extra) {
+        try {
+            String[] e = VoipSignaling.splitExtra(extra);
+            if (e[2] == null || e[2].length() != 64) return;
+            String shared = com.yuegchat.app.utils.YuegKeyExchange.sharedWith(c, e[2]);
+            if (shared.length() != 64) return;
+            String me = SessionManager.getInstance(c).getAccountId();
+            byte[] k = com.yuegchat.app.yec.YecCipher.derive(shared,
+                    com.yuegchat.app.core.RustCore.canonical(me, who).getBytes("UTF-8"),
+                    "voip", 0, "x25519-call");
+            voipKey = android.util.Base64.encodeToString(k,
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("VoipManager.ensureVoipKey", t);
+        }
+    }
+
     private void startAudio(Context c, String addr) {
-        String key = SecureSession.key(c, peer);
+        String key = voipKey;
+        if (key == null || key.isEmpty()) key = SecureSession.key(c, peer);
         if (key.isEmpty()) {
-            info = "无共享会话密钥，音频未启动（先在「加密会话密钥」导入同一密钥）";
+            info = "无会话密钥，音频未启动（需双方同版本并能交换 X25519 公钥，或先导入同一密钥）";
             return;
         }
-        String ip = addr; int port = VoipSignaling.AUDIO_PORT;
-        try {
-            int k = addr.lastIndexOf(':');
-            if (k > 0) { ip = addr.substring(0, k); port = Integer.parseInt(addr.substring(k + 1)); }
-        } catch (Throwable ignored) {}
+        String[] e = VoipSignaling.splitExtra(addr);
+        String ip = e[0].isEmpty() ? addr : e[0];
+        int port = VoipSignaling.AUDIO_PORT;
+        try { if (!e[1].isEmpty()) port = Integer.parseInt(e[1]); }
+        catch (Throwable ignored) {}
+        if (ip.isEmpty() || "0.0.0.0".equals(ip)) {
+            try { ip = com.yuegchat.app.net.PeerDirectory.get().ipOf(peer); }
+            catch (Throwable ignored) {}
+        }
+        if (ip.isEmpty()) {
+            info = "对端音频地址未知（需同一局域网并可直连），音频未启动";
+            return;
+        }
         try { audio.start(c, key, ip, port); }
-        catch (Throwable t) { info = "音频启动失败：" + t.getClass().getSimpleName(); }
+        catch (Throwable t) {
+            try { audio.stop(); } catch (Throwable ignored) {}
+            info = "音频启动失败：" + t.getClass().getSimpleName()
+                    + "（" + audio.lastError() + "）· " + audio.status();
+        }
     }
 
     private void armTimeout(final Context c) {

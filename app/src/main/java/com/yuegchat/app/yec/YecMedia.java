@@ -308,7 +308,15 @@ public final class YecMedia {
     public static Info decode(String body) {
         if (body == null || !body.startsWith(PREFIX)) return null;
         try {
-            byte[] b = Base64.decode(body.substring(PREFIX.length()), Base64.URL_SAFE);
+            String payload = body.substring(PREFIX.length());
+            if (payload.isEmpty()) return null;
+            byte[] b = Base64.decode(payload, Base64.URL_SAFE);
+            // 1.0.45：canonical 校验。Android Base64 解码会忽略尾部 padding bits，
+            // 同一份消息可写出多种可接受编码；重编码不一致一律拒绝，避免
+            // 「改最后一个字符仍被接受」这类非规范化报文蒙混过关。
+            if (!Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_WRAP).equals(payload)) {
+                rejects++; return null;
+            }
             JSONObject o = new JSONObject(new String(b, java.nio.charset.Charset.forName("UTF-8")));
             int k = o.optInt("k", FILE);
             if (k != IMAGE && k != VIDEO && k != FILE) return null;
@@ -317,8 +325,12 @@ public final class YecMedia {
             long s = o.optLong("s", 0L);
             if (n.isEmpty() || h.length() < 16 || s <= 0L || s > limit(k)) return null;
             String local = findLocal(h);
+            // 1.0.45：findLocal 返回空串表示本机无此文件。旧版用 local != null 判
+            // 「本机可打开」（String 永不为 null），卡片显示「点击打开」但点开必然失败，
+            // 正是真机「没有可打开的应用或文件已移除」的根因。
+            boolean has = !local.isEmpty() && new File(local).exists();
             return new Info(k, n, o.optString("m", "application/octet-stream"), h,
-                    local == null ? "" : local, s, 0L, local != null);
+                    has ? local : "", s, 0L, has);
         } catch (Throwable t) { rejects++; return null; }
     }
 
@@ -415,23 +427,69 @@ public final class YecMedia {
     }
 
     /** 用 FileProvider 打开本机留存文件；远端媒体（无本机文件）返回 false */
+    /** 1.0.45：mime 兜底推断（很多文件从系统选择器拿到的是 application/octet-stream，
+     *  直接 ACTION_VIEW 会报「没有可打开的应用」），并给出可读失败原因。 */
+    public static String mimeOfFile(String name, String mime) {
+        if (mime != null && !mime.isEmpty() && !"application/octet-stream".equals(mime)
+                && !"*/*".equals(mime)) return mime;
+        if (name == null) return "*/*";
+        String n = name.toLowerCase(java.util.Locale.US);
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png")
+                || n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".bmp")) return "image/*";
+        if (n.endsWith(".mp4") || n.endsWith(".3gp") || n.endsWith(".mkv")
+                || n.endsWith(".webm") || n.endsWith(".mov")) return "video/*";
+        if (n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav")
+                || n.endsWith(".aac") || n.endsWith(".ogg")) return "audio/*";
+        if (n.endsWith(".txt") || n.endsWith(".log") || n.endsWith(".json")
+                || n.endsWith(".csv") || n.endsWith(".md")) return "text/*";
+        if (n.endsWith(".pdf")) return "application/pdf";
+        if (n.endsWith(".apk")) return "application/vnd.android.package-archive";
+        if (n.endsWith(".zip") || n.endsWith(".7z") || n.endsWith(".rar"))
+            return "application/zip";
+        if (n.endsWith(".doc") || n.endsWith(".docx"))
+            return "application/msword";
+        if (n.endsWith(".xls") || n.endsWith(".xlsx"))
+            return "application/vnd.ms-excel";
+        return "*/*";
+    }
+
+    /** 打开失败原因（UI 直接展示，不再笼统说「没有可打开的应用或文件已移除」） */
+    public static volatile String lastOpenError = "";
+
     public static boolean open(Context c, Info i) {
-        if (c == null || i == null || !i.local || i.path.isEmpty()) return false;
+        lastOpenError = "";
+        if (c == null || i == null || !i.local || i.path.isEmpty()) {
+            lastOpenError = "文件尚未到达本机"; return false;
+        }
         try {
             File f = new File(i.path);
-            if (!f.exists()) return false;
+            if (!f.exists() || f.length() <= 0) { lastOpenError = "文件已移除或为空"; return false; }
             Uri u = androidx.core.content.FileProvider.getUriForFile(
                     c, c.getPackageName() + ".yecmedia", f);
+            String mime = mimeOfFile(i.name, i.mime);
             Intent v = new Intent(Intent.ACTION_VIEW);
-            v.setDataAndType(u, i.mime == null || i.mime.isEmpty()
-                    ? "application/octet-stream" : i.mime);
+            v.setDataAndType(u, mime);
             v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             v.setClipData(android.content.ClipData.newUri(c.getContentResolver(), "媒体", u));
-            c.startActivity(v);
+            // 授予所有可处理该 Intent 的 Activity 临时读权限（部分机型只认 ClipData 不够）
+            try {
+                java.util.List<android.content.pm.ResolveInfo> acts = c.getPackageManager()
+                        .queryIntentActivities(v, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                for (android.content.pm.ResolveInfo ri : acts) {
+                    try { c.grantUriPermission(ri.activityInfo.packageName, u,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {}
+            if (v.resolveActivity(c.getPackageManager()) == null) {
+                lastOpenError = "本机没有可打开此类型文件的应用（" + mime + "）";
+                return false;
+            }
+            c.startActivity(Intent.createChooser(v, "打开 " + i.name));
             opened++;
             return true;
         } catch (Throwable t) {
             try { AppLog.e("YecMedia.open", t); } catch (Throwable ignored) {}
+            lastOpenError = "打开失败：" + t.getClass().getSimpleName();
             return false;
         }
     }
@@ -445,15 +503,21 @@ public final class YecMedia {
                 + " · 上限 图片" + (YecConstants.MEDIA_MAX_IMAGE / 1024L / 1024L) + "MB"
                 + "/视频" + (YecConstants.MEDIA_MAX_VIDEO / 1024L / 1024L) + "MB"
                 + "/文件" + (YecConstants.MEDIA_MAX_FILE / 1024L / 1024L) + "MB"
-                + " · 索引 YEC1V 加密";
+                + " · 索引 YEC1V 加密 · 自检 " + selfTestDetail().substring(0, 2);
     }
 
     public static long imports() { return imports; }
     public static long rejects() { return rejects; }
     public static long opened() { return opened; }
 
-    /** 自检用：信封往返与篡改拒绝，不落盘真实文件 */
-    public static boolean selfTest() {
+    /** 自检用：信封往返与篡改拒绝，不落盘真实文件；逐项可诊断，不依赖 JSON 字段顺序 */
+    public static boolean selfTest() { return "OK".equals(selfTestDetail().substring(0, 2)); }
+
+    /** 1.0.45：真机自检曾长期报「YEC 媒体管线 ✘」，旧自检验篡改时翻转 Base64 最后一个字符，
+     *  在不同 JSONObject 字段顺序与 Android Base64 尾组语义下结果不稳定，且没有输出失败子项，
+     *  连带 productionCheck 与 4 个自检卡片一起报异常。现在改成确定性用例 + 逐项诊断串。 */
+    public static String selfTestDetail() {
+        StringBuilder r = new StringBuilder();
         try {
             Info i = new Info(IMAGE, "自检.png", "image/png",
                     "0123456789abcdef0123456789abcdef", "", 4096L, 0L, false);
@@ -461,17 +525,33 @@ public final class YecMedia {
             Info back = decode(s);
             boolean roundTrip = back != null && back.kind == IMAGE && "自检.png".equals(back.name)
                     && back.size == 4096L && back.sha.equals(i.sha);
-            char last = s.charAt(s.length() - 1);
-            String flipped = s.substring(0, s.length() - 1) + (last == 'A' ? 'B' : 'A');
-            boolean tampered = decode(flipped) == null
-                    && decode(PREFIX + "!!!!") == null
-                    && decode("YECF1:" + Base64.encodeToString(
-                            "{\"k\":9,\"n\":\"x\",\"h\":\"0123456789abcdef\",\"s\":1}".getBytes("UTF-8"),
-                            Base64.URL_SAFE | Base64.NO_WRAP)) == null;
+            r.append(roundTrip ? "OK" : "NG").append(" 往返 ").append(s.length()).append('B').append('\n');
+            // 确定性破坏：改载荷第一个 base64 字符（必改 JSON 首字节）、非法字符、非法 k、超限额
+            String first = s.substring(0, PREFIX.length())
+                    + (s.charAt(PREFIX.length()) == 'A' ? 'B' : 'A')
+                    + s.substring(PREFIX.length() + 1);
+            boolean t1 = decode(first) == null;
+            boolean t2 = decode(PREFIX + "!!!!") == null;
+            boolean t3 = decode(PREFIX + Base64.encodeToString(
+                    "{\"k\":9,\"n\":\"x\",\"h\":\"0123456789abcdef\",\"s\":1}"
+                            .getBytes("UTF-8"), Base64.URL_SAFE | Base64.NO_WRAP)) == null;
+            boolean t4 = decode(PREFIX + Base64.encodeToString(
+                    "{\"k\":1,\"n\":\"x\",\"h\":\"0123456789abcdef\",\"s\":999999999}"
+                            .getBytes("UTF-8"), Base64.URL_SAFE | Base64.NO_WRAP)) == null;
+            boolean tampered = t1 && t2 && t3 && t4;
+            r.append(tampered ? "OK" : "NG").append(" 篡改拒绝 ")
+                    .append(t1).append(t2).append(t3).append(t4).append('\n');
+            // canonical：追加一个字符会污染 Base64 尾组/padding bits，必须被拒绝
+            boolean canonical = decode(s + "A") == null && decode(s + "=") == null;
+            r.append(canonical ? "OK" : "NG").append(" canonical\n");
             boolean limits = limit(IMAGE) < limit(VIDEO) && limit(FILE) > 0
                     && YecConstants.consistent() && YecConstants.MEDIA_CHUNK > 0;
-            return roundTrip && tampered && limits;
-        } catch (Throwable t) { return false; }
+            r.append(limits ? "OK" : "NG").append(" 限额与常量");
+            return (roundTrip && tampered && canonical && limits ? "OK" : "NG")
+                    + " · " + r.toString().replace('\n', '|');
+        } catch (Throwable t) {
+            return "NG · 自检异常 " + t.getClass().getSimpleName();
+        }
     }
 
     private static String displayName(Context c, Uri u) {

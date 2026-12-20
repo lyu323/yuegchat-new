@@ -53,8 +53,18 @@ public final class VoipAudioEngine {
     private long sendSeq = 0, lastRecvSeq = -1;
     private volatile boolean muted = false, speaker = true;
     private volatile String lastError = "";
+    /** 1.0.45：收发帧计数与拒绝原因，真机「没声音」可直接从通话页看到卡在哪一段 */
+    private volatile long framesSent = 0, framesRecv = 0, framesRejected = 0;
+    private volatile AudioManager audioManager;
+    private android.media.AudioManager.OnAudioFocusChangeListener focusListener;
 
     public String lastError() { return lastError; }
+    public String status() {
+        return "音频 " + (running ? "运行中" : "未启动")
+                + " · 发 " + framesSent + " / 收 " + framesRecv
+                + " / 拒绝 " + framesRejected + " 帧"
+                + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
+    }
     public boolean isRunning() { return running; }
     public boolean isMuted() { return muted; }
     public boolean isSpeaker() { return speaker; }
@@ -86,27 +96,56 @@ public final class VoipAudioEngine {
         int recBuf = Math.max(minRec, FRAME_BYTES * 4);
         int playBuf = Math.max(minPlay, FRAME_BYTES * 4);
 
+        // 1.0.45：麦克风权限 / 采集与播放对象状态显式校验。
+        // 旧版不检查，权限被拒或 AudioRecord 初始化失败时 read() 一直返回负值，
+        // 线程空转但完全无声，界面却显示「通话中」——真机「加密通话没声音」的主因之一。
+        if (android.os.Build.VERSION.SDK_INT >= 23 && c.checkSelfPermission(
+                android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            throw new Exception("麦克风权限未授予");
+        framesSent = 0; framesRecv = 0; framesRejected = 0;
         DatagramSocket ds = new DatagramSocket(null);
         ds.setReuseAddress(true);
         ds.bind(new InetSocketAddress(VoipSignaling.AUDIO_PORT));
         ds.setSoTimeout(500);
         socket = ds;
 
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        audioManager = am;
+        if (am != null) {
+            try {
+                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                am.setSpeakerphoneOn(speaker);
+                // 通话流音量独立于媒体音量，媒体音量调低时这里也不能静音
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+                int cur = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+                int want = Math.max(cur, (int) (max * 0.6));
+                if (want > cur) am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, want, 0);
+                focusListener = new AudioManager.OnAudioFocusChangeListener() {
+                    @Override public void onAudioFocusChange(int change) {}
+                };
+                am.requestAudioFocus(focusListener, AudioManager.STREAM_VOICE_CALL,
+                        AudioManager.AUDIOFOCUS_GAIN);
+            } catch (Throwable t) { lastError = "音频焦点/音量设置：" + t.getClass().getSimpleName(); }
+        }
         AudioRecord ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 SAMPLE_RATE, android.media.AudioFormat.CHANNEL_IN_MONO,
                 android.media.AudioFormat.ENCODING_PCM_16BIT, recBuf);
         AudioTrack at = new AudioTrack(AudioManager.STREAM_VOICE_CALL, SAMPLE_RATE,
                 android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
                 playBuf, AudioTrack.MODE_STREAM);
+        if (ar.getState() != AudioRecord.STATE_INITIALIZED)
+            throw new Exception("麦克风初始化失败（可能被其它应用占用）");
+        if (at.getState() != AudioTrack.STATE_INITIALIZED)
+            throw new Exception("扬声器初始化失败");
         record = ar; track = at;
-        try {
-            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) { am.setMode(AudioManager.MODE_IN_COMMUNICATION); am.setSpeakerphoneOn(speaker); }
-        } catch (Throwable ignored) {}
-
         running = true;
         ar.startRecording();
         at.play();
+        if (ar.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+            throw new Exception("麦克风未能启动");
+        if (at.getPlayState() != AudioTrack.PLAYSTATE_PLAYING)
+            throw new Exception("播放未能启动");
         startThreads();
     }
 
@@ -119,12 +158,17 @@ public final class VoipAudioEngine {
                         AudioRecord ar = record;
                         if (ar == null) break;
                         int n = ar.read(pcm, 0, FRAME_BYTES);
-                        if (n <= 0) continue;
+                        if (n <= 0) {
+                            lastError = "采集返回 " + n;
+                            try { Thread.sleep(20L); } catch (Throwable ignored) {}
+                            continue;
+                        }
                         if (n < FRAME_BYTES) Arrays.fill(pcm, n, FRAME_BYTES, (byte) 0);
                         if (muted) Arrays.fill(pcm, (byte) 0);
                         byte[] frame = sealFrame(pcm);
                         if (frame != null && socket != null && remote != null) {
                             socket.send(new DatagramPacket(frame, frame.length, remote, remotePort));
+                            framesSent++;
                         }
                     } catch (Throwable t) {
                         if (running) { lastError = t.getClass().getSimpleName(); AppLog.e("VoipAudio.send", t); }
@@ -144,7 +188,9 @@ public final class VoipAudioEngine {
                         ds.receive(p);
                         byte[] pcm = openFrame(p.getData(), p.getLength());
                         AudioTrack at = track;
-                        if (pcm != null && at != null) at.write(pcm, 0, pcm.length);
+                        if (pcm != null && at != null) {
+                            at.write(pcm, 0, pcm.length); framesRecv++;
+                        } else framesRejected++;
                     } catch (java.net.SocketTimeoutException e) {
                         // 500ms 超时用于检查 running，静默继续
                     } catch (Throwable t) {
@@ -176,11 +222,13 @@ public final class VoipAudioEngine {
     }
 
     private byte[] openFrame(byte[] data, int len) {
-        if (len < 2 + 4 + 12 + FRAME_BYTES + 16 || data[0] != MAGIC[0] || data[1] != MAGIC[1]) return null;
+        if (len < 2 + 4 + 12 + FRAME_BYTES + 16 || data[0] != MAGIC[0] || data[1] != MAGIC[1]) {
+            framesRejected++; return null;
+        }
         try {
             long s = 0;
             for (int i = 0; i < 4; i++) s = (s << 8) | (data[2 + i] & 0xFFL);
-            if (s <= lastRecvSeq) return null;       // 乱序/回放帧直接丢
+            if (s <= lastRecvSeq) { framesRejected++; return null; }  // 乱序/回放帧直接丢
             byte[] iv = Arrays.copyOfRange(data, 6, 18);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, keySpec, new GCMParameterSpec(128, iv));
@@ -188,7 +236,7 @@ public final class VoipAudioEngine {
             byte[] pcm = c.doFinal(data, 18, len - 18);
             lastRecvSeq = s;                          // GCM 认证通过才推进水位
             return pcm.length == FRAME_BYTES ? pcm : null;
-        } catch (Throwable t) { return null; }       // 密钥不一致/篡改包静默丢弃
+        } catch (Throwable t) { framesRejected++; return null; }  // 密钥不一致/篡改包静默丢弃
     }
 
     /** 帧序号 + MAGIC 进 AAD：改序号的包无法通过 GCM 认证，杜绝序号篡改重放 */
@@ -207,6 +255,13 @@ public final class VoipAudioEngine {
         record = null;
         try { if (track != null) { track.stop(); track.release(); } } catch (Throwable ignored) {}
         track = null;
+        try {
+            if (audioManager != null) {
+                if (focusListener != null) audioManager.abandonAudioFocus(focusListener);
+                audioManager.setMode(AudioManager.MODE_NORMAL);
+            }
+        } catch (Throwable ignored) {}
+        audioManager = null; focusListener = null;
         try {
             // join 有上限，绝不因音频线程卡住阻塞主线程（挂断必须即时）
             if (sendThread != null) sendThread.join(300);

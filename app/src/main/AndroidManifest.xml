@@ -56,6 +56,8 @@
         <activity android:name="com.yuegchat.app.ui.GroupChatActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.CommunityTopicActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.PayCodeActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.ui.PaymentCodeActivity" android:exported="false"/>
+        <activity android:name="com.yuegchat.app.ui.MediaViewerActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.WalletActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.CloudDataActivity" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.SecurityCenterActivity" android:exported="false"/>

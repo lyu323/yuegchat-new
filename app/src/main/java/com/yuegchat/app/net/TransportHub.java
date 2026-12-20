@@ -94,7 +94,10 @@ public final class TransportHub {
                     if (lan.isRunning()) {
                         String ip = (to == null || to.isEmpty()) ? "" : lan.ipOf(to);
                         if (!ip.isEmpty()) {
-                            if (lan.send(ip, raw)) n++;
+                            if (lan.send(ip, raw)) {
+                                n++;
+                                try { YecTransfer.rememberEndpoint(to, ip); } catch (Throwable ignored) {}
+                            }
                         } else {
                             for (String p : lan.snapshot().keySet()) if (lan.send(p, raw)) n++;
                             String bc = lan.localIp().replaceAll("\\.\\d+$", ".255");
@@ -113,7 +116,10 @@ public final class TransportHub {
                 try {
                     String host = prefs(ctx).getString("remote_host", "");
                     // 1.0.43：旧版无条件 n++ 制造「假已发送」，现在按对端响应判定
-                    if (!host.isEmpty() && LocalNetworkServer.get(ctx).sendHttpSync(host, raw)) n++;
+                    if (!host.isEmpty() && LocalNetworkServer.get(ctx).sendHttpSync(host, raw)) {
+                        n++;
+                        try { YecTransfer.rememberEndpoint(to, host); } catch (Throwable ignored) {}
+                    }
                 } catch (Throwable t) { AppLog.e("TransportHub.http", t); }
                 DeliveryTracker.mark(env.msgId, n > 0 ? DeliveryTracker.SENT : DeliveryTracker.FAILED);
                 com.yuegchat.app.core.RustCore.recordDelivery(n > 0,
@@ -174,6 +180,9 @@ public final class TransportHub {
             String me = SessionManager.getInstance(ctx).getAccountId();
             Envelope e = Envelope.parse(raw);
             if (e != null) {
+                if (sourceIp != null && !sourceIp.isEmpty()) {
+                    try { YecTransfer.rememberEndpoint(e.from, sourceIp); } catch (Throwable ignored) {}
+                }
                 if (e.from.equals(me)) return;                       // 自己广播回来的回环
                 // 1.0.32：VoIP 呼叫信令复用现有通道，但不落聊天库、不发消息通知、
                 // 不进离线补发语义（实时呼叫补发无意义），交给状态机统一处理。
@@ -238,6 +247,9 @@ public final class TransportHub {
             }
             // 兼容旧通道的纯文本 / 自定义协议文本（含 SECURE2 / SECURE1 密文）
             if (from == null || from.isEmpty() || from.equals(me)) return;
+            if (sourceIp != null && !sourceIp.isEmpty()) {
+                try { YecTransfer.rememberEndpoint(from, sourceIp); } catch (Throwable ignored) {}
+            }
             String nm = name == null || name.isEmpty() ? "近场用户" : name;
             DataHub.get(ctx).incoming(from, nm, raw);
             recvCount++;

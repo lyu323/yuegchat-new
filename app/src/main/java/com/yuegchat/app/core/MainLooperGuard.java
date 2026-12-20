@@ -149,7 +149,7 @@ public final class MainLooperGuard {
     }
 
     /** 判断异常是否发生在 Activity 创建/恢复等 framework 回调里 */
-    private static boolean lifecycleCrash(Throwable t) {
+    public static boolean lifecycleCrash(Throwable t) {
         try {
             for (StackTraceElement e : t.getStackTrace()) {
                 String n = e.getClassName();

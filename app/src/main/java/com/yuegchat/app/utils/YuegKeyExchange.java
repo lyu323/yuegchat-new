@@ -65,6 +65,17 @@ public final class YuegKeyExchange {
         return PREFIX + (account == null ? "" : account) + ":" + publicHex(c);
     }
 
+    /**
+     * 1.0.45：由本机 X25519 私钥 + 对端公钥算共享密钥（hex），供 VoIP 呼叫
+     * 自动派生独立通话密钥；不导入 SecureSession，不影响既有消息会话密钥。
+     */
+    public static String sharedWith(Context c, String peerPub) {
+        if (peerPub == null || peerPub.length() != 64 || !isHex(peerPub)) return "";
+        String sk = secretHex(c);
+        if (sk.length() != 64) return "";
+        return RustCore.x25519Shared(sk, peerPub);
+    }
+
     public static class Result {
         public String peer = "", sessionKey = "", sas = "", fingerprint = "", error = "";
         public boolean valid() { return error.isEmpty() && !peer.isEmpty() && !sessionKey.isEmpty(); }

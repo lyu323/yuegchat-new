@@ -343,43 +343,64 @@ public final class WalletStore {
         return transact(KIND_CONSUME, -fen, "", note, "本地消费", null);
     }
 
-    /** 转账给账号：本机记账 + 对方账户入账（同机多账号可见），并生成可扫码传递的信息码 */
+    /**
+     * 1.0.45 转账重写（真机反馈「输入账号转账没到账，反而加自己的然后扣自己的」）。
+     *
+     * 旧版在本机 wallet_accounts 表里给「对方账号」插一行并加余额，再把转账信息码
+     * 复制到剪贴板；用户把码粘进「扫码收款」后 receive() 给自己记收入 ——
+     * 于是本机既扣自己又加自己，对方设备什么都没收到。那是本地多账号模拟，不是到账。
+     *
+     * 现在：转账只在本机扣款 + 写一笔支出账单；对方入账由 YECT1 通知消息经
+     * YecSend/TransportHub 投递到对方设备后，由 applyTransferNotice() 落库。
+     * 本机绝不再给对方账号行加钱，账务恒等式始终只描述本机。
+     */
     public boolean transfer(String peer, long fen, String note) {
-        if (peer == null || peer.trim().isEmpty() || fen <= 0) return false;
+        return !transferWithReceipt(peer, fen, note).isEmpty();
+    }
+
+    /** 返回本次交易号（失败返回空串），供投递 YECT1 到账通知 */
+    public String transferWithReceipt(String peer, long fen, String note) {
+        if (peer == null || peer.trim().isEmpty() || fen <= 0) return "";
         String p = peer.trim();
-        if (p.equals(account)) return false;
+        if (p.equals(account)) return "";
         String no = newTradeNo();
-        if (!transact(KIND_TRANSFER_OUT, -fen, p, note, "转账", no)) return false;
-        // 1.0.34：旧版只给对方插一条账单，既没有对方账户行，也没在同一事务里，
-        // balance_after 还拿没更新过的余额去算 → 对方账单与余额长期不一致。
-        // 现在开户 + 入账 + 余额更新与出账共用同一事务语义，余额闭环。
+        if (!transact(KIND_TRANSFER_OUT, -fen, p, note, "转账", no)) return "";
+        return no;
+    }
+
+    /** 到账通知消息体：YECT1:<base64url(JSON)>，纯文本可走既有信封链路 */
+    public static String transferNotice(String tradeNo, String from, String to,
+                                        long fen, String note) {
         try {
-            SQLiteDatabase d = w();
-            d.beginTransaction();
-            ContentValues ac = new ContentValues();
-            ac.put("account", p); ac.put("balance", fen); ac.put("points", 0);
-            ac.put("total_in", fen); ac.put("total_out", 0);
-            ac.put("created_at", System.currentTimeMillis()); ac.put("updated_at", System.currentTimeMillis());
-            d.insertWithOnConflict("wallet_accounts", null, ac, SQLiteDatabase.CONFLICT_IGNORE);
-            long peerBal = 0;
-            Cursor q = d.rawQuery("SELECT balance,total_in FROM wallet_accounts WHERE account=?", new String[]{p});
-            try { if (q.moveToFirst()) { peerBal = q.getLong(0); } } finally { q.close(); }
-            ContentValues up = new ContentValues();
-            up.put("balance", peerBal + fen); up.put("updated_at", System.currentTimeMillis());
-            d.update("wallet_accounts", up, "account=?", new String[]{p});
-            ContentValues b = new ContentValues();
-            b.put("account", p); b.put("trade_no", no + "-IN");
-            b.put("kind", KIND_TRANSFER_IN); b.put("amount", fen);
-            b.put("balance_after", peerBal + fen);
-            b.put("peer", account); b.put("note", note == null ? "" : note);
-            b.put("channel", "转账"); b.put("ts", System.currentTimeMillis());
-            b.put("status", "完成");
-            d.insert("wallet_bills", null, b);
-            d.setTransactionSuccessful();
-        } catch (Throwable ignored) {}
-        finally { try { w().endTransaction(); } catch (Throwable ignored) {} }
-        com.yuegchat.app.yec.YecStore.get().commit(com.yuegchat.app.yec.YecStore.WALLET);
-        return true;
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("v", 1).put("no", tradeNo).put("from", from).put("to", to)
+             .put("fen", fen).put("note", note == null ? "" : note);
+            return "YECT1:" + android.util.Base64.encodeToString(
+                    o.toString().getBytes("UTF-8"),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** 接收侧：校验目标账号、金额与交易号幂等后记一笔收入；返回可读结果 */
+    public static String applyTransferNotice(Context c, String from, String body) {
+        if (c == null || body == null || !body.startsWith("YECT1:")) return "";
+        try {
+            byte[] b = android.util.Base64.decode(body.substring(6), android.util.Base64.URL_SAFE);
+            org.json.JSONObject o = new org.json.JSONObject(new String(b, "UTF-8"));
+            if (o.optInt("v", 0) != 1) return "到账通知版本不支持";
+            String me = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
+            String to = o.optString("to", ""), no = o.optString("no", "");
+            long fen = o.optLong("fen", 0L);
+            if (!me.equals(to)) return "到账通知不是发给本机";
+            if (from != null && !from.isEmpty() && !from.equals(o.optString("from", "")))
+                return "到账通知来源不匹配";
+            if (no.isEmpty() || fen <= 0 || fen > 100000000L) return "到账通知金额或单号无效";
+            WalletStore w = get(c);
+            w.ensure();
+            boolean ok = w.transact(KIND_TRANSFER_IN, fen, o.optString("from", ""),
+                    o.optString("note", ""), "转账到账", "YECT-" + no);
+            return ok ? "收到转账 ¥" + yuan(fen) : "到账通知已处理或余额异常";
+        } catch (Throwable t) { return "到账通知解析失败"; }
     }
 
     /** 收款：扫到别人的 YUEGPAY 码后，把信息码当作收款确认记一笔收入（不结算） */

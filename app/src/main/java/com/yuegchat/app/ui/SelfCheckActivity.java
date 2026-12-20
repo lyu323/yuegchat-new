@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.44-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.45-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -89,7 +89,7 @@ public class SelfCheckActivity extends BaseActivity {
             String st = com.yuegchat.app.yec.Yec.get().status();
             // 1.0.39：不再依赖 selfTest 写过的 yec.selftest 版本号判就绪，
             // 否则自检一旦未跑完，本项就会误报"异常"（真机截图里的异常即由此而来）
-            boolean ok = st.contains("YEC/1.0.44") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.45") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -148,7 +148,7 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yec.YecReplayWindow.get().status().contains("持久化已启用");
             check("评审整改：自检幂等/安装留痕/窗口持久化", ok,
                     "自检 " + (a == null ? 0 : a.pass) + " 项 · 幂等复跑内置 · 安装 "
-                    + com.yuegchat.app.yec.YecRuntime.get().installedCount() + "/13 组件 · "
+                    + com.yuegchat.app.yec.YecRuntime.get().installedCount() + "/14 组件 · "
                     + com.yuegchat.app.yec.YecReplayWindow.get().status() + " · "
                     + com.yuegchat.app.yec.YecMetrics.get().summary());
         }});
@@ -193,18 +193,47 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yec.YecIm.get().requireEncrypted()
                     && com.yuegchat.app.net.OfflineQueue.get().plaintextCount(
                             SelfCheckActivity.this) == 0
-                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 13;
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 14;
             check("YEC 加密内核加固（Keystore/拒绝降级/密文队列）", ok,
                     com.yuegchat.app.yec.YecKeyVault.status() + " · "
                     + com.yuegchat.app.core.RustCore.loadStatus() + " · "
                     + com.yuegchat.app.yec.YecIm.get().status() + " · "
                     + com.yuegchat.app.yec.YecMetrics.get().summary());
         }});
+        safe("yec-env", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecDeviceEnv env = com.yuegchat.app.yec.YecDeviceEnv.get();
+            boolean ok = com.yuegchat.app.yec.YecDeviceEnv.selfTest()
+                    && env.scannedOk() && !env.deviceFingerprint().isEmpty()
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 14;
+            check("YEC 设备检测与环境检测", ok,
+                    env.status() + " · " + env.findings());
+        }});
+        safe("yec-receipt", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.utils.WalletStore.transferNotice(
+                    "T1", "ygA", "ygB", 100, "").startsWith("YECT1:")
+                    && com.yuegchat.app.yec.YecMedia.selfTest()
+                    && !com.yuegchat.app.yec.YecMedia.mimeOfFile("a.jpg",
+                            "application/octet-stream").equals("application/octet-stream")
+                    && com.yuegchat.app.net.YecTransfer.selfTest();
+            check("转账到账与媒体接收链路", ok,
+                    com.yuegchat.app.yec.YecMedia.selfTestDetail() + " · "
+                    + com.yuegchat.app.net.YecTransfer.status());
+        }});
+        safe("yec-voip", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.voip.VoipSignaling.splitExtra(
+                    com.yuegchat.app.voip.VoipSignaling.extraOf("192.168.1.2",
+                            com.yuegchat.app.voip.VoipSignaling.AUDIO_PORT,
+                            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"))
+                    [2].length() == 64
+                    && com.yuegchat.app.voip.VoipSignaling.AUDIO_PORT != 47832;
+            check("VoIP 音频密钥协商与独立端口", ok,
+                    com.yuegchat.app.voip.VoipManager.get().audio().status());
+        }});
         safe("yec-send", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yec.YecSend.selfTest()
                     && com.yuegchat.app.yec.YecCrypto.chunkMacSelfTest()
                     && com.yuegchat.app.net.YecTransfer.selfTest()
-                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 12
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 14
                     && com.yuegchat.app.yec.YecTopic.lookup("send.media")
                         == com.yuegchat.app.yec.YecTopic.SEND_MEDIA;
             check("YEC 统一发送与分块传输", ok,
@@ -216,9 +245,10 @@ public class SelfCheckActivity extends BaseActivity {
             boolean ok = com.yuegchat.app.yec.YecMedia.selfTest()
                     && com.yuegchat.app.yec.YecConstants.MEDIA_MAX_IMAGE
                         < com.yuegchat.app.yec.YecConstants.MEDIA_MAX_VIDEO
-                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 11;
+                    && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 14;
             check("YEC 媒体管线（图片/视频/文件）", ok,
                     com.yuegchat.app.yec.YecMedia.status() + " · "
+                    + com.yuegchat.app.yec.YecMedia.selfTestDetail() + " · "
                     + com.yuegchat.app.yec.YecConstants.status());
         }});
         safe("yec-global", new Runnable() { @Override public void run() {

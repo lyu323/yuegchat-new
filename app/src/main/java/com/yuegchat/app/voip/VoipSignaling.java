@@ -18,7 +18,8 @@ import com.yuegchat.app.utils.SessionManager;
 public final class VoipSignaling {
 
     public static final String PREFIX = "YUEGVOIP1:";
-    public static final int AUDIO_PORT = 47832;   // 与 LanHub.PORT(47831) 分离，互不抢占
+    // 1.0.45：改用独立 UDP 端口，不再与 LocalNetworkServer.HTTP_PORT(47832) 同号
+    public static final int AUDIO_PORT = 47836;
     public static final long RING_TIMEOUT_MS = 30000L;
 
     public static final String INVITE = "INVITE", RINGING = "RINGING", ACCEPT = "ACCEPT",
@@ -27,6 +28,31 @@ public final class VoipSignaling {
     /** 分帧用竖线字段，内容里不允许出现 |（IP/端口/账号都不会含） */
     public static String build(String type, String callId, String from, String to, String extra) {
         return PREFIX + type + "|" + callId + "|" + from + "|" + to + "|" + (extra == null ? "" : extra);
+    }
+
+    /**
+     * 1.0.45：extra 从「ip:port」扩展为「ip:port;X25519公钥hex」。
+     * 用 ; 而非 | 是因为信令本身以 | 分帧。公钥随呼叫信令交换，对端
+     * 用 X25519 派生同一会话密钥，通话无需事先手工导入密钥 ——
+     * 这是真机「加密通话没有声音」最常见的根因（无共享密钥 → 音频不启动）。
+     */
+    public static String extraOf(String host, int port, String pubHex) {
+        return (host == null ? "" : host) + ":" + port + ";" + (pubHex == null ? "" : pubHex);
+    }
+
+    /** 返回 [ip, port, pubHex]，任何字段异常都不抛异常 */
+    public static String[] splitExtra(String extra) {
+        String[] out = {"", "", ""};
+        if (extra == null || extra.isEmpty()) return out;
+        try {
+            int semi = extra.indexOf(';');
+            String addr = semi >= 0 ? extra.substring(0, semi) : extra;
+            if (semi >= 0) out[2] = extra.substring(semi + 1);
+            int k = addr.lastIndexOf(':');
+            if (k > 0) { out[0] = addr.substring(0, k); out[1] = addr.substring(k + 1); }
+            else out[0] = addr;
+        } catch (Throwable ignored) {}
+        return out;
     }
 
     public static boolean isSignal(String payload) {
