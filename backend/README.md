@@ -1,5 +1,21 @@
 # YUegChat 局域网消息中心（带 Web 管理网站）
 
+## ⚡ 只有一条内网穿透隧道？照这 3 步做
+
+```bash
+./start_single_tunnel.sh mytoken          # 或 python3 server.py --single-port --token mytoken
+```
+1. 穿透平台建 **1 条 TCP 隧道**，本地端口填 `47832`（协议选 TCP，别选 HTTPS/HTTP 型/UDP）
+2. App「联网服务」→ **远端投递** 填 `穿透域名:远程端口`
+3. App「联网服务」→ **TCP 客户端** 也填**同一个** `穿透域名:远程端口`
+
+控制台：`http://穿透域名:远程端口/?token=mytoken`
+
+原理：`--single-port` 在 47832 上按首字节分流——HTTP 方法走网站与 `/api/message`，
+JSON 行（`hello/msg/ping`）走实时下发与离线补发。所以一条隧道就能跑全部功能，
+不需要 47833 的独立隧道。`python3 test_single_port.py` 可本地验证 6 项。
+
+
 **可选组件**：App 本身是 P2P（每台手机自带 HTTP/TCP 服务端），不装后端也能局域网通信。后端用于：一台常开的机器（手机 / 树莓派 / PC / 服务器）做**消息中转 + 设备发现 + 离线队列 + 可视化管理**，让不同时段、蓝牙与局域网通道的消息汇合，并在浏览器里实时查看与发送。
 
 ## 网站长什么样
