@@ -373,6 +373,35 @@ def tcp_server(host, port):
         threading.Thread(target=tcp_client, args=(s, a), daemon=True).start()
 
 
+# ------------------------------ 单端口协议复用 ------------------------------
+# 内网穿透常见限制：一条隧道只能选一种协议。HTTP 本身跑在 TCP 上，但本站还需要
+# TCP 47833 的 JSON 行协议（hello/msg/ping）做实时下发与离线补发。
+# --single-port 在 HTTP 端口上按首字节分流：HTTP 方法 → BaseHTTPRequestHandler，
+# 其它（JSON 行）→ tcp_client。于是一条 TCP 隧道映射 http_port 即可同时承载
+# 「管理网站 + /api/message + 实时收件/离线补发」。
+HTTP_METHOD_FIRST = frozenset(b"GHDPOTC")   # GET/HEAD/POST/PUT/DELETE/OPTIONS/TRACE/CONNECT
+
+def single_port_server(host, port, httpd):
+    # httpd 构造时已完成 bind/listen，直接复用它的监听套接字，避免二次 bind 冲突
+    srv = httpd.socket
+    log("[single] 协议复用监听 %s:%d（HTTP 与 JSON 行协议同端口）" % (host, port))
+    while True:
+        try:
+            s, a = srv.accept()
+        except OSError:
+            break
+        def route(sock=s, addr=a):
+            try:
+                peek = sock.recv(1, socket.MSG_PEEK)
+                if peek and peek[0] in HTTP_METHOD_FIRST:
+                    Handler(sock, addr, httpd)   # 自带 request 循环，处理完即返回
+                else:
+                    tcp_client(sock, addr)
+            except Exception:
+                try: sock.close()
+                except Exception: pass
+        threading.Thread(target=route, daemon=True).start()
+
 # ------------------------------ 静态站点 ------------------------------
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -523,6 +552,8 @@ def main():
     ap.add_argument("--web", default=CFG["web"], help="网站静态文件目录")
     ap.add_argument("--token", default="", help="可选简单鉴权；留空=局域网内免鉴权")
     ap.add_argument("--ttl", type=int, default=86400, help="离线队列保留秒数")
+    ap.add_argument("--single-port", action="store_true",
+                    help="HTTP 端口同时接受 TCP 行协议（一条内网穿透隧道即可用全部功能）")
     a = ap.parse_args()
     CFG.update({"host": a.host, "db": a.db, "web": a.web, "token": a.token,
                 "ttl": a.ttl, "http_port": a.http_port, "tcp_port": a.tcp_port})
@@ -531,11 +562,19 @@ def main():
     threading.Thread(target=tcp_server, args=(a.host, a.tcp_port), daemon=True).start()
     srv = ThreadingHTTPServer((a.host, a.http_port), Handler)
     srv.daemon_threads = True
+    if a.single_port:
+        # 不调用 srv.serve_forever()，仅作为 Handler 的 server 上下文；
+        # 由协议复用循环接管 accept，独立 tcp_port 仍保留给局域网直连。
+        threading.Thread(target=single_port_server,
+                         args=(a.host, a.http_port, srv), daemon=True).start()
     log("[http] 监听 %s:%d · 网站 %s · 数据库 %s · token %s"
         % (a.host, a.http_port, a.web, a.db, "已启用" if a.token else "关闭（局域网模式）"))
     log("[ready] %s 已启动 → http://%s:%d/" % (VERSION, a.host if a.host != "0.0.0.0" else "127.0.0.1", a.http_port))
     try:
-        srv.serve_forever(poll_interval=0.5)
+        if not a.single_port:
+            srv.serve_forever(poll_interval=0.5)
+        else:
+            while True: time.sleep(1)
     except KeyboardInterrupt:
         log("[bye] 已停止")
     finally:

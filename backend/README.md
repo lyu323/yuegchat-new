@@ -18,12 +18,16 @@
 | `server.rs` | Rust 单文件版（`rustc -O server.rs -o yuegchat-backend`，零 crate）：`include_str!` 把网站编进二进制，接口与 Python 版对齐 |
 | `web/index.html` `web/style.css` `web/app.js` | 管理站点前端（2 秒轮询、canvas 速率图、发送/配置交互） |
 | `test_backend.py` | 20 项端到端自检（网站 3 项 + HTTP 11 项 + TCP 4 项 + 扩展接口），本地实测全通过 |
+| `test_single_port.py` | 单端口复用自检 6 项（一条隧道跑全部功能），本地实测全通过 |
 
 ## 启动
 ```bash
 python3 server.py                          # 默认 0.0.0.0:47832 / TCP 47833
 python3 server.py --token mytoken --ttl 604800 --web ./web
-python3 test_backend.py                    # 自检 19 项
+python3 test_backend.py                    # 自检 20 项
+python3 test_single_port.py                # 单端口复用自检 6 项
+python3 server.py --single-port --token mytoken
+# ↑ 内网穿透「一条隧道只能选一个协议」时用：HTTP 端口同时接收 TCP 行协议
 
 rustc -O server.rs -o yuegchat-backend && ./yuegchat-backend
 # 浏览器：http://127.0.0.1:47832/
@@ -70,3 +74,38 @@ python3 test_cloud.py
 App 对接：「云端数据」页把地址填为 `本机IP:47834`（启用 token 时填令牌），点「上传备份」生成快照、「下载恢复」按最新快照合并回本机；管理站点可预览/下载/删除快照。
 
 快照结构由 `CloudSync.snapshot()` 生成：`profile` / `appearance` / `wallet`（余额、积分、账单）/ `member`（等级、经验、VIP）/ `chatSettings`（置顶、免打扰、草稿）/ 可选 `messages`（默认关闭，编码后的消息内容）。服务端**整包原样存储**，不解析业务字段、不解密密文，只校验 checksum 格式并自算 sha256 保证存储完整性。恢复是合并语义：不覆盖账号身份与已有消息。
+
+
+## 内网穿透：一条隧道只能选一种协议时怎么选
+
+**选 TCP，不要选 HTTPS/HTTP 型隧道，也不要选 UDP/WOL。**
+
+原因：App 的「远端投递」是裸 Socket 发 `POST /api/message HTTP/1.1`（`sendHttpSync` 里
+只是把 `https://` 前缀剥掉，并不做 TLS 握手）。所以：
+- **HTTPS 隧道**：平台在边缘终止 TLS，App 明文 HTTP 打到 443 会直接失败；
+- **HTTP 型（域名/反代）隧道**：网站和 `/api/message` 可用，但 TCP 47833 的
+  `hello/msg/ping` 长连接过不来 → 控制台在、实时收件与离线补发没了；
+- **UDP 隧道**：只适合 VoIP 音频 47836，消息和控制台都丢；
+- **WOL**：与消息后端无关；
+- **TCP 隧道**：按字节流转发，不解析协议，天然兼容网站 + 裸 HTTP POST + JSON 行协议。
+
+### 情况 A：能开多条隧道（最常见）
+开 **2 条 TCP 隧道**，分别映射本地 `47832`（网站 + 发消息）与 `47833`（实时下发/离线补发）：
+1. 「联网服务」→ 远端投递填 `穿透域名:远程端口A`
+2. 「联网服务」→ TCP 客户端连 `穿透域名:远程端口B`
+控制台 `http://穿透域名:远程端口A/`（启用 token 时加 `?token=xxx`）。不用改任何代码。
+
+### 情况 B：账号只允许一条隧道
+启动加 `--single-port`，让 `47832` 同时识别 HTTP 与 JSON 行协议（首字节分流）：
+
+```bash
+python3 server.py --single-port --token mytoken
+# 穿透平台：1 条 TCP 隧道，本地端口 47832
+```
+App 两处都填**同一个** `穿透域名:远程端口`：远端投递走 HTTP POST，TCP 客户端走 JSON 行，
+网站也在同一端口。独立 47833 仍保留给局域网直连，不受影响。
+
+### 公网安全
+`--token` 必开；控制台别裸奔公网，建议再叠一层反代密码。后端只做 `msgId` 去重、
+`to` 路由、TTL 清理，密文原样透传不解密。若要真正的 HTTPS，在**服务端前面**放
+Caddy/Nginx 做 TLS 终止并把明文转发到 47832，App 仍连 TCP 隧道的明文侧。
