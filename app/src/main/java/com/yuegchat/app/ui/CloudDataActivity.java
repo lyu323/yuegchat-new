@@ -98,7 +98,7 @@ public class CloudDataActivity extends BaseActivity implements RefreshBus.Client
                     boolean on = !CloudSync.includeMessages(CloudDataActivity.this);
                     CloudSync.setIncludeMessages(CloudDataActivity.this, on);
                     UiKit.toast(CloudDataActivity.this, on ? "快照将包含消息内容" : "快照不含消息内容");
-                    recreate();
+                    softRefresh();
                 } }));
 
         box.addView(UiKit.section(this, "云端快照（点击恢复）"));
@@ -131,6 +131,17 @@ public class CloudDataActivity extends BaseActivity implements RefreshBus.Client
         t.setOnClickListener(click);
         UiKit.press(t);
         return t;
+    }
+
+    /** 1.0.35：不再 recreate()（整页重建必然闪一下），只同步行值并局部重扫外观 */
+    private void softRefresh() {
+        try {
+            UiKit.updateRowValue(getWindow().getDecorView(), "包含聊天消息",
+                    com.yuegchat.app.net.CloudSync.includeMessages(this) ? "已开启" : "已关闭");
+            com.yuegchat.app.core.UiEngine.repaint(this);
+            com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.APPEARANCE);
+        } catch (Throwable ignored) {}
     }
 
     private void refreshLocal() {

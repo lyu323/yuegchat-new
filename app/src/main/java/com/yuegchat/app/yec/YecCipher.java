@@ -72,6 +72,8 @@ import javax.crypto.spec.SecretKeySpec;
 public final class YecCipher {
 
     public static final String PREFIX = "YEC1:";
+    /** 本地保管库专用前缀：与端到端 YEC1 信封区分，且不套用 5 分钟在线窗口 */
+    public static final String VAULT_PREFIX = "YEC1V:";
     public static final String VERSION = "YEC/1";
     public static final int FLAG_RATCHET = 1, FLAG_GROUP = 2;
     private static final byte[] MAGIC = {'Y', 'E', 'C', '1'};
@@ -153,6 +155,12 @@ public final class YecCipher {
     /** 加密封装；secret 为会话密钥或 X25519 共享密钥 hex */
     public static String seal(String secret, String from, String to, long epoch, long seq,
                               int flags, String plain) throws YecException {
+        return seal(secret, from, to, epoch, seq, flags, plain, "msg");
+    }
+
+    /** 指定用途域的封装：purpose 同时进入 HKDF info 与 AAD，跨用途密文不可互解 */
+    private static String seal(String secret, String from, String to, long epoch, long seq,
+                               int flags, String plain, String purpose) throws YecException {
         if (secret == null || secret.isEmpty()) throw new YecException("YEC 会话密钥为空");
         if (plain == null) plain = "";
         try {
@@ -173,10 +181,10 @@ public final class YecCipher {
             System.arraycopy(salt, 0, head, p, SALT); p += SALT;
             System.arraycopy(iv, 0, head, p, IV);
 
-            byte[] key = derive(secret, salt, "msg", epoch, ctx);
+            byte[] key = derive(secret, salt, purpose, epoch, ctx);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, iv));
-            c.updateAAD(aad(Arrays.copyOf(head, HEAD), "msg", ctx));
+            c.updateAAD(aad(Arrays.copyOf(head, HEAD), purpose, ctx));
             byte[] ct = c.doFinal(plain.getBytes("UTF-8"));
             putU32(head, HEAD, ct.length);
 
@@ -189,6 +197,11 @@ public final class YecCipher {
 
     /** 解封：五道校验全过才返回明文；secret 为同一会话密钥 */
     public static Open open(String raw, String secret, String from, String to) throws YecException {
+        return open(raw, secret, from, to, "msg");
+    }
+
+    private static Open open(String raw, String secret, String from, String to,
+                             String purpose) throws YecException {
         if (raw == null || !raw.startsWith(PREFIX)) throw new YecException("非 YEC1 信封");
         try {
             byte[] all = Base64.decode(raw.substring(PREFIX.length()), Base64.URL_SAFE | Base64.NO_WRAP);
@@ -197,13 +210,15 @@ public final class YecCipher {
             if (all[4] != VER) throw new YecException("未知 YEC 版本");
             if (all[5] != ALG) throw new YecException("未知算法");
             int flags = all[6] & 0xFF;
+            // 保管库是离线持久密文，不受在线时间窗/重放窗限制（完整性由 GCM 保证）
+            boolean vaultCtx = "device".equals(from) && "vault".equals(to);
             long epoch = getU32(all, 7), seq = getU32(all, 11), ts = getU64(all, 15);
             byte[] salt = Arrays.copyOfRange(all, 23, 23 + SALT);
             byte[] iv = Arrays.copyOfRange(all, 39, 39 + IV);
             int ctLen = (int) getU32(all, HEAD);
             if (ctLen < 16 || ctLen != all.length - (HEAD + 4)) throw new YecException("密文长度不符");
             long now = System.currentTimeMillis();
-            if (Math.abs(now - ts) > WINDOW_MS) throw new YecException("超出 5 分钟有效窗口");
+            if (!vaultCtx && Math.abs(now - ts) > WINDOW_MS) throw new YecException("超出 5 分钟有效窗口");
 
             String ctx = RustCore.canonical(from, to);
             secret = epochSecret(secret, epoch, ctx);
@@ -212,17 +227,16 @@ public final class YecCipher {
             for (int i = 0; i < 16 && i < ctLen; i++)
                 sb.append(String.format("%02x", all[HEAD + 4 + i] & 0xFF));
             String tag = ctx + "|" + epoch + "|" + seq + "|" + ts + "|" + sb;
-            if (!RustCore.sealCheck(tag, ts)) { rejected++; throw new YecException("重放包已拦截"); }
-            boolean vaultCtx = "device".equals(from) && "vault".equals(to);
+            if (!vaultCtx && !RustCore.sealCheck(tag, ts)) { rejected++; throw new YecException("重放包已拦截"); }
             String waterKey = ctx + "|" + secret.hashCode();
             Long last = SEQ_WATER.get(waterKey);
-            // 保管库是本地随机读写，不做会话序号水位；其防重放由时间窗 + Rust sealCheck 保证
+            // 保管库是本地随机读写，不做会话序号水位；其完整性由 GCM 保证
             if (!vaultCtx && last != null && seq <= last) { rejected++; throw new YecException("序号回退，拒绝乱序重放"); }
 
-            byte[] key = derive(secret, salt, "msg", epoch, ctx);
+            byte[] key = derive(secret, salt, purpose, epoch, ctx);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, iv));
-            c.updateAAD(aad(Arrays.copyOf(all, HEAD), "msg", ctx));
+            c.updateAAD(aad(Arrays.copyOf(all, HEAD), purpose, ctx));
             byte[] pt = c.doFinal(all, HEAD + 4, ctLen);
             if (!vaultCtx) SEQ_WATER.put(waterKey, seq);   // 认证通过才推进水位
             opened++;
@@ -244,14 +258,17 @@ public final class YecCipher {
 
     // ---------------------------------------------------------------- 本地保管库
 
-    /** 用设备主密钥把任意敏感文本封进 YEC 保管库（用途域 vault，与消息密钥完全隔离） */
+    /** 用设备主密钥把任意敏感文本封进 YEC 保管库（purpose=vault 真域分离，与消息/pay/voip 密钥完全隔离） */
     public static String vaultSeal(String masterKey, String text) throws YecException {
         long s = RND.nextLong() & 0x7FFFFFFFL;
-        return seal(masterKey, "device", "vault", 0, s, 0, text);
+        String sealed = seal(masterKey, "device", "vault", 0, s, 0, text, "vault");
+        return VAULT_PREFIX + sealed.substring(PREFIX.length());
     }
 
     public static String vaultOpen(String masterKey, String raw) throws YecException {
-        Open o = open(raw, masterKey, "device", "vault");
+        if (raw == null || !raw.startsWith(VAULT_PREFIX)) throw new YecException("非 YEC1V 保管库密文");
+        Open o = open(PREFIX + raw.substring(VAULT_PREFIX.length()),
+                masterKey, "device", "vault", "vault");
         return o.plain;
     }
 

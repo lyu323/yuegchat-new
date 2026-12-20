@@ -9,11 +9,17 @@ public final class MessageCodec {
 
     private MessageCodec() {}
 
-    /** 存储用：AES-256-GCM 认证加密，失败时退化为明文，绝不因为加密异常吞掉消息 */
+    /**
+     * 存储用：1.0.35 全局 YEC 化 —— 所有本地消息密文改用 YEC1V 保管库信封
+     * （HKDF 域分离 + 头部 AAD + AES-256-GCM），失败回退旧 YG2，再失败才明文。
+     */
     public static String encode(String plain) {
         if (plain == null) return "";
-        try { return CryptoUtils.encrypt(plain); }
-        catch (Throwable t) { return plain; }
+        try {
+            return com.yuegchat.app.yec.YecCipher.vaultSeal(CryptoUtils.getMasterKey(), plain);
+        } catch (Throwable t) {
+            try { return CryptoUtils.encrypt(plain); } catch (Throwable ignored) { return plain; }
+        }
     }
 
     /** 端到端加密消息封装（会话密钥由 SecureSession 提供） */
@@ -27,6 +33,8 @@ public final class MessageCodec {
 
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        // 1.0.35 YEC1V 本地保管库密文（全工程消息存储统一格式）
+        if (stored.startsWith(com.yuegchat.app.yec.YecCipher.VAULT_PREFIX)) return decodeVault(stored);
         // 1.0.34 YEC/1 自研加密信封（优先于旧格式）
         if (stored.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX)) return decodeYec(stored, peer);
         // 1.0.22 端到端：会话上下文绑定 + 防重放窗口
@@ -64,6 +72,13 @@ public final class MessageCodec {
             String m = t.getMessage();
             return "🔒 加密消息（" + (m == null ? "校验失败" : m) + "）";
         }
+    }
+
+    /** YEC1V 本地保管库：GCM 认证后还原，任何篡改都不出明文 */
+    private static String decodeVault(String stored) {
+        try {
+            return com.yuegchat.app.yec.YecCipher.vaultOpen(CryptoUtils.getMasterKey(), stored);
+        } catch (Throwable t) { return "🔒 加密消息（完整性校验失败或密钥已更换）"; }
     }
 
     /** YEC/1：epoch 代密钥 + 头部 AAD 认证 + 序号/重放窗口 */

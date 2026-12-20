@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.34-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.35-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -84,10 +84,31 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-arch", new Runnable() { @Override public void run() {
             String st = com.yuegchat.app.yec.Yec.get().status();
-            boolean ok = st.contains("YEC/1.0.34") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.35") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecStore.get().version("yec.selftest") > 0
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
+        }});
+        safe("yec-global", new Runnable() { @Override public void run() {
+            String cover = com.yuegchat.app.yec.Yec.get().coverage();
+            String vault = com.yuegchat.app.utils.MessageCodec.encode("YEC 全局存储自检");
+            String back = com.yuegchat.app.utils.MessageCodec.decode(vault);
+            boolean ok = cover.contains("YEC 总线") && cover.contains("voip")
+                    && vault.startsWith(com.yuegchat.app.yec.YecCipher.VAULT_PREFIX)
+                    && "YEC 全局存储自检".equals(back)
+                    && com.yuegchat.app.yec.YecDispatcher.get().status().contains("预算 3/帧");
+            check("YEC 全局覆盖", ok, cover + " · 本地存储 YEC1V 往返 "
+                    + ("YEC 全局存储自检".equals(back) ? "通过" : "失败") + " · "
+                    + com.yuegchat.app.yec.YecDispatcher.get().status());
+        }});
+        safe("wallet-repair", new Runnable() { @Override public void run() {
+            com.yuegchat.app.utils.WalletStore w =
+                    com.yuegchat.app.utils.WalletStore.get(SelfCheckActivity.this);
+            String msg = w.repairNow();
+            boolean ok = (w.totalIn() - w.totalOut() == w.balance()) && w.balance() >= 0;
+            check("钱包账务对账与修复", ok, msg + " · 积分 " + w.points()
+                    + " · YEC 版本号 " + com.yuegchat.app.yec.YecStore.get().version(
+                            com.yuegchat.app.yec.YecStore.WALLET));
         }});
         safe("wallet", new Runnable() { @Override public void run() {
             com.yuegchat.app.utils.WalletStore w =

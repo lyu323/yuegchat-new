@@ -85,9 +85,8 @@ public final class YuegKeyExchange {
             byte[] k = CryptoUtils.deriveKey(shared, salt, INFO);
             r.sessionKey = Base64.encodeToString(k, Base64.URL_SAFE | Base64.NO_WRAP);
             r.fingerprint = SecureSession.fingerprint(r.sessionKey);
-            String sasHex = RustCore.sha256Hex(shared + "|" + RustCore.canonical(me, r.peer));
-            long v = sasHex.length() >= 8 ? Long.parseLong(sasHex.substring(0, 8), 16) % 1000000L : 0;
-            r.sas = String.format(java.util.Locale.US, "%06d", v);
+            // 1.0.35：SAS 与指纹统一由 YEC 身份体系给出，全工程口径一致
+            r.sas = com.yuegchat.app.yec.YecCipher.sas(shared + "|" + RustCore.canonical(me, r.peer));
             // 与手工导入同一存储口径：会话密钥由设备主密钥加密落盘
             SecureSession.importKeyEx(c, r.peer, r.sessionKey);
         } catch (Throwable t) { r.error = "派生会话密钥失败"; }

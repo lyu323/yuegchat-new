@@ -138,7 +138,8 @@ public class SecureCallActivity extends BaseActivity {
                 "· 无需加好友：输入对方账号或扫密钥二维码即可建立端到端加密会话\n"
               + "· 本机账号为安装级唯一（yg…），不同设备不再共用 teg00000000\n"
               + "· 会话密钥只存本机，不经服务器；双方导入同一密钥后指纹应完全一致\n"
-              + "· 密文以 SECURE2: 前缀存入本地消息表（AES-256-GCM 认证加密），兼容旧 SECURE1 数据\n"
+              + "· 端到端密文默认 YEC1: 信封（epoch 棘轮 + 头部 AAD + 防重放），本地存储为 YEC1V:\n"
+              + "· 旧 SECURE3 / SECURE2 / SECURE1 / YG2 密文仍兼容解密，历史消息不受影响\n"
               + "· 经联网服务投递时只发密文文本，服务端不保存密钥，无法解密内容\n"
               + "· 本地版没有实时音频/视频信令后端：这里实现的是端到端加密的通话消息通道",
                 11, UiKit.TEXT_SUB));
@@ -146,6 +147,9 @@ public class SecureCallActivity extends BaseActivity {
         nlp.topMargin = UiKit.dp(this, 14);
         box.addView(note, nlp);
         refresh();
+        // 1.0.35：版本号驱动 + 帧预算合帧，替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.MESSAGE,
+                new Runnable() { @Override public void run() { refresh(); } });
     }
 
     private boolean checkPeer() {
@@ -417,6 +421,6 @@ public class SecureCallActivity extends BaseActivity {
         if (shown == 0) msgBox.addView(UiKit.text(this, "还没有加密消息", 12, UiKit.TEXT_MUTED));
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume();  }
 
 }

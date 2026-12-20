@@ -18,14 +18,15 @@ import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.core.BaseActivity;
 
 public class UserProfileActivity extends BaseActivity {
-    private static final String BG = "#090E1B";
     private static final String CYAN = "#00E5FF";
-    private static final String PURPLE = "#7C4DFF";
     private String currentAccount;
     private TextView tvAccount;
     private TextView tvBigName;
     private TextView tvSig;
     private android.widget.ImageView avatarView;
+    /** 1.0.35：资料指纹 + 头像缓存，避免每次 onResume 重新解码 512px 位图导致闪一下 */
+    private String lastProfileSig = "";
+    private android.graphics.Bitmap lastAvatar;
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -33,8 +34,11 @@ public class UserProfileActivity extends BaseActivity {
         this.currentAccount = SessionManager.getInstance(this).getAccountId();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(1);
-        linearLayout.setBackgroundColor(Color.parseColor(BG));
+        linearLayout.setBackgroundColor(UiKit.BG);
+        // 1.0.35：底部安全内边距，避免「开通会员 / 专属装扮 / 云端数据」被系统导航条裁掉
+        linearLayout.setPadding(0, 0, 0, dp(UiKit.Tokens.SPACE_XL + 8));
         ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(UiKit.BG);
         scrollView.addView(linearLayout);
         setContentView(scrollView);
         linearLayout.addView(buildTopBar());
@@ -42,19 +46,23 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout.addView(buildInfoCard());
         linearLayout.addView(buildButtonGrid());
         linearLayout.addView(buildBottomBar());
+        // 1.0.35：资料变更才刷，版本号驱动替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.PROFILE,
+                new Runnable() { @Override public void run() { loadUserInfo(); } });
     }
 
     private LinearLayout buildTopBar() {
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(0);
-        linearLayout.setPadding(dp(16), dp(40), dp(16), dp(8));
+        linearLayout.setPadding(dp(UiKit.Tokens.SPACE_L), dp(UiKit.Tokens.SPACE_XL),
+                dp(UiKit.Tokens.SPACE_L), dp(UiKit.Tokens.SPACE_S));
         linearLayout.setGravity(16);
         linearLayout.setBackgroundColor(UiKit.C_0A0A12);
         linearLayout.addView(com.yuegchat.app.core.Icons.view(this,
-                com.yuegchat.app.core.Icons.BACK, 20, Color.parseColor(CYAN)));
+                com.yuegchat.app.core.Icons.BACK, 20, UiKit.accent(this)));
         TextView textView = new TextView(this);
         textView.setText("返回");
-        textView.setTextColor(Color.parseColor(CYAN));
+        textView.setTextColor(UiKit.accent(this));
         textView.setTextSize(16.0f);
         textView.setPadding(dp(6), 0, 0, 0);
         textView.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda0
@@ -64,13 +72,15 @@ public class UserProfileActivity extends BaseActivity {
             }
         });
         linearLayout.addView(textView);
+        UiKit.press(linearLayout);
         linearLayout.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView textView2 = new TextView(this);
         textView2.setText("编辑资料");
-        textView2.setTextColor(Color.parseColor(CYAN));
+        textView2.setTextColor(UiKit.accent(this));
         textView2.setTextSize(14.0f);
         textView2.setPadding(dp(16), dp(8), dp(16), dp(8));
-        textView2.setBackground(makeStroke(CYAN));
+        textView2.setBackground(makeStroke(UiKit.accent(this)));
+        UiKit.press(textView2);
         textView2.setOnClickListener(new View.OnClickListener() { // from class: com.yuegchat.app.activities.UserProfileActivity$$ExternalSyntheticLambda1
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -83,7 +93,7 @@ public class UserProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$buildTopBar$0$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
     public /* synthetic */ void m143xe69ba8db(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(UserProfileActivity.this);
     }
 
     /* renamed from: lambda$buildTopBar$1$com-yuegchat-app-activities-UserProfileActivity, reason: not valid java name */
@@ -182,7 +192,7 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout.setLayoutParams(layoutParams);
         TextView textView = new TextView(this);
         textView.setText("账号信息");
-        textView.setTextColor(Color.parseColor(CYAN));
+        textView.setTextColor(UiKit.accent(this));
         textView.setTextSize(16.0f);
         textView.setTypeface(null, 1);
         linearLayout.addView(textView);
@@ -232,12 +242,12 @@ public class UserProfileActivity extends BaseActivity {
             String[] strArr2 = strArr[i];
             LinearLayout linearLayout2 = new LinearLayout(this);
             linearLayout2.setOrientation(0);
-            linearLayout2.setPadding(0, 0, 0, dp(10));
+            linearLayout2.setPadding(0, 0, 0, dp(UiKit.Tokens.SPACE_S));
             for (final String str : strArr2) {
                 LinearLayout cell = new LinearLayout(this);
                 cell.setOrientation(1);
                 cell.setGravity(17);
-                cell.setPadding(0, dp(14), 0, dp(14));
+                cell.setPadding(0, dp(UiKit.Tokens.SPACE_M), 0, dp(UiKit.Tokens.SPACE_M));
                 cell.setBackground(makeGlassBg());
                 cell.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View view) {
@@ -249,13 +259,14 @@ public class UserProfileActivity extends BaseActivity {
                         com.yuegchat.app.core.Icons.match(str), 22, UiKit.accentBright(this)));
                 TextView cap = new TextView(this);
                 cap.setText(str);
-                cap.setTextColor(Color.parseColor(CYAN));
-                cap.setTextSize(13.0f);
+                cap.setTextColor(UiKit.accent(this));
+                cap.setTextSize(UiKit.Tokens.TEXT_BODY - 1);
                 cap.setGravity(17);
                 cap.setPadding(0, dp(6), 0, 0);
                 cell.addView(cap);
+                // 1.0.35：左右间距对称，边缘与卡片对齐，不再一侧贴边
                 LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(0, -2, 1.0f);
-                layoutParams2.setMargins(0, 0, dp(6), 0);
+                layoutParams2.setMargins(0, 0, dp(UiKit.Tokens.SPACE_S), 0);
                 cell.setLayoutParams(layoutParams2);
                 linearLayout2.addView(cell);
             }
@@ -276,9 +287,11 @@ public class UserProfileActivity extends BaseActivity {
         linearLayout.setPadding(0, dp(14), 0, dp(14));
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColors(new int[]{UiKit.C_1A00E5FF, UiKit.C_1A7C4DFF});
+        gradientDrawable.setCornerRadius(dp(UiKit.Tokens.RADIUS_BTN));
         linearLayout.setBackground(gradientDrawable);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
-        layoutParams.setMargins(dp(16), dp(24), dp(16), dp(16));
+        layoutParams.setMargins(dp(UiKit.Tokens.SPACE_L), dp(UiKit.Tokens.SPACE_XL),
+                dp(UiKit.Tokens.SPACE_L), dp(UiKit.Tokens.SPACE_L));
         linearLayout.setLayoutParams(layoutParams);
         addBarBtn(linearLayout, "开通会员");
         addBarDiv(linearLayout);
@@ -317,13 +330,25 @@ public class UserProfileActivity extends BaseActivity {
                 com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount);
         String name = p.name.isEmpty()
                 ? com.yuegchat.app.utils.ProfileStore.displayName(this, this.currentAccount) : p.name;
+        String sig = name + "|" + currentAccount + "|" + p.signature + "|" + p.avatar;
+        // 1.0.35：资料没变就零 UI 操作，尤其不重新解码头像位图（旧版每次返回都闪一下）
+        if (sig.equals(lastProfileSig)) return;
+        lastProfileSig = sig;
         if (this.tvBigName != null) this.tvBigName.setText(name);
         if (this.tvAccount != null) this.tvAccount.setText("账号: " + this.currentAccount);
         if (this.tvSig != null) this.tvSig.setText(p.signature.isEmpty() ? "未设置个性签名" : p.signature);
         if (this.avatarView != null) {
-            android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(p.avatar, 512);
+            // 显示尺寸只有 100dp，256px 足够且在低端机上解码快得多
+            android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(p.avatar, 256);
             this.avatarView.setImageBitmap(bmp);
+            // avatarBitmap 走 LruCache，这里绝不 recycle（否则会污染全局缓存）
+            lastAvatar = bmp;
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // 由 yecAuto 的版本号判定决定是否刷新，不再无条件 loadUserInfo()
     }
 
     @Override protected void onResume() {
@@ -331,18 +356,18 @@ public class UserProfileActivity extends BaseActivity {
         try { loadUserInfo(); } catch (Throwable ignored) {}
     }
 
-    private GradientDrawable makeStroke(String str) {
+    private GradientDrawable makeStroke(int color) {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(0);
-        gradientDrawable.setCornerRadius(dp(14));
-        gradientDrawable.setStroke(1, Color.parseColor(str));
+        gradientDrawable.setCornerRadius(dp(UiKit.Tokens.RADIUS_ROW));
+        gradientDrawable.setStroke(1, color);
         return gradientDrawable;
     }
 
     private GradientDrawable makeGlassBg() {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(UiKit.C_152238);
-        gradientDrawable.setCornerRadius(dp(12));
+        gradientDrawable.setCornerRadius(dp(UiKit.Tokens.RADIUS_CARD));
         gradientDrawable.setStroke(1, UiKit.C_1A00E5FF);
         return gradientDrawable;
     }

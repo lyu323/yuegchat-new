@@ -210,7 +210,16 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     @Override public void onState(int state, String info) { render(state, info); }
     @Override public void onTick(long seconds) { if (timerText != null) timerText.setText(fmt(seconds)); }
 
-    @Override protected void onResume() { super.onResume(); VoipManager.get().setListener(this); render(VoipManager.get().state(), VoipManager.get().info()); }
+    @Override protected void onResume() {
+        super.onResume();
+        VoipManager.get().setListener(this);
+        // 1.0.35：状态渲染也走帧预算合帧，避免恢复时叠加一帧重绘
+        com.yuegchat.app.yec.YecDispatcher.get().schedule("voip-render",
+                com.yuegchat.app.yec.YecDispatcher.CRITICAL,
+                new Runnable() { @Override public void run() {
+                    render(VoipManager.get().state(), VoipManager.get().info());
+                }});
+    }
     @Override protected void onDestroy() { VoipManager.get().setListener(null); super.onDestroy(); }
 
     @Override public void onBackPressed() {

@@ -195,9 +195,20 @@ public class SecurityCenterActivity extends BaseActivity implements RefreshBus.C
                         boolean ok = on ? com.yuegchat.app.utils.AppLock.disable(SecurityCenterActivity.this, p)
                                 : com.yuegchat.app.utils.AppLock.setup(SecurityCenterActivity.this, p);
                         UiKit.toast(SecurityCenterActivity.this, ok ? (on ? "应用锁已关闭" : "应用锁已启用") : "口令无效或格式错误");
-                        recreate();
+                        softRefresh();
                     }
                 }).setNegativeButton("取消", null).show();
+    }
+
+    /** 1.0.35：应用锁状态变化只同步行值，不整页重建 */
+    private void softRefresh() {
+        try {
+            UiKit.updateRowValue(getWindow().getDecorView(), "应用锁口令",
+                    com.yuegchat.app.utils.AppLock.enabled(this) ? "已启用" : "未启用");
+            refresh();
+            com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.SECURE_LOCAL);
+        } catch (Throwable ignored) {}
     }
 
     private void refresh() {

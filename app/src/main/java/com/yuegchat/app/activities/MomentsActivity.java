@@ -101,6 +101,8 @@ public class MomentsActivity extends BaseActivity {
         scrollView.addView(this.list);
         linearLayout.addView(scrollView, new LinearLayout.LayoutParams(-1, -1));
         refresh();
+        // 1.0.35：版本号驱动 + 帧预算合帧，替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.TOPIC, new Runnable() { @Override public void run() { refresh(); } });
     }
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-MomentsActivity, reason: not valid java name */
@@ -122,7 +124,6 @@ public class MomentsActivity extends BaseActivity {
     @Override // androidx.fragment.app.FragmentActivity, android.app.Activity
     protected void onResume() {
         super.onResume();
-        refresh();
     }
 
     private void refresh() {

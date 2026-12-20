@@ -94,6 +94,8 @@ public class GroupChatActivity extends BaseActivity {
         root.addView(bar);
         setContentView(root);
         load();
+        // 1.0.35：版本号驱动 + 帧预算合帧，替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.MESSAGE, new Runnable() { @Override public void run() { load(); } });
     }
 
     private LinearLayout toolChip(String icon, String label, View.OnClickListener click) {
@@ -189,6 +191,6 @@ public class GroupChatActivity extends BaseActivity {
                 sb.toString(), "关闭", null, null, null);
     }
 
-    @Override protected void onResume() { super.onResume(); load(); }
+    @Override protected void onResume() { super.onResume();  }
 
 }

@@ -27,12 +27,25 @@ package com.yuegchat.app.yec;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.34";
+    public static final String VERSION = "YEC/1.0.35";
 
     private static final Yec I = new Yec();
     public static Yec get() { return I; }
 
     private Yec() {}
+
+    /** 由 Application 最早安装：全局 YEC 运行态（幂等） */
+    public void install(android.content.Context app) {
+        try { YecGuard.get(); YecStore.get(); YecBus.get(); YecDispatcher.get(); } catch (Throwable ignored) {}
+        try { com.yuegchat.app.core.AppLog.d("YEC " + VERSION + " installed"); } catch (Throwable ignored) {}
+    }
+
+    /** 全局覆盖度：版本号路数、订阅数、加密用途域、帧预算状态 */
+    public String coverage() {
+        return YecStore.get().version("yec.selftest") >= 0
+                ? YecBus.get().status() + " · 域 " + "msg/ratchet/vault/pay/voip/meta"
+                : "未初始化";
+    }
 
     public YecStore store() { return YecStore.get(); }
     public YecBus bus() { return YecBus.get(); }
@@ -64,7 +77,7 @@ public final class Yec {
     }
 
     /**
-     * 11 项密码学自检：不依赖 Rust so 是否加载，降级路径也必须全过。
+     * 13 项密码学自检：不依赖 Rust so 是否加载，降级路径也必须全过。
      * 用独立会话密钥与序号段，避免污染真实会话的序号水位。
      */
     public Report selfTest() {
@@ -121,7 +134,12 @@ public final class Yec {
         try {
             String v = YecCipher.vaultSeal("DEVICE-MASTER", "钱包快照机密数据");
             r.ok("YEC 保管库往返", "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v)));
-        } catch (Throwable t) { r.ok("YEC 保管库往返", false); }
+            // 离线持久密文不受在线 5 分钟窗口限制：多次读取都必须成功
+            r.ok("保管库离线持久读取",
+                    "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v))
+                    && "钱包快照机密数据".equals(YecCipher.vaultOpen("DEVICE-MASTER", v)));
+            r.ok("保管库前缀隔离", v.startsWith(YecCipher.VAULT_PREFIX) && !v.startsWith(YecCipher.PREFIX));
+        } catch (Throwable t) { r.ok("YEC 保管库往返", false); r.ok("保管库离线持久读取", false); r.ok("保管库前缀隔离", false); }
 
         try {
             YecStore.get().commit("yec.selftest");

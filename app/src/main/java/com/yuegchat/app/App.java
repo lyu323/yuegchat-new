@@ -22,6 +22,8 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         AppHolder.app = this;
+        // 1.0.35：YEC 全局运行态最早安装（总线/帧调度/不退出契约）
+        try { com.yuegchat.app.yec.Yec.get().install(this); } catch (Throwable ignored) {}
         // 1.0.23：最早装启动守卫（看门狗 / 安全模式判定），后续初始化按「必需 → 可延迟」分级
         try { com.yuegchat.app.core.StartupGuard.install(this); } catch (Throwable ignored) {}
         try { installCrashHandler(); } catch (Throwable ignored) {}

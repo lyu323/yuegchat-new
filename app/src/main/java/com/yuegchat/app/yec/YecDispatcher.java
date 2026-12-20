@@ -59,7 +59,10 @@ public final class YecDispatcher {
                 try { batch[i].run(); executed++; }
                 catch (Throwable t) { YecMetrics.get().isolated(); }
             }
-            synchronized (pending) { if (!pending.isEmpty()) startTick(); }
+            synchronized (pending) {
+                // 冻结期没有可执行任务时不要 16ms 空转，等 unfreeze 再唤醒
+                if (!pending.isEmpty() && !frozen) startTick();
+            }
         }
     };
 
@@ -104,7 +107,8 @@ public final class YecDispatcher {
     public String status() {
         synchronized (pending) {
             return "YEC 帧调度 · 合并 " + merged + " · 执行 " + executed
-                    + " · 待处理 " + pending.size() + " · " + (frozen ? "触摸冻结" : "运行");
+                    + " · 待处理 " + pending.size() + " · " + (frozen ? "触摸冻结" : "运行")
+                    + " · 预算 " + MAX_PER_FRAME + "/帧";
         }
     }
 }

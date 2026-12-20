@@ -505,32 +505,53 @@ public final class UiKit {
     }
 
     /**
-     * 统一按压反馈（1.0.33 去闪重写）。
-     * 旧版在 ACTION_DOWN 对 View 做 setAlpha(0.72f)+setScaleX/Y，会触发硬件加速层创建、
-     * 整棵子树 invalidate 与布局回调；在已经叠了 29 片玻璃的页面上，点一下或开始滑动
-     * 就是一次全屏重绘 → 肉眼「一闪一闪」，且父容器拦截MOVE时还常收不到 UP 而卡在半透明态。
-     * 现在只改背景 drawable 的 alpha（局部 drawable 失效，不动 View 层/不触发 layout），
-     * 并在 UP/CANCEL 精确恢复；不设 OnTouchListener，点击事件仍走原 OnClickListener。
+     * 统一按压反馈（1.0.35 去闪再修）。
+     * 1.0.33 版改的是 background drawable 的 alpha；但 UiEngine 会随时把背景换成
+     * LayerDrawable（玻璃叠层），一旦在按下期间发生 overlay/reconfigure，saved 恢复的
+     * 就是已被替换的旧 drawable，或把 alpha 残留在整层玻璃上 → 卡片忽明忽暗，
+     * 正是「部分功能一闪一闪」的隐藏源。现在只改 View 自身 alpha（不碰 drawable、
+     * 不触发 layout），UP/CANCEL 精确回到 1，且不做任何动画。
      */
     public static void press(final View v) {
         if (v == null) return;
         try {
             v.setOnTouchListener(new View.OnTouchListener() {
-                private int saved = -1;
                 public boolean onTouch(View x, android.view.MotionEvent e) {
                     int a = e.getActionMasked();
-                    android.graphics.drawable.Drawable d = x.getBackground();
-                    if (a == android.view.MotionEvent.ACTION_DOWN) {
-                        if (d != null) { saved = d.getAlpha(); d.setAlpha(Math.max(96, saved * 3 / 4)); d.invalidateSelf(); }
-                    } else if (a == android.view.MotionEvent.ACTION_UP
-                            || a == android.view.MotionEvent.ACTION_CANCEL) {
-                        if (d != null && saved >= 0) { d.setAlpha(saved); d.invalidateSelf(); }
-                        saved = -1;
-                    }
+                    if (a == android.view.MotionEvent.ACTION_DOWN) x.setAlpha(0.86f);
+                    else if (a == android.view.MotionEvent.ACTION_UP
+                            || a == android.view.MotionEvent.ACTION_CANCEL) x.setAlpha(1f);
                     return false;
                 }
             });
         } catch (Throwable ignored) {}
+    }
+
+    /**
+     * 局部刷新某一行的右侧值，替代整页 recreate()。
+     * 主题/圆角/字号切换时由 UiEngine.repaint 生效，这里只同步文字，不再重建 Activity。
+     */
+    public static boolean updateRowValue(View root, String title, String value) {
+        if (root == null || title == null) return false;
+        try {
+            if (root instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) root;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    View child = g.getChildAt(i);
+                    View tv = child.findViewById(R.id.row_title);
+                    if (tv instanceof TextView && title.equals(((TextView) tv).getText().toString())) {
+                        View vv = child.findViewById(R.id.row_value);
+                        if (vv instanceof TextView) {
+                            ((TextView) vv).setText(value);
+                            ((TextView) vv).setTextColor(accent(child.getContext()));
+                            return true;
+                        }
+                    }
+                    if (updateRowValue(child, title, value)) return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     /** 统一空状态占位：XML 布局 view_empty.xml */

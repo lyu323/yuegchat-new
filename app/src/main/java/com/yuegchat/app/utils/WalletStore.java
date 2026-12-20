@@ -75,6 +75,7 @@ public final class WalletStore {
             cv.put("created_at", System.currentTimeMillis());
             cv.put("updated_at", System.currentTimeMillis());
             w().insertWithOnConflict("wallet_accounts", null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            ensurePointsLog();
             if (!migrated) {
                 migrated = true;
                 try { w().execSQL("DELETE FROM wallet_accounts WHERE account IS NULL OR account=''"); }
@@ -83,9 +84,155 @@ public final class WalletStore {
                     ContentValues fix = new ContentValues(); fix.put("account", account);
                     w().update("wallet_bills", fix, "account IS NULL OR account=''", new String[0]);
                 } catch (Throwable ignored) {}
+                // 1.0.35：开户主键修好后，旧版遗留的「有账单、账户行余额却是 0」必须回补，
+                // 否则用户装新版打开钱包仍看到「两笔 +¥1.00 奖励，余额 ¥0.00」。
+                reconcileIfNeeded();
             }
         } catch (Throwable ignored) {}
     }
+
+    /** 积分流水表：让积分也可对账（旧版 addPoints 没有流水，无法精确重算） */
+    private void ensurePointsLog() {
+        try { w().execSQL("CREATE TABLE IF NOT EXISTS wallet_points_log ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT, delta INTEGER,"
+                + " reason TEXT DEFAULT '', ts INTEGER)"); }
+        catch (Throwable ignored) {}
+    }
+
+    private String reconcileKey() { return "yec_wallet_reconcile_v2_" + account; }
+
+    /** 一次性对账修复：用账单重算余额/累计收支；积分按奖励账单补初始流水 */
+    public void reconcileIfNeeded() {
+        if (account == null || account.isEmpty()) return;
+        android.content.SharedPreferences sp = ctx.getSharedPreferences(
+                "yuegchat_wallet_repair", Context.MODE_PRIVATE);
+        if (sp.getBoolean(reconcileKey(), false)) return;
+        try { repairNow(); } catch (Throwable ignored) {}
+        sp.edit().putBoolean(reconcileKey(), true).commit();
+    }
+
+    /**
+     * 账务重算（可重复调用，幂等）：
+     *   balance = Σ amount（本账号账单）、total_in = Σ 正、total_out = Σ 负的绝对值
+     * 只算 account=本账号 的账单，peer 行（对方入账）不混入。
+     * 积分：若无任何积分流水且当前积分为 0，按历史「奖励」账单 ×10 补一条初始流水。
+     */
+    public synchronized String repairNow() {
+        ensurePointsLog();
+        SQLiteDatabase d = w();
+        long sum = 0, in = 0, out = 0;
+        Cursor c = null;
+        try {
+            c = d.rawQuery("SELECT COALESCE(SUM(amount),0),"
+                    + " COALESCE(SUM(CASE WHEN amount>0 THEN amount ELSE 0 END),0),"
+                    + " COALESCE(SUM(CASE WHEN amount<0 THEN -amount ELSE 0 END),0)"
+                    + " FROM wallet_bills WHERE account=?", new String[]{account});
+            if (c.moveToFirst()) { sum = c.getLong(0); in = c.getLong(1); out = c.getLong(2); }
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+        if (sum < 0) sum = 0;   // 余额永不为负
+
+        long curBal = 0, curIn = 0, curOut = 0, curPoints = 0;
+        Cursor a = null;
+        try {
+            a = d.rawQuery("SELECT balance,total_in,total_out,points FROM wallet_accounts WHERE account=?",
+                    new String[]{account});
+            if (a.moveToFirst()) {
+                curBal = a.getLong(0); curIn = a.getLong(1); curOut = a.getLong(2); curPoints = a.getLong(3);
+            }
+        } catch (Throwable ignored) {}
+        finally { if (a != null) try { a.close(); } catch (Throwable ignored) {} }
+
+        boolean fixedMoney = (curBal != sum || curIn != in || curOut != out);
+        if (fixedMoney) {
+            ContentValues up = new ContentValues();
+            up.put("balance", sum); up.put("total_in", in); up.put("total_out", out);
+            up.put("updated_at", System.currentTimeMillis());
+            d.update("wallet_accounts", up, "account=?", new String[]{account});
+        }
+        boolean fixedPoints = false;
+        Cursor pl = null;
+        int logCount = 0;
+        try {
+            pl = d.rawQuery("SELECT COUNT(*) FROM wallet_points_log WHERE account=?", new String[]{account});
+            if (pl.moveToFirst()) logCount = pl.getInt(0);
+        } catch (Throwable ignored) {}
+        finally { if (pl != null) try { pl.close(); } catch (Throwable ignored) {} }
+        if (logCount == 0 && curPoints == 0) {
+            Cursor g = null;
+            int gifts = 0;
+            try {
+                g = d.rawQuery("SELECT COUNT(*) FROM wallet_bills WHERE account=? AND kind=?",
+                        new String[]{account, KIND_GIFT});
+                if (g.moveToFirst()) gifts = g.getInt(0);
+            } catch (Throwable ignored) {}
+            finally { if (g != null) try { g.close(); } catch (Throwable ignored) {} }
+            if (gifts > 0) {
+                long pts = gifts * 10L;
+                ContentValues up = new ContentValues(); up.put("points", pts);
+                d.update("wallet_accounts", up, "account=?", new String[]{account});
+                logPoints(pts, "历史奖励补记(" + gifts + "笔)");
+                fixedPoints = true;
+            }
+        }
+        if (fixedMoney || fixedPoints) {
+            com.yuegchat.app.yec.YecStore.get().commit(com.yuegchat.app.yec.YecStore.WALLET);
+            com.yuegchat.app.yec.YecMetrics.get().event();
+        }
+        return "余额 ¥" + yuan(sum) + " · 累计收 ¥" + yuan(in) + " · 累计支 ¥" + yuan(out)
+                + (fixedMoney || fixedPoints ? " · 已修复历史账务" : " · 账务已一致");
+    }
+
+    private void logPoints(long delta, String reason) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("account", account); cv.put("delta", delta);
+            cv.put("reason", reason == null ? "" : reason);
+            cv.put("ts", System.currentTimeMillis());
+            w().insert("wallet_points_log", null, cv);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 原子领取奖励：金额与积分在同一事务，避免「钱到账、积分没加」 */
+    public synchronized boolean gift(long fen, long pts, String note) {
+        if (fen <= 0) return false;
+        SQLiteDatabase d = w();
+        boolean notify = false;
+        try {
+            d.beginTransaction();
+            long cur = 0, in = 0, out = 0, points = 0;
+            Cursor acc = d.rawQuery("SELECT balance,total_in,total_out,points FROM wallet_accounts WHERE account=?",
+                    new String[]{account});
+            try { if (acc.moveToFirst()) {
+                cur = acc.getLong(0); in = acc.getLong(1); out = acc.getLong(2); points = acc.getLong(3);
+            } } finally { try { acc.close(); } catch (Throwable ignored) {} }
+            long after = cur + fen;
+            if (after < 0) return false;
+            ContentValues a = new ContentValues();
+            a.put("balance", after); a.put("total_in", in + fen); a.put("total_out", out);
+            a.put("points", points + pts); a.put("updated_at", System.currentTimeMillis());
+            d.update("wallet_accounts", a, "account=?", new String[]{account});
+            ContentValues b = new ContentValues();
+            b.put("account", account); b.put("trade_no", newTradeNo());
+            b.put("kind", KIND_GIFT); b.put("amount", fen); b.put("balance_after", after);
+            b.put("peer", ""); b.put("note", note == null ? "" : note);
+            b.put("channel", "本地奖励"); b.put("ts", System.currentTimeMillis()); b.put("status", "完成");
+            d.insert("wallet_bills", null, b);
+            ContentValues pl = new ContentValues();
+            pl.put("account", account); pl.put("delta", pts);
+            pl.put("reason", note == null ? "奖励" : note); pl.put("ts", System.currentTimeMillis());
+            d.insert("wallet_points_log", null, pl);
+            d.setTransactionSuccessful();
+            notify = true;
+            return true;
+        } catch (Throwable t) { return false; }
+        finally {
+            try { d.endTransaction(); } catch (Throwable ignored) {}
+            if (notify) com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.WALLET);
+        }
+    }
+
     private volatile boolean migrated = false;
 
     public long balance() {
@@ -260,6 +407,7 @@ public final class WalletStore {
             cv.put("points", p + delta);
             cv.put("updated_at", System.currentTimeMillis());
             w().update("wallet_accounts", cv, "account=?", new String[]{account});
+            logPoints(delta, "积分变动");
             com.yuegchat.app.yec.YecStore.get().commit(com.yuegchat.app.yec.YecStore.WALLET);
             return true;
         } catch (Throwable t) { return false; }

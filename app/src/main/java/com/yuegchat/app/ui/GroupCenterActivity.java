@@ -22,6 +22,7 @@ import com.yuegchat.app.data.DataHub;
 public class GroupCenterActivity extends BaseActivity {
 
     private LinearLayout box, listBox;
+    private final java.util.List<View[]> groupRows = new java.util.ArrayList<View[]>();
     private String account;
     private DatabaseHelper db;
     private DataHub hub;
@@ -65,7 +66,11 @@ public class GroupCenterActivity extends BaseActivity {
 
         box.addView(UiKit.section(this, "我的群"));
         listBox = UiKit.card(this);
-        box.addView(listBox);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+        llp.topMargin = UiKit.dp(this, UiKit.Tokens.SPACE_S);
+        box.addView(listBox, llp);
+        box.addView(UiKit.text(this, "长按群可复制群号 / 生成邀请码 / 删除本机记录",
+                UiKit.Tokens.TEXT_CAPTION, UiKit.TEXT_MUTED));
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
@@ -74,50 +79,78 @@ public class GroupCenterActivity extends BaseActivity {
               + "· 需要跨设备收发请用「联网服务」或「近场通信」",
                 11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
-        nlp.topMargin = UiKit.dp(this, 12);
+        nlp.topMargin = UiKit.dp(this, UiKit.Tokens.SPACE_M);
         box.addView(note, nlp);
         refresh();
 
+        // 1.0.35：版本号驱动 + 帧预算合帧，替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.GROUP, new Runnable() { @Override public void run() { refresh(); } });
         if (getIntent().getBooleanExtra("action_create", false)) askCreate();
         if (getIntent().getBooleanExtra("action_join", false)) askJoin();
     }
 
+    /** 1.0.35：统一卡片间距令牌，不再各处手写 dp，保证全 App 视觉节奏一致 */
     private void gap() {
         View v = new View(this);
-        v.setLayoutParams(new LinearLayout.LayoutParams(-1, UiKit.dp(this, 8)));
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1, UiKit.dp(this, UiKit.Tokens.SPACE_S)));
         box.addView(v);
     }
 
     private void refresh() {
         if (listBox == null || isFinishing()) return;
-        listBox.removeAllViews();
         Cursor c = null;
+        java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
         try {
             c = hub.groups();
-            if (!c.moveToFirst()) {
-                listBox.addView(UiKit.text(this, "还没有群，点上方「创建新群」开始", 12, UiKit.TEXT_MUTED));
-                return;
+            if (c != null && c.moveToFirst()) {
+                do {
+                    String gid = c.getString(c.getColumnIndex("group_id"));
+                    String name = c.getString(c.getColumnIndex("group_name"));
+                    String last = com.yuegchat.app.utils.MessageCodec.decode(hub.raw().getGroupLast(gid), "");
+                    if (last.length() > 24) last = last.substring(0, 24) + "...";
+                    rows.add(new String[]{gid, name, last});
+                } while (c.moveToNext());
             }
-            do {
-                final String gid = c.getString(c.getColumnIndex("group_id"));
-                final String name = c.getString(c.getColumnIndex("group_name"));
-                String last = com.yuegchat.app.utils.MessageCodec.decode(hub.raw().getGroupLast(gid), "");
-                if (last.length() > 24) last = last.substring(0, 24) + "...";
-                TextView t = UiKit.text(this, "▸ " + name + "  (" + gid + ")"
-                        + (last.isEmpty() ? "" : "\n    " + last), 13, UiKit.accent(this));
-                t.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 8));
+        } catch (Throwable ignored) {}
+        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+
+        // 1.0.35：条数不变只改文本，不再 removeAllViews 重建（返回/刷新不再闪）
+        if (groupRows.size() == rows.size() && !rows.isEmpty()) {
+            for (int i = 0; i < rows.size(); i++) {
+                final String[] r = rows.get(i);
+                TextView t = (TextView) groupRows.get(i)[0];
+                t.setText("▸ " + r[1] + "  (" + r[0] + ")" + (r[2].isEmpty() ? "" : "\n    " + r[2]));
+                final String gid = r[0], name = r[1];
                 t.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { openGroup(gid, name); }
                 });
                 t.setOnLongClickListener(new View.OnLongClickListener() {
                     @Override public boolean onLongClick(View v) { groupMenu(gid, name); return true; }
                 });
-                UiKit.press(t);
-                listBox.addView(t);
-            } while (c != null && c.moveToNext());
-        } catch (Throwable t) {
-            listBox.addView(UiKit.text(this, "群列表加载失败：" + t.getClass().getSimpleName(), 12, UiKit.DANGER));
-        } finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
+            }
+            return;
+        }
+        listBox.removeAllViews(); groupRows.clear();
+        if (rows.isEmpty()) {
+            listBox.addView(UiKit.text(this, "还没有群，点上方「创建新群」开始",
+                    UiKit.Tokens.TEXT_SUBTITLE, UiKit.TEXT_MUTED));
+            return;
+        }
+        for (final String[] r : rows) {
+            TextView t = UiKit.text(this, "▸ " + r[1] + "  (" + r[0] + ")"
+                    + (r[2].isEmpty() ? "" : "\n    " + r[2]),
+                    UiKit.Tokens.TEXT_BODY, UiKit.accent(this));
+            t.setPadding(0, UiKit.dp(this, UiKit.Tokens.SPACE_S), 0, UiKit.dp(this, UiKit.Tokens.SPACE_S));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openGroup(r[0], r[1]); }
+            });
+            t.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) { groupMenu(r[0], r[1]); return true; }
+            });
+            UiKit.press(t);
+            listBox.addView(t);
+            groupRows.add(new View[]{t});
+        }
     }
 
     private void openGroup(String gid, String name) {
@@ -181,7 +214,8 @@ public class GroupCenterActivity extends BaseActivity {
                             db.delete("group_members", "group_id=?", new String[]{gid});
                             db.delete(DatabaseHelper.TABLE_GROUPS, "group_id=?", new String[]{gid});
                             UiKit.toast(GroupCenterActivity.this, "已删除");
-                            refresh();
+                            com.yuegchat.app.yec.YecStore.get().commit(
+                                    com.yuegchat.app.yec.YecStore.GROUP);
                         } catch (Throwable t) { UiKit.toast(GroupCenterActivity.this, "删除失败"); }
                     }
                 }, "取消", null);
@@ -240,7 +274,8 @@ public class GroupCenterActivity extends BaseActivity {
                         if (gid.isEmpty()) { UiKit.toast(GroupCenterActivity.this, "创建失败"); return; }
                         UiKit.copy(GroupCenterActivity.this, "群号", gid);
                         UiKit.toast(GroupCenterActivity.this, "群已创建：" + gid);
-                        refresh();
+                        com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.GROUP);
                     }
                 }).setNegativeButton("取消", null).show();
     }
@@ -257,11 +292,12 @@ public class GroupCenterActivity extends BaseActivity {
                         String gid = e.getText().toString().trim();
                         boolean ok = hub.joinGroup(gid);
                         UiKit.toast(GroupCenterActivity.this, ok ? "已加入 " + gid : "未找到该群号");
-                        if (ok) refresh();
+                        if (ok) com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.GROUP);
                     }
                 }).setNegativeButton("取消", null).show();
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume();  }
 
 }

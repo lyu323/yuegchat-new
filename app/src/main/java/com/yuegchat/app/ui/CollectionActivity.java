@@ -61,6 +61,8 @@ public class CollectionActivity extends BaseActivity {
         box.addView(UiKit.section(this, "文字收藏"));
         favsBox = UiKit.card(this); box.addView(favsBox);
         refresh();
+        // 1.0.35：版本号驱动 + 帧预算合帧，替代 onResume 全量重绘
+        yecAuto(com.yuegchat.app.yec.YecStore.FILE, new Runnable() { @Override public void run() { refresh(); } });
     }
 
     private List<String> favs() {
@@ -164,6 +166,6 @@ public class CollectionActivity extends BaseActivity {
         } catch (Throwable t) { return null; }
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume();  }
 
 }

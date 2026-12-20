@@ -33,6 +33,8 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         super.onCreate(b);
         try { UiKit.applyImmersive(this); UiKit.applyTheme(this); } catch (Throwable ignored) {}
         ws = WalletStore.get(this);
+        // 1.0.35：进入钱包即对账一次，把旧版遗留「有账单、余额 0」自动补齐
+        try { ws.reconcileIfNeeded(); } catch (Throwable ignored) {}
         UiKit.Screen s = UiKit.screen(this, "钱包",
                 "本机记账 · 充值/转账为离线信息交换，不产生真实资金往来");
         box = s.box;
@@ -110,9 +112,8 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     com.yuegchat.app.utils.WalletSecurity.authorize(WalletActivity.this, 0,
                             "领取奖励", new Runnable() { @Override public void run() {
-                        if (ws.transact(WalletStore.KIND_GIFT, 100, "", "每日奖励", "本地奖励", null)
-                                && ws.addPoints(10)) UiKit.toast(WalletActivity.this, "奖励已入账");
-                        else UiKit.toast(WalletActivity.this, "领取失败");
+                        UiKit.toast(WalletActivity.this,
+                                ws.gift(100, 10, "每日奖励") ? "奖励已入账：¥1.00 + 10 积分" : "领取失败");
                     }});
                 } }));
 
@@ -126,6 +127,13 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 } }));
         box.addView(UiKit.iconRow(this, "红冲最近一笔", "生成反向流水冲正，原账单保留可追溯", "红冲",
                 new View.OnClickListener() { @Override public void onClick(View v) { reverseLast(); } }));
+        box.addView(UiKit.iconRow(this, "账务自检与修复", "按账单重算余额 / 累计收支 / 积分，修复历史不一致", "修复",
+                new View.OnClickListener() { @Override public void onClick(View v) {
+                    String r = ws.repairNow();
+                    UiKit.toast(WalletActivity.this, r);
+                    lastFingerprint = "";
+                    requestRefresh();
+                } }));
 
         box.addView(UiKit.section(this, "账单明细"));
         tvCount = UiKit.text(this, "", 11, UiKit.TEXT_MUTED);

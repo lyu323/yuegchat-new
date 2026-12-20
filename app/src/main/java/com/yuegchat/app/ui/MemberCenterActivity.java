@@ -123,20 +123,20 @@ public class MemberCenterActivity extends BaseActivity implements RefreshBus.Cli
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("accent", (cur + 1) % UiKit.ACCENT_COUNT).commit();
                     UiKit.applyTheme(MemberCenterActivity.this);
                     UiKit.toast(MemberCenterActivity.this, "已切换为「" + UiKit.accentName(MemberCenterActivity.this) + "」");
-                    recreate();
+                    softRefresh();
                 } }));
         box.addView(UiKit.iconRow(this, "卡片圆角风格", "紧凑 / 标准 / 圆润 / 胶囊", UiKit.radiusName(this),
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     int cur = UiKit.prefs(MemberCenterActivity.this).getInt("radius", 1);
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("radius", (cur + 1) % UiKit.RADIUS_COUNT).commit();
                     UiKit.toast(MemberCenterActivity.this, "已切换为「" + UiKit.radiusName(MemberCenterActivity.this) + "」");
-                    recreate();
+                    softRefresh();
                 } }));
         box.addView(UiKit.iconRow(this, "界面字号", "小 / 标准 / 大 / 特大", UiKit.textScaleName(this),
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     int cur = UiKit.prefs(MemberCenterActivity.this).getInt("text_scale", 1);
                     UiKit.prefs(MemberCenterActivity.this).edit().putInt("text_scale", (cur + 1) % 4).commit();
-                    recreate();
+                    softRefresh();
                 } }));
 
         box.addView(UiKit.section(this, "数据与账号"));
@@ -178,6 +178,19 @@ public class MemberCenterActivity extends BaseActivity implements RefreshBus.Cli
                         refresh();
                     }
                 }, "取消", null);
+    }
+
+    /** 1.0.35：主题/圆角/字号切换不再 recreate，改局部重扫 + 行值同步 */
+    private void softRefresh() {
+        try {
+            View root = getWindow().getDecorView();
+            UiKit.updateRowValue(root, "切换主题强调色", UiKit.accentName(this));
+            UiKit.updateRowValue(root, "卡片圆角风格", UiKit.radiusName(this));
+            UiKit.updateRowValue(root, "界面字号", UiKit.textScaleName(this));
+            com.yuegchat.app.core.UiEngine.repaint(this);
+            com.yuegchat.app.yec.YecStore.get().commit(
+                    com.yuegchat.app.yec.YecStore.APPEARANCE);
+        } catch (Throwable ignored) {}
     }
 
     private void refresh() {

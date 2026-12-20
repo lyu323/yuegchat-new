@@ -36,6 +36,9 @@ public final class RefreshBus {
      * 现在：只派发给前台页、同类型事件在同一帧合并，且经 YEC 帧预算调度器。
      */
     public static synchronized void emit(final int type) {
+        // 1.0.35：全工程所有旧写入点统一进入 YEC 版本号流水线（一次性全局覆盖）
+        try { com.yuegchat.app.yec.YecStore.get().commitQuiet(
+                com.yuegchat.app.yec.YecStore.topicOf(type)); } catch (Throwable ignored) {}
         final List<Client> snapshot = new ArrayList<Client>();
         List<WeakReference<Client>> dead = new ArrayList<WeakReference<Client>>();
         for (WeakReference<Client> w : CLIENTS) {

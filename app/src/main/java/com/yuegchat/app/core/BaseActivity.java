@@ -13,6 +13,11 @@ import com.yuegchat.app.ui.UiKit;
  */
 public class BaseActivity extends AppCompatActivity implements RefreshBus.Client {
 
+    private final java.util.List<String> yecTopics = new java.util.ArrayList<String>();
+    private String autoTopic;
+    private Runnable autoTask;
+    private long autoSeen = -1L;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         // 应用锁启用后防截屏 / 最近任务缩略图泄露（钱包、密钥、聊天均受益）
@@ -22,6 +27,49 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
         try { UiKit.applyImmersive(this); } catch (Throwable t) { AppLog.e("BaseActivity.immersive", t); }
         try { UiKit.applyTheme(this); } catch (Throwable t) { AppLog.e("BaseActivity.theme", t); }
         RefreshBus.register(this);
+        // 1.0.35：所有页面（44 页共用基类）自动进入 YEC 生命周期契约
+        try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}
+    }
+
+    /**
+     * 页面订阅 YEC 版本号：数据变化 → 合帧 → 局部刷新，替代 onResume 全量重绘。
+     * 子类在 build 之后调用一次即可，销毁时由基类统一解绑。
+     */
+    protected void yec(final String topic, final Runnable refresh) {
+        if (topic == null || refresh == null) return;
+        try {
+            yecTopics.add(topic);
+            com.yuegchat.app.yec.YecStore.get().subscribe(this, topic,
+                    new com.yuegchat.app.yec.YecBus.Subscriber() {
+                        @Override public boolean onYecEvent(String t, long version) {
+                            if (t.equals(autoTopic)) {
+                                if (autoSeen == version) return true;   // 粘性初始回调不重复刷
+                                autoSeen = version;
+                            }
+                            yecRequest("yec:" + t, refresh);
+                            return true;
+                        }
+                    });
+        } catch (Throwable t) { AppLog.e("BaseActivity.yec", t); }
+    }
+
+    /**
+     * 版本号驱动的自动刷新：数据版本号没变，从任意二级页返回都零重绘。
+     * 这是「返回页面就闪一下」的统一收口，取代各页面 onResume 无条件 refresh()。
+     */
+    protected void yecAuto(String topic, Runnable refresh) {
+        autoTopic = topic; autoTask = refresh;
+        try { autoSeen = com.yuegchat.app.yec.YecStore.get().version(topic); } catch (Throwable ignored) {}
+        yec(topic, refresh);
+    }
+
+    protected int yecTopicCount() { return yecTopics.size(); }
+
+    /** 统一合帧入口：同 key 合并、每帧预算、触摸冻结 */
+    protected void yecRequest(String key, Runnable task) {
+        try { com.yuegchat.app.yec.YecDispatcher.get().schedule(
+                key + "|" + getClass().getSimpleName(),
+                com.yuegchat.app.yec.YecDispatcher.NORMAL, task); } catch (Throwable ignored) {}
     }
 
     @Override protected void onResume() {
@@ -29,6 +77,13 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
         // 1.0.30：色板是全局静态的，主题切换由设置页显式 applyTheme + UiEngine.repaint 完成。
         // 这里再调一次会重置图标缓存并触发全树重扫，返回页面时肉眼可见「闪一下」。
         try { UiKit.applyThemeIfNeeded(this); } catch (Throwable t) { AppLog.e("BaseActivity.resumeTheme", t); }
+        // 1.0.35：仅数据版本号变化才触发一次合帧局部刷新
+        if (autoTask != null) {
+            try {
+                long v = com.yuegchat.app.yec.YecStore.get().version(autoTopic);
+                if (v != autoSeen) { autoSeen = v; yecRequest("auto", autoTask); }
+            } catch (Throwable ignored) {}
+        }
     }
 
     /** 1.0.33：所有触摸事件统一告知玻璃时钟，按下/滑动期间冻结动画，
@@ -52,6 +107,10 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
 
     @Override protected void onDestroy() {
         RefreshBus.unregister(this);
+        try { com.yuegchat.app.yec.YecStore.get().unsubscribe(this); } catch (Throwable ignored) {}
+        try { com.yuegchat.app.yec.YecDispatcher.get().cancel(
+                "yec-refresh|" + getClass().getSimpleName()); } catch (Throwable ignored) {}
+        yecTopics.clear();
         // 1.0.33：MVC/MVP/MVVM 组件统一解绑，页面无需各自处理生命周期
         try { com.yuegchat.app.arch.ArchRegistry.get().unbind(this); } catch (Throwable ignored) {}
         // 1.0.25：下拉菜单是 PopupWindow，页面销毁时必须主动收掉，避免窗口泄漏

@@ -10,7 +10,9 @@ package com.yuegchat.app.yec;
 public final class YecStore {
 
     public static final String WALLET = "wallet", PROFILE = "profile", SECURE = "secure",
-            NETWORK = "network", APPEARANCE = "appearance";
+            NETWORK = "network", APPEARANCE = "appearance", MESSAGE = "message",
+            FRIEND = "friend", GROUP = "group", TOPIC = "topic", FILE = "file",
+            SECURE_LOCAL = "secure", ALL = "all";
 
     private static final YecStore I = new YecStore();
     public static YecStore get() { return I; }
@@ -24,6 +26,19 @@ public final class YecStore {
     }
 
     public void commitCritical(String topic) { YecBus.get().commit(topic, YecDispatcher.CRITICAL); }
+
+    /** 只推进 YEC 版本号（供 RefreshBus 兼容层桥接，不再重复触发 ArchBus） */
+    public void commitQuiet(String topic) { YecBus.get().commit(topic, YecDispatcher.NORMAL); }
+
+    /** RefreshBus 旧类型 → YEC topic，令全工程所有写入自动进入 YEC 版本号流水线 */
+    public static String topicOf(int refreshType) {
+        switch (refreshType) {
+            case 1: return MESSAGE;   case 2: return FRIEND;   case 3: return PROFILE;
+            case 4: return GROUP;     case 5: return SECURE_LOCAL; case 6: return NETWORK;
+            case 7: return TOPIC;     case 8: return FILE;     case 9: return APPEARANCE;
+            default: return ALL;
+        }
+    }
 
     public long version(String topic) { return YecBus.get().version(topic); }
 

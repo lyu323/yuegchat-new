@@ -25,7 +25,7 @@ import javax.crypto.spec.SecretKeySpec;
  * AES-256-GCM 逐帧加密后走独立 UDP 端口直连对端；接收线程解密后写 AudioTrack 播放。
  *
  * 帧格式：magic2B "YV" | seq4B | iv12B | AES-GCM(PCM) + 16B tag
- * 密钥由双方共享的 SecureSession 会话密钥经 HKDF 派生（info = yuegchat/voip/v1），
+ * 密钥由双方共享的 SecureSession 会话密钥经 YEC 域分离 HKDF 派生（purpose = voip），
  * 每帧独立随机 IV、seq 单调递增并丢弃乱序/回放帧；没有共享密钥就不启动音频，
  * 绝不发明文语音包（沿用项目「默认不加密不发」的边界）。
  *
@@ -72,7 +72,8 @@ public final class VoipAudioEngine {
         if (running) stop();
         if (sessionKey == null || sessionKey.isEmpty()) throw new Exception("无共享会话密钥");
         if (peerIp == null || peerIp.isEmpty()) throw new Exception("对端地址未知（需同一局域网/已直连）");
-        byte[] k = CryptoUtils.deriveKey(sessionKey, SALT, INFO);
+        // 1.0.35：密钥派生接入 YEC 用途域 voip，与消息/保管库/收款码密钥完全隔离
+        byte[] k = com.yuegchat.app.yec.YecCipher.derive(sessionKey, SALT, "voip", 0, "voip-session");
         keySpec = new SecretKeySpec(k, "AES");
         remote = InetAddress.getByName(peerIp);
         remotePort = port > 0 ? port : VoipSignaling.AUDIO_PORT;
@@ -162,8 +163,9 @@ public final class VoipAudioEngine {
             byte[] iv = new byte[12]; rnd.nextBytes(iv);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, keySpec, new GCMParameterSpec(128, iv));
-            byte[] ct = c.doFinal(pcm);
             long s = ++sendSeq;
+            c.updateAAD(frameAad(s));
+            byte[] ct = c.doFinal(pcm);
             byte[] out = new byte[2 + 4 + 12 + ct.length];
             out[0] = MAGIC[0]; out[1] = MAGIC[1];
             for (int i = 0; i < 4; i++) out[2 + i] = (byte) (s >>> (24 - 8 * i));
@@ -182,10 +184,19 @@ public final class VoipAudioEngine {
             byte[] iv = Arrays.copyOfRange(data, 6, 18);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, keySpec, new GCMParameterSpec(128, iv));
+            c.updateAAD(frameAad(s));
             byte[] pcm = c.doFinal(data, 18, len - 18);
             lastRecvSeq = s;                          // GCM 认证通过才推进水位
             return pcm.length == FRAME_BYTES ? pcm : null;
         } catch (Throwable t) { return null; }       // 密钥不一致/篡改包静默丢弃
+    }
+
+    /** 帧序号 + MAGIC 进 AAD：改序号的包无法通过 GCM 认证，杜绝序号篡改重放 */
+    private byte[] frameAad(long seq) {
+        byte[] a = new byte[6];
+        a[0] = MAGIC[0]; a[1] = MAGIC[1];
+        for (int i = 0; i < 4; i++) a[2 + i] = (byte) (seq >>> (24 - 8 * i));
+        return a;
     }
 
     public synchronized void stop() {
