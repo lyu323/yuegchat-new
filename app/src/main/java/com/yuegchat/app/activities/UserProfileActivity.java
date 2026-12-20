@@ -351,11 +351,6 @@ public class UserProfileActivity extends BaseActivity {
         // 由 yecAuto 的版本号判定决定是否刷新，不再无条件 loadUserInfo()
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        try { loadUserInfo(); } catch (Throwable ignored) {}
-    }
-
     private GradientDrawable makeStroke(int color) {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(0);
