@@ -75,7 +75,37 @@ public final class YecSend {
             return -1L;
         }
         bind(ctx, rowId, peer, body);
+        // 1.0.46：低频附带资料卡（昵称 + 头像缩略图），让对端能看到我方头像。
+        // 走控制通道，不落消息库、不计未读、不进发送状态机。
+        attachProfile(ctx, peer, body);
         return rowId;
+    }
+
+    /** 1.0.46：控制报文（到账通知 / 资料卡）只投递，绝不落库成聊天气泡。
+     *  旧版转账把 YECT1: 当普通消息 submit，聊天页和会话列表直接显示 base64 明文（图一）。 */
+    public static boolean submitControl(final Context c, final String peer, final String body) {
+        if (c == null || peer == null || body == null || body.isEmpty()) return false;
+        try {
+            com.yuegchat.app.net.TransportHub.deliver(c.getApplicationContext(), peer, "", body);
+            return true;
+        } catch (Throwable t) {
+            AppLog.e("YecSend.submitControl", t);
+            return false;
+        }
+    }
+
+    private static void attachProfile(Context c, String peer, String body) {
+        // 媒体元数据/控制体本身不重复带卡，避免控制风暴
+        if (body.startsWith(YecMedia.PREFIX) || body.startsWith("YECT1:")
+                || body.startsWith(YecProfileCard.PREFIX)) return;
+        try {
+            if (YecProfileCard.shouldAttach(c, peer)) {
+                String card = YecProfileCard.build(c);
+                if (!card.isEmpty()) submitControl(c, peer, card);
+            }
+        } catch (Throwable t) {
+            try { AppLog.e("YecSend.attachProfile", t); } catch (Throwable ignored) {}
+        }
     }
 
     /** deliver() 在调用线程同步回调：先建任务，rowId 还没返回 */

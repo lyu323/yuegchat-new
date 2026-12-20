@@ -38,6 +38,10 @@ public final class MessageCodec {
 
     public static String decode(String stored, String peer) {
         if (stored == null) return "";
+        // 1.0.46：旧版本已落库的控制报文（转账到账 / 资料卡）不再渲染成 base64 乱码
+        if (stored.startsWith("YECT1:")) return "[转账通知]";
+        if (stored.startsWith("YECV1:")) return "[资料同步]";
+        if (stored.startsWith("YUEGVOIP1:")) return "[通话信令]";
         // 1.0.35 YEC1V 本地保管库密文（全工程消息存储统一格式）
         if (stored.startsWith(com.yuegchat.app.yec.YecCipher.VAULT_PREFIX)) return decodeVault(stored);
         // 1.0.34 YEC/1 自研加密信封（优先于旧格式）

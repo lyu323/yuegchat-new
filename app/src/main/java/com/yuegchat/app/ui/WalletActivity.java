@@ -49,6 +49,17 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                 });
         com.yuegchat.app.utils.AppLock.guard(this);
         build();
+        // 1.0.46：扫一扫识别付款码/收款码后带参直达，不再跳去加好友
+        try {
+            String to = getIntent().getStringExtra("transfer_to");
+            String code = getIntent().getStringExtra("scan_code");
+            if (to != null && !to.isEmpty()) askTransferTo(to);
+            else if (code != null && !code.isEmpty()) {
+                WalletStore.PayInfo pi = WalletStore.parsePayCode(code);
+                if (pi.valid() && !pi.account.equals(ws.account()))
+                    UiKit.toast(this, "已带入 " + pi.account + " 的收款码，点「扫码收款」粘贴即可");
+            }
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onDestroy() {
@@ -453,9 +464,10 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
                             if (no.isEmpty()) { UiKit.toast(WalletActivity.this, "余额不足或账号无效"); return; }
                             String me = ws.account();
                             String notice = WalletStore.transferNotice(no, me, to, fen, note);
-                            long sent = notice.isEmpty() ? -1L
-                                    : com.yuegchat.app.yec.YecSend.submit(WalletActivity.this, to, notice);
-                            UiKit.toast(WalletActivity.this, sent >= 0
+                            boolean sent = !notice.isEmpty()
+                                    && com.yuegchat.app.yec.YecSend.submitControl(
+                                            WalletActivity.this, to, notice);
+                            UiKit.toast(WalletActivity.this, sent
                                     ? "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知已发给 " + to
                                     : "已扣款 ¥" + WalletStore.yuan(fen) + "，到账通知未发出（可稍后重试）");
                         }});

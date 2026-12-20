@@ -944,7 +944,11 @@ public class ChatActivity extends BaseActivity {
                 }
             });
             try {
-                imageView.setImageURI(Uri.parse(str2));
+                // 1.0.46：用 Bitmap 解码绝对路径，不再依赖 setImageURI 对无 scheme Uri 的机型差异
+                android.graphics.Bitmap ab = com.yuegchat.app.utils.ProfileStore
+                        .avatarBitmap(str2, Math.max(i, dp(96)));
+                if (ab != null) imageView.setImageBitmap(ab);
+                else imageView.setImageURI(Uri.parse(str2));
             } catch (Exception unused2) {
             }
             return imageView;

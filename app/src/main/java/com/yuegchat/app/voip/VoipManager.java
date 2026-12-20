@@ -28,7 +28,7 @@ public final class VoipManager {
     private int state = IDLE;
     private String callId = "", peer = "", remoteAddr = "";
     /** 1.0.45：信令交换公钥派生出的专用通话密钥，独立于消息会话密钥 */
-    private String voipKey = "";
+    private String voipKey = "", audioDiag = "未启动";
     private String info = "";
     private long activeAt = 0L;
     private Listener listener;
@@ -40,6 +40,9 @@ public final class VoipManager {
     public synchronized int state() { return state; }
     public synchronized String peer() { return peer; }
     public synchronized String info() { return info; }
+    /** 1.0.46：通话页显示音频链路诊断（密钥来源 / 对端地址 / 权限 / 收发帧数） */
+    public synchronized String audioDiag() { return audioDiag; }
+    public synchronized void setAudioDiag(String v) { audioDiag = v == null ? "" : v; }
     public synchronized String callId() { return callId; }
     public synchronized long activeAt() { return activeAt; }
 
@@ -162,6 +165,7 @@ public final class VoipManager {
         cancelTimeout(); cancelTicker();
         try { audio.stop(); } catch (Throwable ignored) {}
         state = IDLE; callId = ""; remoteAddr = ""; voipKey = "";
+        audioDiag = "未启动";
         activeAt = 0L;
     }
 
@@ -185,8 +189,23 @@ public final class VoipManager {
 
     private void startAudio(Context c, String addr) {
         String key = voipKey;
-        if (key == null || key.isEmpty()) key = SecureSession.key(c, peer);
-        if (key.isEmpty()) {
+        boolean fallback = false;
+        if (key == null || key.isEmpty()) {
+            key = SecureSession.key(c, peer);
+            fallback = !key.isEmpty();
+        }
+        // 1.0.46：权限显式检查。旧版主叫端从不申请麦克风权限，
+        // AudioRecord 直接返回负值，界面显示「通话中」却一帧都发不出去（真机无声主因）。
+        boolean perm = android.os.Build.VERSION.SDK_INT < 23
+                || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!perm) {
+            setAudioDiag("麦克风权限未授予 · 音频未启动");
+            info = "通话中，但麦克风权限未授予 → 没有声音。请在通话页授权后自动恢复";
+            return;
+        }
+        if (key == null || key.isEmpty()) {
+            setAudioDiag("无共享通话密钥 · 音频未启动");
             info = "无会话密钥，音频未启动（需双方同版本并能交换 X25519 公钥，或先导入同一密钥）";
             return;
         }
@@ -196,19 +215,49 @@ public final class VoipManager {
         try { if (!e[1].isEmpty()) port = Integer.parseInt(e[1]); }
         catch (Throwable ignored) {}
         if (ip.isEmpty() || "0.0.0.0".equals(ip)) {
-            try { ip = com.yuegchat.app.net.PeerDirectory.get().ipOf(peer); }
+            try { ip = com.yuegchat.app.net.YecTransfer.hostFor(c, peer); }
             catch (Throwable ignored) {}
         }
+        if (ip.contains(":")) {   // hostFor 可能返回 host:port
+            try {
+                int k = ip.lastIndexOf(':');
+                port = Integer.parseInt(ip.substring(k + 1));
+                ip = ip.substring(0, k);
+            } catch (Throwable ignored) {}
+        }
+        if (ip.isEmpty() || "0.0.0.0".equals(ip)) {
+            try {
+                com.yuegchat.app.nearby.LanHub lan = com.yuegchat.app.nearby.LanHub.get(c);
+                for (java.util.Map.Entry<String, String> en : lan.peerAccounts().entrySet())
+                    if (peer.equals(en.getValue())) { ip = en.getKey(); break; }
+            } catch (Throwable ignored) {}
+        }
         if (ip.isEmpty()) {
+            setAudioDiag("对端地址未知 · 音频未启动");
             info = "对端音频地址未知（需同一局域网并可直连），音频未启动";
             return;
         }
-        try { audio.start(c, key, ip, port); }
-        catch (Throwable t) {
+        try {
+            audio.start(c, key, ip, port);
+            setAudioDiag("密钥 " + (fallback ? "会话密钥兜底" : "X25519 协商")
+                    + " · 对端 " + ip + ":" + port + " · " + audio.status());
+        } catch (Throwable t) {
             try { audio.stop(); } catch (Throwable ignored) {}
+            setAudioDiag("启动失败 " + t.getClass().getSimpleName() + " · " + audio.status());
             info = "音频启动失败：" + t.getClass().getSimpleName()
                     + "（" + audio.lastError() + "）· " + audio.status();
         }
+    }
+
+    /** 1.0.46：权限授予 / 地址学习完成后，通话页可重新拉起音频 */
+    public void retryAudio(Context c) {
+        Context app = c == null ? App.app() : c.getApplicationContext();
+        if (app == null) return;
+        synchronized (this) {
+            if (state != ACTIVE || audio.isRunning()) return;
+        }
+        startAudio(app, remoteAddr);
+        fire();
     }
 
     private void armTimeout(final Context c) {

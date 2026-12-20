@@ -1664,7 +1664,9 @@ public class HomeActivity extends BaseActivity {
                 HomeActivity.this.m71xaf72ed5b(str3, str, view);
             }
         });
-        View makeSimpleAvatar = makeSimpleAvatar(48);
+        // 1.0.46：会话/联系人行按「对端账号」取头像，旧版一律渲染 currentAccount，
+        // 于是每个会话都顶着自己的头像，对方头像永远不显示。
+        View makeSimpleAvatar = makeSimpleAvatar(48, str3);
         linearLayout.addView(makeSimpleAvatar);
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
         layoutParams.rightMargin = 16;
@@ -1770,9 +1772,16 @@ public class HomeActivity extends BaseActivity {
         refreshCommunity();
     }
 
-    private View makeSimpleAvatar(int i) {
-        android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(
-                com.yuegchat.app.utils.ProfileStore.get(this, this.currentAccount).avatar, 512);
+    private View makeSimpleAvatar(int i) { return makeSimpleAvatar(i, this.currentAccount); }
+
+    private View makeSimpleAvatar(int i, String account) {
+        String av = "";
+        try {
+            av = com.yuegchat.app.utils.ProfileStore.get(this,
+                    account == null || account.isEmpty() ? this.currentAccount : account).avatar;
+        } catch (Throwable ignored) {}
+        android.graphics.Bitmap bmp = av.isEmpty() ? null
+                : com.yuegchat.app.utils.ProfileStore.avatarBitmap(av, 512);
         if (bmp != null) {
             ImageView iv = new ImageView(this);
             iv.setLayoutParams(new LinearLayout.LayoutParams(i, i));

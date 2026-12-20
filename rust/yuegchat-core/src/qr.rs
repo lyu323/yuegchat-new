@@ -9,6 +9,10 @@ pub const KEY: i32 = 4;
 pub const PAY: i32 = 5;
 pub const HANDSHAKE: i32 = 6;
 pub const ACCOUNT: i32 = 7;
+/// 1.0.46：YEC 签名付款码 / 收款码（含账号串，绝不能被当加好友码）
+pub const PAYMENT: i32 = 8;
+/// 1.0.46：YEC 内部控制报文（转账到账 / 资料卡 / 媒体元数据 / 呼叫信令）
+pub const CONTROL: i32 = 9;
 
 pub const SEP: char = '\u{1f}'; // 单元分隔符，业务文本中不可能出现
 
@@ -98,6 +102,16 @@ pub fn parse(raw: &str) -> Parsed {
         let s = raw_line.trim();
         if s.is_empty() { continue; }
         let low = s.to_ascii_lowercase();
+        // 1.0.46：协议码必须先于 token_at 的「内嵌账号」扫描。
+        // 付款码 YEC1PAY:ygXXXXXXXXXXXX:... 里的账号会被逐字节扫描成 ADD_FRIEND，
+        // 真机表现为「扫码结果显示 xxx 已是好友，可直接进入聊天」（图三）。
+        if s.starts_with("YEC1PAY:") || s.starts_with("YUEGPAY2:") {
+            let mut p = Parsed::new(PAYMENT); p.payload = s.to_string(); return p;
+        }
+        if s.starts_with("YECT1:") || s.starts_with("YECV1:") || s.starts_with("YECF1:")
+            || s.starts_with("YUEGVOIP1:") {
+            let mut p = Parsed::new(CONTROL); p.payload = s.to_string(); return p;
+        }
         if let Some(v) = s.strip_prefix("YUEGCHAT_ADD:") {
             let mut p = Parsed::new(ADD_FRIEND); p.account = v.trim().to_string(); return p;
         }
@@ -155,4 +169,32 @@ pub fn readable_add(account: &str, name: &str) -> String {
 
 pub fn readable_group(gid: &str) -> String {
     format!("YUegChat 群邀请\n{}", gid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn payment_code_is_not_add_friend() {
+        let code = "YEC1PAY:yg11F8A0F91945:0.0:付款码:1797756672136:1797757272136:ef8d23a8:9ac92ceaa20616b3";
+        let p = parse(code);
+        assert_eq!(p.kind, PAYMENT);
+        assert!(p.account.is_empty());
+        assert_eq!(p.payload, code);
+        let p2 = parse("YUEGPAY2:ygFA10ECCF241A:123.0::179775832991:1797754432991:f4779f4d:9c6d2556cab5862");
+        assert_eq!(p2.kind, PAYMENT);
+    }
+    #[test]
+    fn control_bodies_are_not_add_friend() {
+        for s in &["YECT1:eyJ2IjoxfQ", "YECV1:eyJuIjoieCJ9", "YECF1:eyJrIjoxfQ"] {
+            assert_eq!(parse(s).kind, CONTROL);
+        }
+    }
+    #[test]
+    fn readable_add_still_works() {
+        let s = readable_add("yg11F8A0F91945", "林囚宇");
+        let p = parse(&s);
+        assert_eq!(p.kind, ADD_FRIEND);
+        assert_eq!(p.account, "yg11F8A0F91945");
+    }
 }

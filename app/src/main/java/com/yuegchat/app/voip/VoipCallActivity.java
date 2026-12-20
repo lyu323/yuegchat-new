@@ -83,7 +83,7 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         box.addView(timerText);
 
         // 1.0.45：音频收发诊断，没声音时可直接看出卡在采集/发送/接收/解密哪一段
-        audioText = UiKit.text(this, "", 10, UiKit.TEXT_SUB);
+        audioText = UiKit.text(this, "音频诊断：等待启动", 10, UiKit.TEXT_SUB);
         audioText.setGravity(Gravity.CENTER_HORIZONTAL);
         audioText.setPadding(0, UiKit.dp(this, 10), 0, 0);
         box.addView(audioText);
@@ -139,6 +139,19 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
 
         mgr.setListener(this);
         render(mgr.state(), mgr.info());
+        // 1.0.46：主叫端此前从不申请麦克风权限（只有被叫点「接听」时才申请），
+        // 通话接通后 AudioRecord 静默返回负值 → 双方都没有声音。现在进页即申请。
+        ensureAudioPermission();
+    }
+
+    private void ensureAudioPermission() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+        } else {
+            VoipManager.get().retryAudio(this);
+        }
     }
 
     private LinearLayout.LayoutParams half() {
@@ -187,12 +200,18 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == REQ_AUDIO) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
-                VoipManager.get().accept(this);
+            boolean granted = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+            if (VoipManager.get().state() == VoipManager.INCOMING) {
+                if (granted) VoipManager.get().accept(this);
+                else {
+                    UiKit.toast(this, "麦克风权限被拒绝，无法进行语音通话");
+                    VoipManager.get().reject(this);
+                    UiKit.back(this);
+                }
             } else {
-                UiKit.toast(this, "麦克风权限被拒绝，无法进行语音通话");
-                VoipManager.get().reject(this);
-                UiKit.back(this);
+                // 去电/通话中授权完成：立刻重试拉起音频，不再等下次呼叫
+                if (granted) { VoipManager.get().retryAudio(this); UiKit.toast(this, "麦克风已授权，正在恢复音频"); }
+                else UiKit.toast(this, "麦克风权限被拒绝，通话将没有声音");
             }
         }
     }
@@ -203,6 +222,10 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         incomingRow.setVisibility(incoming ? View.VISIBLE : View.GONE);
         activeRow.setVisibility(incoming ? View.GONE : View.VISIBLE);
         stateText.setText(info == null ? "" : info);
+        if (audioText != null) try {
+            audioText.setText("音频诊断：" + VoipManager.get().audioDiag()
+                    + "\n" + VoipManager.get().audio().status());
+        } catch (Throwable ignored) {}
         stateText.setTextColor(state == VoipManager.ACTIVE ? UiKit.SUCCESS : UiKit.TEXT_SUB);
         if (state == VoipManager.ACTIVE) timerText.setText(fmt(0));
         else timerText.setText("");
@@ -216,8 +239,10 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     @Override public void onState(int state, String info) { render(state, info); }
     @Override public void onTick(long seconds) {
         if (timerText != null) timerText.setText(fmt(seconds));
-        if (audioText != null) try { audioText.setText(VoipManager.get().audio().status()); }
-        catch (Throwable ignored) {}
+        if (audioText != null) try {
+            audioText.setText("音频诊断：" + VoipManager.get().audioDiag()
+                    + "\n" + VoipManager.get().audio().status());
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onResume() {

@@ -108,6 +108,24 @@ public final class DataHub {
      */
     public void incoming(String from, String name, String text) {
         if (from == null || from.isEmpty() || text == null) return;
+        // 1.0.46：控制报文只在内存/本地状态里生效，绝不落消息库、不计未读、不弹通知。
+        // 此前 YECT1 到账通知被当普通消息写库，聊天页与会话列表直接显示 base64 明文。
+        if (text.startsWith("YECT1:")) {
+            try {
+                String receipt = com.yuegchat.app.utils.WalletStore
+                        .applyTransferNotice(ctx, from, text);
+                if (receipt != null && receipt.startsWith("收到转账"))
+                    com.yuegchat.app.yec.YecStore.get().commit(
+                            com.yuegchat.app.yec.YecStore.WALLET);
+            } catch (Throwable ignored) {}
+            return;
+        }
+        if (text.startsWith(com.yuegchat.app.yec.YecProfileCard.PREFIX)) {
+            try { com.yuegchat.app.yec.YecProfileCard.apply(ctx, from, text); }
+            catch (Throwable ignored) {}
+            return;
+        }
+        if (text.startsWith("YUEGVOIP1:")) return;   // 呼叫信令由 TransportHub 直接交给 VoipManager
         try {
             boolean secure = text.startsWith("SECURE2:") || text.startsWith("SECURE1:")
                     || text.startsWith(com.yuegchat.app.yec.YecCipher.PREFIX);
@@ -125,16 +143,6 @@ public final class DataHub {
             // 1.0.43：结构化媒体元数据到达时，按指纹异步拉取文件字节（覆盖全部收件通道）
             try { com.yuegchat.app.net.YecTransfer.onIncoming(ctx, from, text); }
             catch (Throwable ignored) {}
-            // 1.0.45：转账到账通知入账（幂等交易号，多通道重复投递不重复加钱）
-            try {
-                if (text.startsWith("YECT1:")) {
-                    String receipt = com.yuegchat.app.utils.WalletStore
-                            .applyTransferNotice(ctx, from, text);
-                    if (!receipt.isEmpty() && receipt.startsWith("收到转账"))
-                        com.yuegchat.app.yec.YecStore.get().commit(
-                                com.yuegchat.app.yec.YecStore.WALLET);
-                }
-            } catch (Throwable ignored) {}
         } catch (Throwable t) { AppLog.e("DataHub.incoming", t); }
     }
 

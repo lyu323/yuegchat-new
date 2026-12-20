@@ -22,7 +22,9 @@ import com.yuegchat.app.ui.UiKit;
 public final class QRIntent {
 
     public static final int TEXT = 0, ADD_FRIEND = 1, JOIN_GROUP = 2, LOGIN = 3,
-            KEY = 4, PAY = 5, HANDSHAKE = 6, ACCOUNT = 7;
+            KEY = 4, PAY = 5, HANDSHAKE = 6, ACCOUNT = 7,
+            /** 1.0.46：YEC 签名收/付款码；控制报文（不落库、不加好友） */
+            PAYMENT = 8, CONTROL = 9;
 
     public static final class Parsed {
         public int type = TEXT;
@@ -43,6 +45,18 @@ public final class QRIntent {
     public static Parsed parse(String raw) {
         Parsed p = new Parsed();
         p.raw = raw == null ? "" : raw.trim();
+        // 1.0.46：协议码优先识别，先于 Rust/Java 的「内嵌账号」扫描。
+        // 付款码里含 yg 账号串，旧版会被当成加好友码（图三扫码结果错误）。
+        for (String line : p.raw.split("\r?\n")) {
+            String q = line.trim();
+            if (q.startsWith("YEC1PAY:") || q.startsWith("YUEGPAY2:")) {
+                p.type = PAYMENT; p.text = q; return p;
+            }
+            if (q.startsWith("YECT1:") || q.startsWith("YECV1:")
+                    || q.startsWith("YECF1:") || q.startsWith("YUEGVOIP1:")) {
+                p.type = CONTROL; p.text = q; return p;
+            }
+        }
         // 主路径：Rust 核心层解析（同一口径，零正则、无 GC 抖动）
         String rs = com.yuegchat.app.core.RustCore.qrParse(p.raw);
         if (rs != null) {
@@ -179,6 +193,17 @@ public final class QRIntent {
                     }
                     return true;
                 }
+                case PAYMENT: {
+                    return payment(a, p.text);
+                }
+                case CONTROL: {
+                    com.yuegchat.app.ui.CyberDialog.show(a,
+                            com.yuegchat.app.core.Icons.QR, "协议内部报文",
+                            "这是 YEC 加密系统的内部控制报文（到账通知 / 资料同步 / 媒体元数据 / 呼叫信令），"
+                                    + "由 App 在消息通道里自动处理，不需要扫码，也不会添加好友。",
+                            "关闭", null, null, null);
+                    return true;
+                }
                 case PAY: {
                     showText(a, "付款码（离线信息码）", p.text);
                     return true;
@@ -192,6 +217,41 @@ public final class QRIntent {
             UiKit.toast(a, "处理失败：" + t.getClass().getSimpleName());
             return true;
         }
+    }
+
+    /** 1.0.46：签名收/付款码的真正动作 —— 不再落到「已是好友，去聊天」 */
+    private static boolean payment(final Activity a, final String code) {
+        final com.yuegchat.app.utils.WalletStore.PayInfo pi =
+                com.yuegchat.app.utils.WalletStore.parsePayCode(code);
+        if (!pi.valid()) {
+            showText(a, "收付款码无效", pi.error.isEmpty() ? "签名校验未通过或已过期" : pi.error);
+            return true;
+        }
+        final String me = SessionManager.getInstance(a).getAccountId();
+        if (pi.account.equals(me)) {
+            com.yuegchat.app.ui.CyberDialog.show(a,
+                    com.yuegchat.app.core.Icons.CROWN, "自己的收付款码",
+                    "这是本机账号生成的码，不需要向自己转账或收款。",
+                    "关闭", null, null, null);
+            return true;
+        }
+        boolean payerCode = pi.fen <= 0 && "付款码".equals(pi.note);
+        final String title = payerCode ? "识别到付款码" : "识别到收款码";
+        final String msg = payerCode
+                ? pi.account + " 出示了付款码。\n可在钱包里向 TA 转账，到账通知会自动投递给对方。"
+                : pi.account + " 请求收款 ¥" + com.yuegchat.app.utils.WalletStore.yuan(pi.fen)
+                  + "。\n请到「钱包 → 扫码收款」粘贴该码完成本机记账。";
+        final String btn = payerCode ? "向 TA 转账" : "去扫码收款";
+        com.yuegchat.app.ui.CyberDialog.show(a,
+                com.yuegchat.app.core.Icons.CROWN, title, msg,
+                btn, new Runnable() { @Override public void run() {
+                    android.os.Bundle b = new android.os.Bundle();
+                    if (payerCode) b.putString("transfer_to", pi.account);
+                    else b.putString("scan_code", code);
+                    com.yuegchat.app.core.Router.go(a,
+                            com.yuegchat.app.ui.WalletActivity.class, b);
+                }}, "关闭", null);
+        return true;
     }
 
     private static void showText(final Activity a, String title, final String text) {

@@ -56,6 +56,7 @@ public final class VoipAudioEngine {
     /** 1.0.45：收发帧计数与拒绝原因，真机「没声音」可直接从通话页看到卡在哪一段 */
     private volatile long framesSent = 0, framesRecv = 0, framesRejected = 0;
     private volatile AudioManager audioManager;
+    private volatile int focus = -1, volume = -1, volumeMax = -1;
     private android.media.AudioManager.OnAudioFocusChangeListener focusListener;
 
     public String lastError() { return lastError; }
@@ -63,6 +64,8 @@ public final class VoipAudioEngine {
         return "音频 " + (running ? "运行中" : "未启动")
                 + " · 发 " + framesSent + " / 收 " + framesRecv
                 + " / 拒绝 " + framesRejected + " 帧"
+                + " · 焦点 " + (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "已获得" : "未获得(" + focus + ")")
+                + " · 通话音量 " + volume + "/" + volumeMax
                 + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
     }
     public boolean isRunning() { return running; }
@@ -121,10 +124,12 @@ public final class VoipAudioEngine {
                 int cur = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
                 int want = Math.max(cur, (int) (max * 0.6));
                 if (want > cur) am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, want, 0);
+                volume = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+                volumeMax = max;
                 focusListener = new AudioManager.OnAudioFocusChangeListener() {
                     @Override public void onAudioFocusChange(int change) {}
                 };
-                am.requestAudioFocus(focusListener, AudioManager.STREAM_VOICE_CALL,
+                focus = am.requestAudioFocus(focusListener, AudioManager.STREAM_VOICE_CALL,
                         AudioManager.AUDIOFOCUS_GAIN);
             } catch (Throwable t) { lastError = "音频焦点/音量设置：" + t.getClass().getSimpleName(); }
         }
