@@ -97,7 +97,7 @@ jobs:
                     b'Lcom/yuegchat/app/ui/GlassKit;', b'Lcom/yuegchat/app/ui/GlassKit$FrostDrawable;',
                     b'popup_menu_bg', b'popup_top_line', b'view_quick_menu_item',
                     '玻璃与特效主题（全局）'.encode(), '极光流光'.encode(), '青柠黄'.encode(), '玫瑰金'.encode(),
-                    '深空紫'.encode(), '烈焰红'.encode(), b'fadeCopy', b'scaleTree', b'fadeAlpha', b'rearm', b'rearmed', b'tryHomeFallback',
+                    '深空紫'.encode(), '烈焰红'.encode(), b'fadeCopy', b'scaleTree', b'fadeAlpha', b'rearm', b'rearmed', b'forceRearm',
                     '退出路径守护'.encode(), '联系人'.encode(), '特别关心'.encode(), '我的好友'.encode(),
                     b'scatter', b'showContactSearch', b'Nav.logout', '全局叠层'.encode(), '重绘全部外观'.encode(),
                     '液态动态玻璃'.encode(), '动态特效'.encode(), b'Lcom/yuegchat/app/core/UiEngine;',
