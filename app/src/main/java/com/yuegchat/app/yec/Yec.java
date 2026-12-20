@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.41";
+    public static final String VERSION = "YEC/1.0.42";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -333,8 +333,8 @@ public final class Yec {
         } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
         ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
             return YecRuntime.get().ready()
-                    && YecRuntime.get().installedCount() >= 9
-                    && YecMetrics.get().installFailures() == 0;
+                    && YecRuntime.get().installedCount() >= 11
+                    && YecMetrics.get().installFailuresThisRun() == 0;
         }});
         ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
             return YecReplayWindow.get().status().contains("持久化已启用");
@@ -349,6 +349,18 @@ public final class Yec {
         ok(r, "生产轻量自检", new Check() { @Override public boolean run() {
             return YecRuntime.get().productionCheck();
         }});
+        ok(r, "YEC 媒体管线（信封往返/篡改拒绝/限额）", new Check() { @Override public boolean run() {
+            return YecMedia.selfTest();
+        }});
+        ok(r, "身份信封序号防重放", new Check() { @Override public boolean run() {
+            return YecCrypto.nearSeqStatus().contains("身份水位");
+        }});
+        ok(r, "总线宿主生命周期契约", new Check() { @Override public boolean run() {
+            return java.util.Arrays.asList(com.yuegchat.app.core.BaseActivity.class.getInterfaces())
+                    .contains(com.yuegchat.app.yec.YecBus.Host.class)
+                    && YecBus.get().hostCount() >= 0;
+        }});
+
     }
 
     private static String hex(byte[] b) {

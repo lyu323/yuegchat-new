@@ -34,6 +34,12 @@ public final class YecConstants {
     public static final int SEQ_CACHE_MAX = 256;
     public static final String NEAR_SEQ_PREF = "yec_near_seq_v1";
 
+    // ---- 媒体管线（1.0.42） ----
+    public static final long MEDIA_MAX_IMAGE = 20L * 1024 * 1024;
+    public static final long MEDIA_MAX_VIDEO = 200L * 1024 * 1024;
+    public static final long MEDIA_MAX_FILE = 100L * 1024 * 1024;
+    public static final int MEDIA_INDEX_MAX = 500;
+
     // ---- 用途域（purpose），进 HKDF info 与 AAD，不可随意增删 ----
     public static final String PURPOSE_MSG = "msg", PURPOSE_RATCHET = "ratchet",
             PURPOSE_VAULT = "vault", PURPOSE_PAY = "pay", PURPOSE_VOIP = "voip",
@@ -48,12 +54,15 @@ public final class YecConstants {
     /** 常量自检：布局与域数量锁死，防止后续改动静默破坏协议 */
     public static boolean consistent() {
         return HEAD_LEN == 55 && AAD_HEAD == 51 && REPLAY_WIDTH == 64
-                && PURPOSES.length == 10 && WINDOW_MS == 300000L;
+                && PURPOSES.length == 10 && WINDOW_MS == 300000L
+                && MEDIA_MAX_IMAGE < MEDIA_MAX_FILE && MEDIA_MAX_FILE < MEDIA_MAX_VIDEO;
     }
 
     public static String status() {
         return "YEC 常量 · " + PURPOSES.length + " 用途域 · 帧 " + FRAME_MS + "ms/"
                 + MAX_PER_FRAME + " 任务 · 重放窗 " + REPLAY_WIDTH + " 位 · 近场 "
-                + NEAR_WINDOW_MS / 1000 + "s";
+                + NEAR_WINDOW_MS / 1000 + "s · 媒体限额 " + (MEDIA_MAX_IMAGE / 1024L / 1024L)
+                + "/" + (MEDIA_MAX_VIDEO / 1024L / 1024L) + "/"
+                + (MEDIA_MAX_FILE / 1024L / 1024L) + "MB";
     }
 }

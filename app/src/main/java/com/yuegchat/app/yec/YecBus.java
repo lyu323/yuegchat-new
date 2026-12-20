@@ -112,6 +112,8 @@ public final class YecBus {
                 android.app.Activity a = (android.app.Activity) h;
                 if (a.isFinishing() || a.isDestroyed()) continue;
                 if (!Yec.get().isForegroundHost(a)) continue;   // 后台页不派发
+                // 1.0.42：BaseActivity 实现 Host，销毁时连同订阅一起摘除
+                if (h instanceof Host && !((Host) h).yecAlive()) continue;
             } else if (h instanceof Host) {
                 if (!((Host) h).yecAlive()) {                    // ViewModel/Fragment 已销毁
                     if (dead == null) dead = new java.util.ArrayList<Entry>(); dead.add(e);

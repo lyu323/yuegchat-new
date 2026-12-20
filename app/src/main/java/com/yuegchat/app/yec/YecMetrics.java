@@ -8,7 +8,8 @@ public final class YecMetrics {
     private static final YecMetrics I = new YecMetrics();
     public static YecMetrics get() { return I; }
     private volatile long events = 0, isolated = 0, guarded = 0, exitsPrevented = 0,
-            installFailures = 0, silentCatches = 0, productionChecks = 0, productionFailures = 0;
+            installFailures = 0, silentCatches = 0, productionChecks = 0, productionFailures = 0,
+            mediaImported = 0, mediaRejected = 0;
     private volatile SharedPreferences sp;
     /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
     private volatile long installFailuresThisRun = 0;
@@ -24,6 +25,8 @@ public final class YecMetrics {
             installFailures = p.getLong("installFailures", 0L);
             silentCatches = p.getLong("silentCatches", 0L);
             productionFailures = p.getLong("productionFailures", 0L);
+            mediaImported = p.getLong("mediaImported", 0L);
+            mediaRejected = p.getLong("mediaRejected", 0L);
         } catch (Throwable ignored) {}
     }
 
@@ -33,9 +36,17 @@ public final class YecMetrics {
         try { p.edit().putLong("installFailures", installFailures)
                 .putLong("silentCatches", silentCatches)
                 .putLong("productionFailures", productionFailures)
+                .putLong("mediaImported", mediaImported)
+                .putLong("mediaRejected", mediaRejected)
                 .putLong("lastIsolated", isolated).apply(); }
         catch (Throwable ignored) {}
     }
+
+    /** 1.0.42：媒体导入/拒绝计数（随关键失败指标一起持久化） */
+    public void mediaImported() { mediaImported++; flush(); }
+    public void mediaRejected() { mediaRejected++; flush(); }
+    public long mediaImported() { return mediaImported; }
+    public long mediaRejected() { return mediaRejected; }
 
     /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
     public void productionResult(boolean ok) {
@@ -59,6 +70,7 @@ public final class YecMetrics {
                 + " · 阻止意外退出 " + exitsPrevented
                 + " · 安装失败 " + installFailures + " · 静默兜底 " + silentCatches
                 + " · 生产自检 " + productionChecks + " / 失败 " + productionFailures
+                + " · 媒体 " + mediaImported + " / 拒绝 " + mediaRejected
                 + " · " + persisted();
     }
     public long events() { return events; }

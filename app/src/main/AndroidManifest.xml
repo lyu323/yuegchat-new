@@ -69,5 +69,12 @@
         <activity android:name="com.yuegchat.app.activities.UserProfileActivity" android:exported="false"/>
         <service android:name="com.yuegchat.app.utils.NotificationService" android:exported="false"/>
         <activity android:name="com.yuegchat.app.ui.SelfCheckActivity" android:exported="false" android:label="架构自检"/>
-    </application>
+            <!-- 1.0.42：YEC 媒体管线只读共享私有文件（不导出、临时授权） -->
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="com.yuegchat.app.yecmedia"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/yec_media_paths"/>
+        </provider>
+</application>
 </manifest>

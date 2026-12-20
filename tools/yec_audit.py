@@ -10,6 +10,7 @@
  4. IconStamp / UiKit / UiEngine 必须保留输入框保护（打字修复不回退）
  5. 自检关键判据存在且版本一致
  6. 1.0.41：玻璃/动态主题文件与资源彻底删除、退出路径误用清零、聊天差异刷新与焦点恢复就位
+ 7. 1.0.42：媒体管线接入、FileProvider 配置、总线宿主契约落地、identity 序号防重放
 """
 import os
 import re
@@ -79,7 +80,7 @@ disc = read(os.path.join(YEC, "YecDiscovery.java"))
 yec = read(os.path.join(YEC, "Yec.java"))
 selfcheck = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
 disp = read(os.path.join(YEC, "YecDispatcher.java"))
-ok("ready 全组件成功后才置位", rt.find("if (installed >= 10") < rt.find("ready = true"))
+ok("ready 全组件成功后才置位", rt.find("if (installed >= 11") < rt.find("ready = true"))
 ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc)
 ok("身份解析失败不降级账号指纹", 'if (fp.isEmpty()) fp = YecCipher.fingerprint(account);' not in disc)
 ok("近场序号持久化", "persistSeq" in crypto and "nearSeqStatus" in crypto)
@@ -87,8 +88,8 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.41-ui" in selfcheck and 'YEC/1.0.41' in selfcheck)
-ok("自检项阈值与报告数一致", "r.pass >= 40" in selfcheck)
+ok("自检页版本一致", "1.0.42-ui" in selfcheck and 'YEC/1.0.42' in selfcheck)
+ok("自检项阈值与报告数一致", "r.pass >= 43" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
 ui_dir = os.path.join(JAVA, "com", "yuegchat", "app", "ui")
@@ -114,6 +115,32 @@ ok("聊天焦点恢复", "restoreInputFocus" in chat and "showSoftInput" in chat
 ok("气泡不被图标标准化改写", "IconStamp.tagNoIcon(textView)" in chat)
 ok("动态特效开屏方法已删除",
    "private void drawGlassBlobs" not in read(os.path.join(ROOT, "app", "src", "main", "java", "com", "yuegchat", "app", "SplashActivity.java")))
+
+# 7) 1.0.42 媒体管线与 YEC 契约
+media = read(os.path.join(YEC, "YecMedia.java"))
+chat = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
+ft = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "FileTransferActivity.java"))
+base = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "BaseActivity.java"))
+crypto = read(os.path.join(YEC, "YecCrypto.java"))
+constants = read(os.path.join(YEC, "YecConstants.java"))
+ok("YecMedia 接入统一安装契约", 'init("YecMedia"' in rt and "installed >= 11" in rt)
+ok("YecMedia 加密索引与限额", "vaultSeal" in media and "vaultOpen" in media
+   and "MEDIA_MAX_IMAGE" in media and "YecMetrics.get().mediaImported" in media)
+ok("媒体消息体带篡改拒绝", "decode(PREFIX" in media and "selfTest" in media)
+ok("FileProvider 配置完整",
+   "androidx.core.content.FileProvider" in read(os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml"))
+   and os.path.exists(os.path.join(ROOT, "app", "src", "main", "res", "xml", "yec_media_paths.xml")))
+ok("聊天页图片/视频/文件三入口",
+   "REQ_IMAGE" in chat and "REQ_VIDEO" in chat and "REQ_FILE" in chat
+   and "YecMedia.importUri" in chat and "addMediaCard" in chat)
+ok("传文件页复用统一管线", "YecMedia.importUri" in ft and "YecMedia.encodeLocal" in ft
+   and "YecMedia.openPath" in ft)
+ok("媒体常量收敛且类型限额有序", "MEDIA_MAX_IMAGE" in constants
+   and "MEDIA_MAX_VIDEO" in constants and "MEDIA_MAX_FILE" in constants)
+ok("BaseActivity 实现 YecBus.Host", "YecBus.Host" in base and "boolean yecAlive()" in base)
+ok("identity 接收侧序号防重放", "IDENT_SEQ" in crypto and 'persistSeq("ids"' in crypto)
+ok("自检加入媒体与宿主契约", "YEC 媒体管线（信封往返" in read(os.path.join(YEC, "Yec.java"))
+   and "YEC 媒体管线（图片/视频/文件）" in selfcheck)
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

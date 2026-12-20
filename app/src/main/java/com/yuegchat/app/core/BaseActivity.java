@@ -11,7 +11,8 @@ import com.yuegchat.app.ui.UiKit;
  * 旧版 39 个页面各自在 onCreate 里重复 applyImmersive / applyTheme、各自写 onBackPressed、
  * 各自 new Handler，口径不一。子类照常 super.onCreate(b) 即自动获得这些能力。
  */
-public class BaseActivity extends AppCompatActivity implements RefreshBus.Client {
+public class BaseActivity extends AppCompatActivity implements RefreshBus.Client,
+        com.yuegchat.app.yec.YecBus.Host {
 
     private final java.util.List<String> yecTopics = new java.util.ArrayList<String>();
     private String autoTopic;
@@ -118,6 +119,16 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
     protected boolean alive() {
         if (isFinishing()) return false;
         return !(android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed());
+    }
+
+    /**
+     * 1.0.42：把 1.0.40 引入的 YecBus.Host 契约真正落地到全部 44 个页面。
+     * 旧版只有 Activity 走 instanceof Activity 分支，Fragment/ViewModel 等宿主
+     * 靠反射探测销毁标记；基类统一实现后，总线派发前直接问宿主是否存活，
+     * 销毁页的订阅会在下一次 dispatch 时自动摘除，杜绝野对象回调。
+     */
+    @Override public boolean yecAlive() {
+        try { return alive(); } catch (Throwable ignored) { return false; }
     }
 
     /** 统一异常兜底：单个刷新/加载失败不影响整页 */

@@ -11,7 +11,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.EditText;
@@ -51,6 +50,8 @@ public class ChatActivity extends BaseActivity {
     private String pendingQuote = "";
     private String searchKey = "";
     private TextView replyHint;
+    /** 1.0.42：图片 / 视频 / 文件三条独立选择入口 */
+    private static final int REQ_IMAGE = 100, REQ_VIDEO = 101, REQ_FILE = 102;
     /** 1.0.41：消息内容指纹，未变化时不重建视图树（打字/光标不再被轮询打断） */
     private String lastMsgSignature = "";
     /** 简单消息行快照，避免在渲染阶段持有 Cursor */
@@ -363,7 +364,13 @@ public class ChatActivity extends BaseActivity {
             msgLayout.removeAllViews();
             for (Row r : rows) {
                 if (!r.date.isEmpty()) addDateDivider(r.date);
-                if (r.text.startsWith("[图片]")) addImageBubble(r.mine, "📷 图片", r.ts);
+                if (r.text.startsWith(com.yuegchat.app.yec.YecMedia.PREFIX)) {
+                    com.yuegchat.app.yec.YecMedia.Info mi =
+                            com.yuegchat.app.yec.YecMedia.decode(r.text);
+                    if (mi == null) addBubble(r.mine, "[媒体信息已损坏]", r.ts, r.rowId, r.recalled);
+                    else addMediaCard(r.mine, mi, r.ts);
+                }
+                else if (r.text.startsWith("[图片]")) addImageBubble(r.mine, "📷 图片", r.ts);
                 else if (r.text.startsWith("[文件]")) addFileBubble(r.mine, "📁 文件", r.ts);
                 else addBubble(r.mine, r.text, r.ts, r.rowId, r.recalled);
             }
@@ -460,6 +467,66 @@ public class ChatActivity extends BaseActivity {
         this.msgLayout.addView(linearLayout);
     }
 
+    /**
+     * 1.0.42：结构化媒体卡片。图片带采样缩略图，视频/文件带类型图标；
+     * 本机留存可点开预览，对方设备发来的只显示元数据并明确标注边界。
+     */
+    private void addMediaCard(boolean mine, final com.yuegchat.app.yec.YecMedia.Info info, long ts) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(0);
+        row.setGravity(mine ? GravityCompat.END : GravityCompat.START);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.bottomMargin = dp(8);
+        row.setLayoutParams(rlp);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(1);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(mine ? this.myBubbleColor : this.friendBubbleColor);
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(1, info.kind == com.yuegchat.app.yec.YecMedia.IMAGE
+                ? UiKit.C_7C4DFF : UiKit.C_FF9100);
+        card.setBackground(bg);
+
+        if (info.kind == com.yuegchat.app.yec.YecMedia.IMAGE && info.local) {
+            android.graphics.Bitmap bmp = com.yuegchat.app.yec.YecMedia.thumbnail(
+                    info.path, dp(180));
+            if (bmp != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(bmp);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setBackground(UiKit.round(UiKit.C_1C2333, 12, this));
+                card.addView(iv, new LinearLayout.LayoutParams(dp(180), dp(180)));
+            }
+        }
+        String icon = info.kind == com.yuegchat.app.yec.YecMedia.IMAGE ? "🖼 "
+                : info.kind == com.yuegchat.app.yec.YecMedia.VIDEO ? "🎬 " : "📁 ";
+        TextView title = UiKit.text(this, icon + info.name, 13,
+                mine ? UiKit.C_FFFFFF : this.friendTextColor);
+        title.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.62d));
+        com.yuegchat.app.core.IconStamp.tagNoIcon(title);
+        card.addView(title);
+        TextView sub = UiKit.text(this, info.kindName() + " · " + info.sizeText()
+                + (info.local ? " · 点击打开" : " · 文件在发送方设备本机留存"), 10, UiKit.C_44FFFFFF);
+        com.yuegchat.app.core.IconStamp.tagNoIcon(sub);
+        card.addView(sub);
+        TextView stamp = UiKit.text(this,
+                new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts)),
+                10, UiKit.C_44FFFFFF);
+        stamp.setGravity(mine ? GravityCompat.END : GravityCompat.START);
+        com.yuegchat.app.core.IconStamp.tagNoIcon(stamp);
+        card.addView(stamp);
+        if (info.local) card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!com.yuegchat.app.yec.YecMedia.open(ChatActivity.this, info))
+                    UiKit.toast(ChatActivity.this, "没有可打开的应用或文件已移除");
+            }
+        });
+        row.addView(card);
+        this.msgLayout.addView(row);
+    }
+
     private void addImageBubble(boolean z, String str, long j) {
         addMediaBubble(z, str, UiKit.C_7C4DFF, j);
     }
@@ -553,10 +620,12 @@ public class ChatActivity extends BaseActivity {
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.restoreFocus", t); }
     }
 
+    /** 1.0.42：图片 / 视频 / 文件统一走 YecMedia，带名称、大小、类型与点开预览 */
     private void sendImageOrFile() {
-        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("发送").setItems(new String[]{"📷 发送图片", "📁 发送文件", "取消"}, new DialogInterface.OnClickListener() { // from class: com.yuegchat.app.activities.ChatActivity$$ExternalSyntheticLambda0
-            @Override // android.content.DialogInterface.OnClickListener
-            public final void onClick(DialogInterface dialogInterface, int i) {
+        new com.yuegchat.app.ui.CyberBuilder(this).setTitle("发送媒体")
+                .setItems(new String[]{"🖼 发送图片", "🎬 发送视频", "📁 发送文件", "取消"},
+                new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface dialogInterface, int i) {
                 ChatActivity.this.m48x2ebd78c(dialogInterface, i);
             }
         }).show();
@@ -564,26 +633,48 @@ public class ChatActivity extends BaseActivity {
 
     /* renamed from: lambda$sendImageOrFile$7$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m48x2ebd78c(DialogInterface dialogInterface, int i) {
-        if (i == 0) {
-            startActivityForResult(new Intent("android.intent.action.PICK", MediaStore.Images.Media.EXTERNAL_CONTENT_URI), 100);
-        } else if (i == 1) {
-            Intent intent = new Intent("android.intent.action.GET_CONTENT");
-            intent.setType("*/*");
-            startActivityForResult(intent, ItemTouchHelper.Callback.DEFAULT_DRAG_ANIMATION_DURATION);
-        }
+        int req; String type;
+        if (i == 0) { req = REQ_IMAGE; type = "image/*"; }
+        else if (i == 1) { req = REQ_VIDEO; type = "video/*"; }
+        else if (i == 2) { req = REQ_FILE; type = "*/*"; }
+        else return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType(type);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+            startActivityForResult(Intent.createChooser(intent, "选择"
+                    + com.yuegchat.app.yec.YecMedia.kindName(kindOf(req))), req);
+        } catch (Throwable t) { UiKit.toast(this, "无法打开文件选择器"); }
+    }
+
+    private static int kindOf(int req) {
+        if (req == REQ_IMAGE) return com.yuegchat.app.yec.YecMedia.IMAGE;
+        if (req == REQ_VIDEO) return com.yuegchat.app.yec.YecMedia.VIDEO;
+        return com.yuegchat.app.yec.YecMedia.FILE;
     }
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, android.app.Activity
     protected void onActivityResult(int i, int i2, Intent intent) {
         super.onActivityResult(i, i2, intent);
-        if (i2 != -1 || intent == null || intent.getData() == null) {
-            return;
-        }
+        if (i2 != -1 || intent == null || intent.getData() == null) return;
+        if (i != REQ_IMAGE && i != REQ_VIDEO && i != REQ_FILE) return;
         try {
-            hub.send(this.friendId, i == 100 ? "[图片]" : "[文件]");
+            final com.yuegchat.app.yec.YecMedia.Info info =
+                    com.yuegchat.app.yec.YecMedia.importUri(this, intent.getData(), kindOf(i));
+            String body = com.yuegchat.app.yec.YecMedia.encode(info);
+            if (body.isEmpty()) { UiKit.toast(this, "媒体信息生成失败"); return; }
+            long rowId = hub.send(this.friendId, body);
+            if (rowId >= 0) chat.markState(rowId, com.yuegchat.app.utils.ChatStore.STATE_SENT);
+            UiKit.toast(this, "已发送" + info.kindName() + "：" + info.name
+                    + " (" + info.sizeText() + ")");
+            lastMsgSignature = "";   // 强制刷新出媒体卡片
             loadMessages();
-        } catch (Exception unused) {
-            Toast.makeText(this, "发送失败", 0).show();
+        } catch (com.yuegchat.app.yec.YecMedia.MediaException e) {
+            UiKit.toast(this, e.getMessage());
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("ChatActivity.media", t);
+            UiKit.toast(this, "发送失败");
         }
     }
 

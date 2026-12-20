@@ -31,6 +31,9 @@ public final class YecCrypto {
                     return size() > YecConstants.SEQ_CACHE_MAX;
                 }
             });
+    /** 1.0.42：identity 域接收水位（单 key，与发送侧 owner 一致） */
+    private static final java.util.Map<String, Long> IDENT_SEQ =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<String, Long>());
     private static volatile SharedPreferences nearPrefs;
     private static volatile long nearAccepted = 0, nearRejected = 0, identityAccepted = 0;
 
@@ -55,6 +58,8 @@ public final class YecCrypto {
                     if (e.getValue() instanceof Long && e.getKey().startsWith("send|"))
                         SEQ.put(e.getKey().substring(5),
                                 new java.util.concurrent.atomic.AtomicLong((Long) e.getValue()));
+                    if (e.getValue() instanceof Long && e.getKey().equals("ids|identity"))
+                        IDENT_SEQ.put("identity", (Long) e.getValue());
                 }
             }
         } catch (Throwable t) {
@@ -73,7 +78,8 @@ public final class YecCrypto {
     /** 供自检与诊断：确认近场防重放已落盘 */
     public static String nearSeqStatus() {
         return "YEC 近场序号 · 持久化" + (nearPrefs == null ? "未启用" : "已启用")
-                + " · 会话 " + NEAR_SEQ.size() + " / 发送域 " + SEQ.size();
+                + " · 会话 " + NEAR_SEQ.size() + " / 发送域 " + SEQ.size()
+                + " / 身份水位 " + (IDENT_SEQ.isEmpty() ? 0 : 1);
     }
 
     /** 设备账号指纹：两台设备互报账号时用于确认身份，不暴露主密钥 */
@@ -108,6 +114,17 @@ public final class YecCrypto {
         String acc = i < 0 ? "" : o.plain.substring(0, i);
         if (account != null && !account.equals(acc))
             throw new YecCipher.YecException("身份信封账号不匹配");
+        // 1.0.42：接收侧身份信封序号水位持久化。
+        // 旧版只校验时间窗，同一封身份信封在窗口内可无限重放；near 域已有
+        // 持久水位，identity 域补齐同一口径（与发送侧 nextSeq("identity") 对齐）。
+        synchronized (NEAR_SEQ) {
+            Long last = IDENT_SEQ.get();
+            if (last != null && o.seq <= last)
+                throw new YecCipher.YecException("身份信封序号重放");
+            IDENT_SEQ.clear();
+            IDENT_SEQ.put("identity", o.seq);
+            persistSeq("ids", "identity", o.seq);
+        }
         identityAccepted++;
         return i < 0 ? "" : o.plain.substring(i + 1);
     }

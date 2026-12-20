@@ -102,9 +102,11 @@ public final class YecIm {
     /** 识别 YEC 家族密文前缀；Envelope 业务信封内若携带 YEC 密文也算通过 */
     public static boolean isYecEnvelope(String body) {
         if (body == null) return false;
+        // 1.0.42：只认严格前缀，不再用 contains 宽松匹配
+        // （旧版正文里随手贴一段 "YEC1:" 就会被误判为已加密信封）
         return body.startsWith(YecCipher.PREFIX) || body.startsWith(YecCipher.VAULT_PREFIX)
                 || body.startsWith(YecCipher.IDENTITY_PREFIX) || body.startsWith(YecCipher.NEAR_PREFIX)
-                || body.contains(YecCipher.PREFIX);
+                || body.startsWith(YecMedia.PREFIX);
     }
 
     public interface Sender { boolean send(int channel, String to, String body); }

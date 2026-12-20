@@ -14,9 +14,6 @@ import android.widget.TextView;
 import com.yuegchat.app.database.DatabaseHelper;
 import com.yuegchat.app.net.LocalNetworkServer;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
 import com.yuegchat.app.core.BaseActivity;
 import com.yuegchat.app.data.DataHub;
 
@@ -28,7 +25,7 @@ public class FileTransferActivity extends BaseActivity {
     private EditText hostInput;
     private DatabaseHelper db;
     private DataHub hub;
-    private String lastFile = "";
+    private String lastFile = "", lastPath = "", lastMime = "";
     private long lastSize = 0L;
 
     @Override protected void onCreate(Bundle b) {
@@ -64,7 +61,7 @@ public class FileTransferActivity extends BaseActivity {
         hostInput.setBackground(UiKit.round(UiKit.CARD_2, 12, this));
         hostInput.setPadding(UiKit.dp(this, 14), UiKit.dp(this, 12), UiKit.dp(this, 14), UiKit.dp(this, 12));
         box.addView(hostInput, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(UiKit.iconRow(this, "发送最新文件信息", "POST /api/message 发送 [文件] 名称与大小", "发送",
+        box.addView(UiKit.iconRow(this, "发送最新文件信息", "POST /api/message 投递 YEC 结构化媒体信息", "发送",
                 new View.OnClickListener() { @Override public void onClick(View v) { send(); } }));
 
         box.addView(UiKit.section(this, "本机文件记录"));
@@ -87,52 +84,34 @@ public class FileTransferActivity extends BaseActivity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req != REQ_PICK || res != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        InputStream in = null; FileOutputStream out = null;
+        // 1.0.42：与聊天页共用 YecMedia 统一管线（限额、SHA-256、YEC1V 加密索引）
         try {
-            String name = displayName(uri);
-            File dir = new File(getFilesDir(), "transfers");
-            dir.mkdirs();
-            File f = new File(dir, System.currentTimeMillis() + "_" + name.replaceAll("[^A-Za-z0-9._-]", "_"));
-            in = getContentResolver().openInputStream(uri);
-            if (in == null) throw new Exception("无法读取");
-            out = new FileOutputStream(f);
-            byte[] buf = new byte[16384];
-            int n; long total = 0;
-            while ((n = in.read(buf)) > 0 && total < 30L * 1024 * 1024) { out.write(buf, 0, n); total += n; }
-            out.flush();
-            lastFile = name; lastSize = total;
-            hub.addFile(name, f.getAbsolutePath(), total);
-            UiKit.toast(this, "已保存：" + name + " (" + (total / 1024) + " KB)");
+            final com.yuegchat.app.yec.YecMedia.Info info =
+                    com.yuegchat.app.yec.YecMedia.importUri(this, data.getData(),
+                            com.yuegchat.app.yec.YecMedia.FILE);
+            lastFile = info.name; lastSize = info.size;
+            lastPath = info.path; lastMime = info.mime;
+            hub.addFile(info.name, info.path, info.size);
+            UiKit.toast(this, "已保存：" + info.name + " (" + info.sizeText() + ")");
             refresh();
+        } catch (com.yuegchat.app.yec.YecMedia.MediaException e) {
+            UiKit.toast(this, e.getMessage());
         } catch (Throwable t) {
             UiKit.toast(this, "导入失败：" + t.getClass().getSimpleName());
-        } finally {
-            if (in != null) try { in.close(); } catch (Throwable ignored) {}
-            if (out != null) try { out.close(); } catch (Throwable ignored) {}
         }
     }
 
-    private String displayName(Uri u) {
-        Cursor c = null;
-        try {
-            c = getContentResolver().query(u, null, null, null, null);
-            if (c != null && c.moveToFirst()) {
-                int i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                if (i >= 0) { String s = c.getString(i); if (s != null && !s.isEmpty()) return s; }
-            }
-        } catch (Throwable ignored) {}
-        finally { if (c != null) try { c.close(); } catch (Throwable ignored) {} }
-        String s = u.getLastPathSegment();
-        return s == null || s.isEmpty() ? "file" : s;
-    }
+    // 1.0.42：displayName 解析已收敛到 YecMedia.displayName，此处不再重复实现
 
     private void send() {
         String host = hostInput.getText().toString().trim();
         if (host.isEmpty()) { UiKit.toast(this, "请填写远端 IP"); return; }
         if (lastFile.isEmpty()) { UiKit.toast(this, "请先选择文件"); return; }
-        LocalNetworkServer.get(this).sendHttp(host,
-                "[文件] " + lastFile + " (" + (lastSize / 1024) + " KB) · 本机留存");
+        // 1.0.42：投递结构化媒体消息体，对方聊天页直接渲染成媒体卡片
+        String body = com.yuegchat.app.yec.YecMedia.encodeLocal(
+                lastPath, lastFile, lastMime, lastSize);
+        if (body.isEmpty()) body = "[文件] " + lastFile + " (" + (lastSize / 1024) + " KB) · 本机留存";
+        LocalNetworkServer.get(this).sendHttp(host, body);
         UiKit.toast(this, "已提交发送，可在联网服务页查看日志");
     }
 
@@ -149,8 +128,19 @@ public class FileTransferActivity extends BaseActivity {
             do {
                 String name = c.getString(c.getColumnIndex("name"));
                 long size = c.getLong(c.getColumnIndex("size"));
-                TextView t = UiKit.text(this, "▸ " + name + "  " + (size / 1024) + " KB", 12, UiKit.TEXT_SUB);
+                String path = "";
+                try { path = c.getString(c.getColumnIndex("path")); } catch (Throwable ignored) {}
+                final String fp = path == null ? "" : path;
+                TextView t = UiKit.text(this, "▸ " + name + "  " + (size / 1024) + " KB"
+                        + (fp.isEmpty() ? "" : "  · 点击打开"), 12, UiKit.TEXT_SUB);
                 t.setPadding(0, UiKit.dp(this, 5), 0, UiKit.dp(this, 5));
+                if (!fp.isEmpty()) t.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!com.yuegchat.app.yec.YecMedia.openPath(
+                                FileTransferActivity.this, fp, "application/octet-stream"))
+                            UiKit.toast(FileTransferActivity.this, "没有可打开的应用或文件已移除");
+                    }
+                });
                 listBox.addView(t);
             } while (c != null && c.moveToNext());
         } catch (Throwable t) {
