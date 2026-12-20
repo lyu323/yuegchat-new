@@ -206,7 +206,7 @@ public class QRCenterActivity extends BaseActivity {
         Bitmap ab = null;
         try {
             ProfileStore.Profile pr = ProfileStore.get(this, account);
-            if (pr != null) ab = ProfileStore.avatarBitmap(pr.avatarPath, av * 2);
+            if (pr != null) ab = ProfileStore.avatarBitmap(pr.avatar, av * 2);
         } catch (Throwable ignored) {}
         if (ab != null) avatar.setImageBitmap(ab);
         else avatar.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(),
