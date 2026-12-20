@@ -79,7 +79,7 @@ public final class ProfileStore {
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             v.setClipToOutline(true);
             v.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override public void getOutline(android.view.View view, android.view.Outline o) {
+                @Override public void getOutline(android.view.View view, android.graphics.Outline o) {
                     o.setOval(0, 0, view.getWidth(), view.getHeight());
                 }
             });
