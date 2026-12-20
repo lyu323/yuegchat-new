@@ -37,7 +37,7 @@ public final class IconStamp {
     /**
      * 1.0.33：旧版自己注册了一个从不移除的 OnGlobalLayoutListener。
      * 每次 stamp() 里 tv.setText(rest) 都会触发 requestLayout → OnGlobalLayout →
-     * 又全树 scan → 与 UiEngine 的回调、玻璃叠层 invalidate 叠成正反馈，
+     * 又全树 scan → 与旧版 UiEngine 的回调、玻璃叠层 invalidate 叠成正反馈，
      * 点按钮/滑动时就是持续「闪一下」。现在外观调度统一收敛到 UiEngine（唯一入口），
      * 这里只保留页面主动调用的 apply()，不再监听布局。
      */

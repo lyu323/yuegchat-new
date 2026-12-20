@@ -59,7 +59,7 @@ public class App extends Application {
         UiKit.applyTheme(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) {
-                // 1.0.27：全局外观唯一入口（主题/图标/字号/玻璃叠层/视图树监听）
+                // 1.0.41：静态外观入口（主题/图标/字号，无叠层与视图树监听）
                 try { UiKit.applyImmersive(a); } catch (Throwable ignored) {}
                 try { if (!com.yuegchat.app.core.StartupGuard.safeMode())
                         com.yuegchat.app.core.UiEngine.attach(a); } catch (Throwable ignored) {}

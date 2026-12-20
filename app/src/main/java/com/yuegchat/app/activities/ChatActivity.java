@@ -51,6 +51,15 @@ public class ChatActivity extends BaseActivity {
     private String pendingQuote = "";
     private String searchKey = "";
     private TextView replyHint;
+    /** 1.0.41：消息内容指纹，未变化时不重建视图树（打字/光标不再被轮询打断） */
+    private String lastMsgSignature = "";
+    /** 简单消息行快照，避免在渲染阶段持有 Cursor */
+    private static final class Row {
+        boolean mine, recalled; String text, date; long ts, rowId;
+        Row(boolean m, String t, long s, long r, boolean rc, String d) {
+            mine = m; text = t; ts = s; rowId = r; recalled = rc; date = d;
+        }
+    }
 
     @Override // androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
     protected void onCreate(Bundle bundle) {
@@ -62,7 +71,10 @@ public class ChatActivity extends BaseActivity {
         this.friendId = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_ID);
         this.friendName = getIntent().getStringExtra(DatabaseHelper.COL_FRIEND_NAME);
         if (this.friendId == null) {
-            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+            // 1.0.41：旧版此时对 App.foreground()（往往是主页）调 back →
+            // moveTaskToBack → 「点聊天功能就退出 App」。现在只在本页安全收尾。
+            UiKit.toast(this, "会话不存在");
+            com.yuegchat.app.yec.YecGuard.get().safeFinish(this, "chat.missingFriend");
             return;
         }
         loadFriendInfo();
@@ -173,7 +185,7 @@ public class ChatActivity extends BaseActivity {
 
     /* renamed from: lambda$buildHeader$0$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
     public /* synthetic */ void m41lambda$buildHeader$0$comyuegchatappactivitiesChatActivity(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(ChatActivity.this);
     }
 
     /* renamed from: lambda$buildHeader$1$com-yuegchat-app-activities-ChatActivity, reason: not valid java name */
@@ -234,6 +246,10 @@ public class ChatActivity extends BaseActivity {
                     ChatActivity.this.sendMessage();
                     return true;
                 }
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    ChatActivity.this.restoreInputFocus();
+                    return false;   // 交给系统收起键盘，但焦点与光标留在输入框
+                }
                 return false;
             }
         });
@@ -293,15 +309,16 @@ public class ChatActivity extends BaseActivity {
         this.refreshHandler.removeCallbacksAndMessages(null);
     }
 
-        public void loadMessages() {
+    public void loadMessages() {
         // 3 秒轮询、收发消息、Activity 返回都会调这里；整体保护避免单条坏数据让整个 App 闪退
         if (isFinishing() || msgLayout == null || scrollView == null) return;
         if (android.os.Build.VERSION.SDK_INT >= 17 && isDestroyed()) return;
         Cursor messages = null;
+        java.util.ArrayList<Row> rows = new java.util.ArrayList<Row>();
+        StringBuilder sig = new StringBuilder();
+        String lastDate = "";
         try {
-            msgLayout.removeAllViews();
             messages = hub.messages(this.friendId);
-            String lastDate = "";
             while (messages != null && messages.moveToNext()) {
                 String sender = messages.getString(messages.getColumnIndex(DatabaseHelper.COL_SENDER_ID));
                 String stored = messages.getString(messages.getColumnIndex("content"));
@@ -309,23 +326,49 @@ public class ChatActivity extends BaseActivity {
                 long rowId = -1;
                 try { rowId = messages.getLong(messages.getColumnIndex("id")); } catch (Throwable ignored) {}
                 String date = new SimpleDateFormat("MM月dd日", Locale.getDefault()).format(new Date(ts));
-                if (!date.equals(lastDate)) { addDateDivider(date); lastDate = date; }
+                boolean dateChanged = !date.equals(lastDate);
+                if (dateChanged) lastDate = date;
                 boolean mine = sender != null && sender.equals(this.currentAccount);
                 boolean recalled = rowId >= 0 && chat.recalled(rowId);
                 // 兼容历史明文与加密消息：解密失败不再一律显示「🔒 加密消息」
                 String text = recalled ? "消息已撤回" : hub.decode(stored, friendId);
                 if (!searchKey.isEmpty() && !text.contains(searchKey)) continue;
-                if (text.startsWith("[图片]")) addImageBubble(mine, "📷 图片", ts);
-                else if (text.startsWith("[文件]")) addFileBubble(mine, "📁 文件", ts);
-                else addBubble(mine, text, ts, rowId, recalled);
+                rows.add(new Row(mine, text, ts, rowId, recalled, dateChanged ? date : ""));
+                // 状态文本 / 表情回应 / 撤回态变化都要触发刷新，签名里一并计入
+                sig.append(mine ? 'M' : 'P').append('|').append(text).append('|').append(ts)
+                   .append('|').append(rowId).append('|').append(recalled ? 1 : 0).append('|');
+                if (rowId >= 0) {
+                    try { sig.append(chat.stateText(rowId)).append(chat.reactions(rowId)); }
+                    catch (Throwable ignored) {}
+                }
+                sig.append('\n');
             }
         } catch (Throwable t) {
             com.yuegchat.app.core.AppLog.e("ChatActivity.loadMessages", t);
+            lastMsgSignature = "";   // 出错后下次强制重建一次
             try { if (msgLayout != null) msgLayout.addView(
                     UiKit.text(this, "消息加载异常，可下拉重试", 12, UiKit.TEXT_MUTED)); }
             catch (Throwable ignored) {}
+            return;
         } finally {
             if (messages != null) try { messages.close(); } catch (Throwable ignored) {}
+        }
+        String signature = sig.toString();
+        // 1.0.41 打字/光标修复：3 秒轮询、状态推送、主题变更都会调到这里，
+        // 内容没变时绝不 removeAllViews —— 旧版每 3 秒重建整棵消息树，
+        // 会打断输入法连接、吞掉 EditText 光标，表现为「发完第一条想打第二条，光标不见了」。
+        if (signature.equals(lastMsgSignature)) return;
+        lastMsgSignature = signature;
+        try {
+            msgLayout.removeAllViews();
+            for (Row r : rows) {
+                if (!r.date.isEmpty()) addDateDivider(r.date);
+                if (r.text.startsWith("[图片]")) addImageBubble(r.mine, "📷 图片", r.ts);
+                else if (r.text.startsWith("[文件]")) addFileBubble(r.mine, "📁 文件", r.ts);
+                else addBubble(r.mine, r.text, r.ts, r.rowId, r.recalled);
+            }
+        } catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("ChatActivity.render", t);
         }
         this.scrollView.post(new Runnable() {
             @Override public void run() {
@@ -374,6 +417,9 @@ public class ChatActivity extends BaseActivity {
         textView.setTextColor(z ? UiKit.C_FFFFFF : this.friendTextColor);
         textView.setTextSize(14.0f);
         textView.setTextIsSelectable(true);
+        // 1.0.41：气泡是纯展示 TextView，禁止图标标准化改写文本/复合图标，
+        // 避免主题渐变背景与选中态被打断（也是「渐变消失」的次要诱因）
+        com.yuegchat.app.core.IconStamp.tagNoIcon(textView);
         if (recalled) textView.setTextColor(UiKit.C_868FB8);
         textView.setPadding(dp(14), dp(10), dp(14), dp(10));
         // 长按消息：复制 / 引用 / 撤回 / 表情回应 / 删除（QQ 微信式交互）
@@ -456,9 +502,15 @@ public class ChatActivity extends BaseActivity {
     @Override public void onRefresh(int type) {
         if (type == com.yuegchat.app.core.RefreshBus.MESSAGE
                 || type == com.yuegchat.app.core.RefreshBus.SECURE
-                || type == com.yuegchat.app.core.RefreshBus.ALL) {
+                || type == com.yuegchat.app.core.RefreshBus.ALL
+                || type == com.yuegchat.app.core.RefreshBus.THEME) {
             try {
-                if (alive()) { chat.clearUnread(friendId); loadMessages(); }
+                if (alive()) {
+                    chat.clearUnread(friendId);
+                    // 换强调色后强制重建气泡，让渐变立刻跟着新色板
+                    if (type == com.yuegchat.app.core.RefreshBus.THEME) lastMsgSignature = "";
+                    loadMessages();
+                }
             } catch (Throwable ignored) {}
         }
     }
@@ -478,10 +530,27 @@ public class ChatActivity extends BaseActivity {
             clearQuote();
             chat.saveDraft(this.friendId, "");
             this.input.setText("");
+            restoreInputFocus();
             loadMessages();
+            // removeAllViews 后 Android 会重算焦点，post 一帧再确认一次
+            this.input.post(new Runnable() { @Override public void run() { restoreInputFocus(); } });
         } catch (Exception unused) {
             Toast.makeText(this, "加密失败", 0).show();
         }
+    }
+
+    /** 1.0.41：发送/IME 完成后把焦点、光标、输入法连接显式还给输入框 */
+    private void restoreInputFocus() {
+        try {
+            if (input == null || !alive()) return;
+            if (!input.isFocused()) input.requestFocus();
+            input.setSelection(input.getText().length());
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager)
+                            getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(input,
+                    android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("ChatActivity.restoreFocus", t); }
     }
 
     private void sendImageOrFile() {
@@ -724,7 +793,7 @@ public class ChatActivity extends BaseActivity {
     public /* synthetic */ void m51xeeed126e(DialogInterface dialogInterface, int i) {
         DatabaseHelper.getInstance(this).deleteFriend(this.currentAccount, this.friendId);
         Toast.makeText(this, "已删除", 0).show();
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(ChatActivity.this);
     }
 
     private void showAvatarFullScreen(String str) {

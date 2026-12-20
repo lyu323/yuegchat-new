@@ -2,7 +2,6 @@ package com.yuegchat.app.arch.mvp;
 
 import android.app.Activity;
 
-import com.yuegchat.app.ui.GlassKit;
 import com.yuegchat.app.ui.UiKit;
 
 /**
@@ -24,8 +23,6 @@ public final class SettingsPresenter extends MvpPresenter<SettingsContract.View>
         if (K_RADIUS.equals(key)) return UiKit.radiusName(a);
         if (K_ANIMATION.equals(key)) return UiKit.animation(a) ? "已开启" : "已关闭";
         if (K_IMMERSIVE.equals(key)) return UiKit.immersive(a) ? "已开启" : "已关闭";
-        if ("glass".equals(key)) return GlassKit.modeName(a);
-        if ("overlay".equals(key)) return GlassKit.overlayCount() + " 处";
         return "";
     }
 
@@ -42,14 +39,6 @@ public final class SettingsPresenter extends MvpPresenter<SettingsContract.View>
         repo.putInt(a, K_ACCENT, (cur + 1) % UiKit.ACCENT_COUNT);
         try { UiKit.applyTheme(a); } catch (Throwable ignored) {}
         changed(K_ACCENT, "已切换为「" + valueOf(K_ACCENT) + "」", true);
-    }
-
-    @Override public void cycleGlass() {
-        Activity a = activity; if (a == null) return;
-        try { GlassKit.cycle(a); } catch (Throwable ignored) {}
-        repaint();   // 先重绘让叠层数更新
-        changed("glass", "已切换为「" + GlassKit.modeName(a)
-                + "」· 全局叠层 " + GlassKit.overlayCount() + " 处", false);
     }
 
     @Override public void cycleRadius() {
@@ -72,9 +61,10 @@ public final class SettingsPresenter extends MvpPresenter<SettingsContract.View>
         changed(K_IMMERSIVE, "", false);
     }
 
+    /** 1.0.41：静态主题只需一次性重扫字号与图标，无玻璃叠层/动效时钟 */
     @Override public void repaintAll() {
         repaint();
-        changed("overlay", "已全局重绘 " + GlassKit.overlayCount() + " 处玻璃叠层", false);
+        changed("overlay", "静态外观已刷新", false);
     }
 
     private void changed(String key, String toast, boolean needRepaint) {

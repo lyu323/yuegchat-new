@@ -77,15 +77,13 @@ public class SettingsActivity extends BaseActivity implements com.yuegchat.app.a
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { presenter.cycleAccent(); }
                 }));
-        box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.LIQUID,
-                "玻璃与特效主题", "经典霓虹 / 毛玻璃 / 液态动态玻璃 / 动态特效",
-                com.yuegchat.app.ui.GlassKit.modeName(this),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) { presenter.cycleGlass(); }
-                }));
+        // 1.0.41：玻璃/液态/动态特效主题已按需求全部删除，外观只保留静态项
         box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.SPARKLE,
-                "重绘全部外观", "立即对当前页面整棵视图树重新应用主题、图标与玻璃叠层",
-                com.yuegchat.app.ui.GlassKit.overlayCount() + " 处",
+                "静态主题", "玻璃/液态/动态特效已移除 · 仅强调色、字号、圆角",
+                "已启用", null));
+        box.addView(UiKit.iconRow(this, com.yuegchat.app.core.Icons.CHECK,
+                "刷新静态外观", "一次性重扫当前页字号与图标，不叠层、不动画",
+                "可用",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { presenter.repaintAll(); }
                 }));
@@ -157,7 +155,7 @@ public class SettingsActivity extends BaseActivity implements com.yuegchat.app.a
         box.addView(about);
 
         TextView back = UiKit.primaryButton(this, "返回", new View.OnClickListener() {
-            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); }
+            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(SettingsActivity.this); }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = UiKit.dp(this, 24);
@@ -167,9 +165,8 @@ public class SettingsActivity extends BaseActivity implements com.yuegchat.app.a
 
     /** 给每个设置行的值 TextView 打上语义 tag，供 MVP Presenter 精准回推行值 */
     private void tagRows() {
-        String[] keys = {"text_scale", "accent", "glass", "overlay", "radius", "animation", "immersive"};
-        String[] titles = {"界面字号", "主题强调色", "玻璃与特效主题", "重绘全部外观",
-                "卡片圆角风格", "界面动效", "沉浸式状态栏"};
+        String[] keys = {"text_scale", "accent", "radius", "animation", "immersive"};
+        String[] titles = {"界面字号", "主题强调色", "卡片圆角风格", "界面动效", "沉浸式状态栏"};
         try {
             for (int i = 0; i < box.getChildCount(); i++) {
                 View row = box.getChildAt(i);

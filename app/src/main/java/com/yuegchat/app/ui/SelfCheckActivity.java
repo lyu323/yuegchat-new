@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.40-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.41-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -89,7 +89,7 @@ public class SelfCheckActivity extends BaseActivity {
             String st = com.yuegchat.app.yec.Yec.get().status();
             // 1.0.39：不再依赖 selfTest 写过的 yec.selftest 版本号判就绪，
             // 否则自检一旦未跑完，本项就会误报"异常"（真机截图里的异常即由此而来）
-            boolean ok = st.contains("YEC/1.0.40") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.41") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -241,17 +241,24 @@ public class SelfCheckActivity extends BaseActivity {
                     + com.yuegchat.app.arch.ArchRegistry.get().summary(SelfCheckActivity.this));
         }});
         safe("clock", new Runnable() { @Override public void run() {
-            String s = com.yuegchat.app.ui.GlassClock.get().status();
-            check("全局去闪时钟", s.contains("叠层"), s + " · 触摸冻结 15fps");
+            // 1.0.41：动态时钟与触摸停表一并删除，静态主题无需逐帧调度
+            boolean gone = true;
+            try { Class.forName("com.yuegchat.app.ui.GlassClock"); gone = false; }
+            catch (ClassNotFoundException expected) {} catch (Throwable t) { gone = false; }
+            boolean ok = gone && com.yuegchat.app.yec.YecDispatcher.get().status().contains("预算 3/帧");
+            check("动态时钟已移除 · 帧调度保留", ok,
+                    com.yuegchat.app.yec.YecDispatcher.get().status() + " · 无 15fps 玻璃时钟");
         }});
         safe("glass", new Runnable() { @Override public void run() {
-            String n = com.yuegchat.app.ui.GlassKit.modeName(SelfCheckActivity.this);
             String sm = com.yuegchat.app.core.UiEngine.status(SelfCheckActivity.this);
-            boolean ok = n != null && !n.isEmpty() && sm.contains("全局叠层")
-                    && com.yuegchat.app.ui.GlassKit.overlayCount() > 4
-                    && com.yuegchat.app.core.Icons.has(com.yuegchat.app.core.Icons.LIQUID)
-                    && com.yuegchat.app.core.Icons.has(com.yuegchat.app.core.Icons.GLASS);
-            check("玻璃与特效主题（全局）", ok, sm + " · 图标 GLASS/LIQUID/EFFECT 就位");
+            boolean gone = true;
+            try { Class.forName("com.yuegchat.app.ui.GlassKit"); gone = false; }
+            catch (ClassNotFoundException expected) {} catch (Throwable t) { gone = false; }
+            int tagId = getResources().getIdentifier("glass_tag", "id", getPackageName());
+            boolean ok = gone && tagId == 0 && sm.contains("已移除")
+                    && getResources().getIdentifier("uiengine_tag", "id", getPackageName()) != 0;
+            check("静态主题（玻璃/动态效果已删除）", ok,
+                    sm + " · 叠层类不存在 · glass_tag 已清理");
         }});
         safe("rust", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.core.RustCore.available()

@@ -9,6 +9,7 @@
  3. 内置 topic key 必须唯一（SECURE_LOCAL 重复 key 回归）
  4. IconStamp / UiKit / UiEngine 必须保留输入框保护（打字修复不回退）
  5. 自检关键判据存在且版本一致
+ 6. 1.0.41：玻璃/动态主题文件与资源彻底删除、退出路径误用清零、聊天差异刷新与焦点恢复就位
 """
 import os
 import re
@@ -68,8 +69,8 @@ uiengine = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "UiEngine.j
 ok("IconStamp 跳过 EditText", "if (tv instanceof EditText) return;" in stamp
    and "!(v instanceof EditText)" in stamp)
 ok("UiKit 字号缩放跳过 EditText", "!(v instanceof android.widget.EditText)" in uikit)
-ok("UiEngine 输入态暂停全树重扫", "inputActive(root)" in uiengine
-   and "if (!force && inputActive(root)) return;" in uiengine)
+ok("UiEngine 输入态暂停静态外观应用", "inputActive(root)" in uiengine
+   and "if (inputActive(root)) return;" in uiengine)
 
 # 5) 关键修复判据
 rt = read(os.path.join(YEC, "YecRuntime.java"))
@@ -86,8 +87,33 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.40-ui" in selfcheck and 'YEC/1.0.40' in selfcheck)
+ok("自检页版本一致", "1.0.41-ui" in selfcheck and 'YEC/1.0.41' in selfcheck)
 ok("自检项阈值与报告数一致", "r.pass >= 40" in selfcheck)
+
+# 6) 1.0.41 静态主题 / 退出 / 聊天输入
+ui_dir = os.path.join(JAVA, "com", "yuegchat", "app", "ui")
+ok("GlassKit 已删除", not os.path.exists(os.path.join(ui_dir, "GlassKit.java")))
+ok("GlassClock 已删除", not os.path.exists(os.path.join(ui_dir, "GlassClock.java")))
+ids = read(os.path.join(ROOT, "app", "src", "main", "res", "values", "ids.xml"))
+ok("glass_tag 资源已删除", 'name="glass_tag"' not in ids)
+uiengine_src = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "UiEngine.java"))
+ok("UiEngine 无视图树监听/玻璃遍历",
+   "OnGlobalLayoutListener" not in uiengine_src and "glassWalk" not in uiengine_src
+   and "GlassKit" not in uiengine_src.replace("删除 GlassKit", ""))
+back_misuse = []
+for r, ds, fs in os.walk(JAVA):
+    for f in fs:
+        if f.endswith(".java") and "UiKit.back(com.yuegchat.app.App.foreground())" in read(os.path.join(r, f)):
+            back_misuse.append(f)
+ok("退出误用 back(App.foreground()) 清零", not back_misuse, "; ".join(back_misuse))
+guard = read(os.path.join(YEC, "YecGuard.java"))
+ok("根页面由主页接管", "rootToHome" in guard and "主页接管任务栈" in guard)
+chat = read(os.path.join(JAVA, "com", "yuegchat", "app", "activities", "ChatActivity.java"))
+ok("聊天差异刷新", "lastMsgSignature" in chat and "signature.equals(lastMsgSignature)" in chat)
+ok("聊天焦点恢复", "restoreInputFocus" in chat and "showSoftInput" in chat)
+ok("气泡不被图标标准化改写", "IconStamp.tagNoIcon(textView)" in chat)
+ok("动态特效开屏方法已删除",
+   "private void drawGlassBlobs" not in read(os.path.join(ROOT, "app", "src", "main", "java", "com", "yuegchat", "app", "SplashActivity.java")))
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

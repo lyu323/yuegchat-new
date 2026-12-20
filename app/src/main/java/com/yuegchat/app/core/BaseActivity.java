@@ -86,24 +86,12 @@ public class BaseActivity extends AppCompatActivity implements RefreshBus.Client
         }
     }
 
-    /** 1.0.33：所有触摸事件统一告知玻璃时钟，按下/滑动期间冻结动画，
-     *  避免滚动重绘与 N 片玻璃的逐帧 invalidate 抢主线程造成「一闪一闪」。 */
+    /** 1.0.41：静态主题无动画时钟；触摸事件只告知帧调度区分点击/滑动解冻。 */
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
         try { com.yuegchat.app.yec.Yec.get().onTouch(ev); } catch (Throwable ignored) {}
         return super.dispatchTouchEvent(ev);
     }
 
-    /** 应用整体前后台：停表/恢复，不做任何页面重建 */
-    @Override protected void onPause() {
-        super.onPause();
-        try { com.yuegchat.app.ui.GlassClock.get().onBackground(true); } catch (Throwable ignored) {}
-    }
-
-    /** onResume 由前台页恢复时钟（BaseActivity 统一，无需各页面操心） */
-    @Override protected void onStart() {
-        super.onStart();
-        try { com.yuegchat.app.ui.GlassClock.get().onBackground(false); } catch (Throwable ignored) {}
-    }
 
     @Override protected void onDestroy() {
         RefreshBus.unregister(this);

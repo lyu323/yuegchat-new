@@ -147,7 +147,7 @@ public class PostMomentActivity extends BaseActivity {
         sb.append(trim);
         DatabaseHelper.getInstance(this).insertMoment(SessionManager.getInstance(this).getAccountId(), sb.toString(), System.currentTimeMillis());
         Toast.makeText(this, "发布成功", 0).show();
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(PostMomentActivity.this);
     }
 
     private int dp(int i) {

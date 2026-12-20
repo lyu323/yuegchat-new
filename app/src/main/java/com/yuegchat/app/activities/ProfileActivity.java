@@ -78,7 +78,7 @@ public class ProfileActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-ProfileActivity, reason: not valid java name */
     public /* synthetic */ void m100lambda$onCreate$0$comyuegchatappactivitiesProfileActivity(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(ProfileActivity.this);
     }
 
     private void addLabel(LinearLayout linearLayout, String str, String str2) {

@@ -31,7 +31,7 @@ public class QRLoginActivity extends BaseActivity {
         back.setTextColor(UiKit.accent(this));
         back.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
         back.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); }
+            @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(QRLoginActivity.this); }
         });
         UiKit.press(back);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);

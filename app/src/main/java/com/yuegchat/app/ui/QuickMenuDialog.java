@@ -98,11 +98,7 @@ public final class QuickMenuDialog {
                 }
             }
 
-            // 玻璃主题开启时，把卡片底换成液态叠层（不破坏内部行结构）
-            try {
-                View bg = XmlUi.v(root, R.id.popup_root);
-                if (GlassKit.enabled(a)) GlassKit.decorate(bg, a, 18);
-            } catch (Throwable ignored) {}
+            // 1.0.41：玻璃/动态主题已删除，菜单保持静态底色，不再叠任何磨砂层
 
             final PopupWindow pw = new PopupWindow(root,
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);

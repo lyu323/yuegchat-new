@@ -74,10 +74,17 @@ public final class YecGuard {
         try {
             boolean root = a.isTaskRoot();
             boolean home = isHome(a);
-            if (root || home) {
+            if (home) {
                 YecMetrics.get().exitPrevented();
                 try { a.moveTaskToBack(true); }
                 catch (Throwable t) { /* 退到后台失败也绝不 finish */ }
+                return;
+            }
+            if (root) {
+                // 1.0.41：从通知/外部/快捷入口单独起的任务栈里，二级页自己就是 task root。
+                // 旧版一律 moveTaskToBack → 用户点返回/某个功能就像「退出 App 回桌面」。
+                // 现在由主页接管任务栈，绝不把最后可见页面推到后台。
+                rootToHome(a, "safeBack");
                 return;
             }
             safeFinish(a, "safeBack");
@@ -101,9 +108,14 @@ public final class YecGuard {
         try { root = a.isTaskRoot() || isHome(a); } catch (Throwable t) { root = true; }
         if (root) {
             blocked++;
-            audit(path, "根页面 finish 被拦截 → moveTaskToBack");
             YecMetrics.get().exitPrevented();
-            try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+            if (isHome(a)) {
+                audit(path, "主页 finish 被拦截 → moveTaskToBack");
+                try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+            } else {
+                // 1.0.41：根但非主页 → 启动主页接管，不推后台、不 finish 最后一个页面
+                rootToHome(a, path);
+            }
             return;
         }
         try {
@@ -113,6 +125,27 @@ public final class YecGuard {
         } catch (Throwable t) {
             blocked++;
             audit(path, "finish 异常已拦截");
+            YecMetrics.get().guarded();
+            try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * 1.0.41：根页面但非主页时的唯一收尾方式 —— 由主页接管任务栈。
+     * 绝不 finish 自己（启动失败时栈就空了）、绝不 moveTaskToBack（体感=退出 App）。
+     */
+    private void rootToHome(Activity a, String path) {
+        audit(path, "根页面非主页 → 主页接管任务栈");
+        try {
+            android.content.Intent i = new android.content.Intent(
+                    a, com.yuegchat.app.activities.HomeActivity.class);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            guardIntent(i, path);
+            a.startActivity(i);
+            intentGuards++;
+        } catch (Throwable t) {
+            AppLog.e("YecGuard.rootToHome", t);
             YecMetrics.get().guarded();
             try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
         }

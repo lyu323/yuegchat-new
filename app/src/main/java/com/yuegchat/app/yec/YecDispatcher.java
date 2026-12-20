@@ -11,7 +11,7 @@ import java.util.Map;
  * YEC 架构 · 帧预算调度器（"流畅高精密"的核心）。
  *
  * 问题：钱包写入 → RefreshBus.emit 一次 + 页面自己 refresh 一次 + onResume 又一次，
- * 同一帧内三次 removeAllViews 重建几十个 View，加上玻璃叠层 invalidate，肉眼就是「一闪一闪」。
+ * 同一帧内三次 removeAllViews 重建几十个 View，加上旧版玻璃叠层 invalidate，肉眼就是「一闪一闪」。
  *
  * 做法：
  *  · 每个 key 只保留最后一个任务（合并风暴），到点统一执行

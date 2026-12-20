@@ -7,7 +7,6 @@ public final class SettingsContract {
     public interface Presenter {
         void cycleTextScale();
         void cycleAccent();
-        void cycleGlass();
         void cycleRadius();
         void toggleAnimation();
         void toggleImmersive();

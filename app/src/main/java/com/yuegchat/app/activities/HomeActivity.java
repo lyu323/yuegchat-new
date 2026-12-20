@@ -314,11 +314,10 @@ public class HomeActivity extends BaseActivity {
         final int purple = 0xFF7C4DFF;
 
         // ---- 发光外框（右侧圆角）+ 右缘霓虹光带 ----
-        // 1.0.33：抽屉曾被全局玻璃叠层覆盖成半透明，背后主页文字透出来、前景文字发灰发虚。
-        // 这里显式跳过叠层，用高不透明度的独立渐变做「实体卡片」，只保留右缘一条霓虹光带。
+        // 1.0.33：抽屉曾被旧版玻璃叠层覆盖成半透明，背后主页文字透出来、前景文字发灰发虚。
+        // 1.0.41 起叠层已彻底删除；这里保留高不透明度的独立渐变实体卡片与右缘霓虹光带。
         LinearLayout frame = new LinearLayout(this);
         frame.setOrientation(LinearLayout.HORIZONTAL);
-        frame.setTag(R.id.glass_tag, Boolean.TRUE);
         GradientDrawable frameBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xFA152A46, 0xFC0D1220, 0xFA191430});
         frameBg.setCornerRadii(new float[]{0, 0, dp(28), dp(28), dp(28), dp(28), 0, 0});
@@ -861,7 +860,7 @@ public class HomeActivity extends BaseActivity {
         updateTabSelection(i);
         // 根因（1.0.31）：旧版每次点 tab 都无条件 refreshFriendsList()/refreshProfile()，
         // 两者内部 removeAllViews() 清空整页再逐条 addView；紧接着 UiEngine 的
-        // OnGlobalLayout 又对全树重扫图标/字号/玻璃叠层 —— 点「联系人」「我的」就闪一下。
+        // 旧版 OnGlobalLayout 会对全树重扫图标/字号/玻璃叠层 —— 点「联系人」「我的」就闪一下。
         // 现在：重复点同一 tab 不重建；切 tab 走 FrameGuard 数据指纹节流，
         // 真正的数据变更仍由 RefreshBus.invalidate 精准放行，不会被吞掉。
         if (same) return;

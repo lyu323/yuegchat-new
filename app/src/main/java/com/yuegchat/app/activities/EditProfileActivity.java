@@ -58,7 +58,7 @@ public class EditProfileActivity extends BaseActivity {
         back.setTextSize(15.0f);
         back.setTextColor(accent);
         back.setPadding(0, UiKit.dp(this, 8), UiKit.dp(this, 20), UiKit.dp(this, 8));
-        back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground()); } });
+        back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { com.yuegchat.app.ui.UiKit.back(EditProfileActivity.this); } });
         UiKit.press(back);
         root.addView(back, new LinearLayout.LayoutParams(-1, -2));
 
@@ -160,7 +160,7 @@ public class EditProfileActivity extends BaseActivity {
         if (ok) {
             setResult(RESULT_OK);
             Toast.makeText(this, "保存成功", 0).show();
-            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+            com.yuegchat.app.ui.UiKit.back(EditProfileActivity.this);
         } else Toast.makeText(this, "保存失败，请重试", 0).show();
     }
 

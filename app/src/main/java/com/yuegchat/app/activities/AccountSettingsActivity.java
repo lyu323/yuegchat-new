@@ -129,7 +129,7 @@ public class AccountSettingsActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
     public /* synthetic */ void m12x80ebcff6(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(AccountSettingsActivity.this);
     }
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */
@@ -230,7 +230,7 @@ public class AccountSettingsActivity extends BaseActivity {
             public void onSuccess() {
             }
         });
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(AccountSettingsActivity.this);
     }
 
     /* renamed from: lambda$showChangeEmail$8$com-yuegchat-app-activities-AccountSettingsActivity, reason: not valid java name */

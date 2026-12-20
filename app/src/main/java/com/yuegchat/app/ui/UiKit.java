@@ -223,8 +223,7 @@ public final class UiKit {
         CYAN = C_00D8C6; CYAN_BRIGHT = C_00E5FF; PURPLE = C_7C4DFF;
         BLUE = (a == 1) ? 0xFFFF9100 : ((a == 3 || a == 9) ? 0xFFFF5252 : 0xFF297BFF);
         try { Icons.clearCache(); } catch (Throwable ignored) {}
-        // 1.0.26：主题/强调色/动效变更后，所有现存玻璃叠层同步换色与重绘
-        try { GlassKit.onThemeChanged(c); } catch (Throwable ignored) {}
+        // 1.0.41：玻璃叠层与动态效果已删除，静态主题只需刷新色板与图标缓存
         com.yuegchat.app.core.RefreshBus.emit(com.yuegchat.app.core.RefreshBus.THEME);
     }
 
@@ -407,7 +406,7 @@ public final class UiKit {
     /** 统一卡片容器：布局由 res/layout/view_card.xml 定义 */
     public static LinearLayout card(Context c) {
         LinearLayout l = (LinearLayout) XmlUi.card(c);
-        // 1.0.27：保留原底色，玻璃层由 UiEngine 全树统一叠加（避免两套规则并存）
+        // 1.0.41：纯静态底色，不再叠加任何玻璃/磨砂/特效层
         l.setBackground(round(CARD_2, Tokens.RADIUS_CARD, c));
         int pad = dp(c, Tokens.SPACE_M);
         l.setPadding(pad, pad, pad, pad);
@@ -508,8 +507,8 @@ public final class UiKit {
 
     /**
      * 统一按压反馈（1.0.35 去闪再修）。
-     * 1.0.33 版改的是 background drawable 的 alpha；但 UiEngine 会随时把背景换成
-     * LayerDrawable（玻璃叠层），一旦在按下期间发生 overlay/reconfigure，saved 恢复的
+     * 1.0.33 版改的是 background drawable 的 alpha；旧版 UiEngine 会把背景换成
+     * LayerDrawable（旧版玻璃叠层），一旦在按下期间发生 overlay/reconfigure，saved 恢复的
      * 就是已被替换的旧 drawable，或把 alpha 残留在整层玻璃上 → 卡片忽明忽暗，
      * 正是「部分功能一闪一闪」的隐藏源。现在只改 View 自身 alpha（不碰 drawable、
      * 不触发 layout），UP/CANCEL 精确回到 1，且不做任何动画。

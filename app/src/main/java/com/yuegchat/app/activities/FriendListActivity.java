@@ -130,7 +130,7 @@ public class FriendListActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$0$com-yuegchat-app-activities-FriendListActivity, reason: not valid java name */
     public /* synthetic */ void m56lambda$onCreate$0$comyuegchatappactivitiesFriendListActivity(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(FriendListActivity.this);
     }
 
     /* renamed from: lambda$onCreate$1$com-yuegchat-app-activities-FriendListActivity, reason: not valid java name */

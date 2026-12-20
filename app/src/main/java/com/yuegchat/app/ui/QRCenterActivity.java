@@ -194,8 +194,7 @@ public class QRCenterActivity extends BaseActivity {
         whiteCard.setGravity(Gravity.CENTER_HORIZONTAL);
         whiteCard.setBackground(UiKit.round(0xFFFFFFFF, 18, this));
         whiteCard.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 18), UiKit.dp(this, 18), UiKit.dp(this, 16));
-        // 关键：二维码白卡不参与玻璃叠层，避免半透明底降低黑白对比度导致扫不出
-        whiteCard.setTag(R.id.glass_tag, Boolean.TRUE);
+        // 1.0.41：玻璃叠层已删除，白卡保持纯白不透明底以确保黑白对比度
 
         LinearLayout idRow = new LinearLayout(this);
         idRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -236,7 +235,6 @@ public class QRCenterActivity extends BaseActivity {
         qrSlot = new LinearLayout(this);
         qrSlot.setOrientation(LinearLayout.VERTICAL);
         qrSlot.setGravity(Gravity.CENTER_HORIZONTAL);
-        qrSlot.setTag(R.id.glass_tag, Boolean.TRUE);
         whiteCard.addView(qrSlot, new LinearLayout.LayoutParams(-1, -2));
 
         TextView tip = UiKit.text(this, "扫二维码，添加我为朋友。", 12, 0xFF8A93A6);

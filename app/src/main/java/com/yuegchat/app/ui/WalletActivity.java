@@ -207,7 +207,7 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         if (tvFilter != null) tvFilter.setText(ws.statsText()
                 + " · 单笔限额 ¥" + WalletStore.yuan(com.yuegchat.app.utils.WalletSecurity.singleLimit(this)));
         // 1.0.34：账单列表差异更新。旧版每次刷新 removeAllViews 再新建几十个 View，
-        // 与玻璃叠层/总线广播叠在一起就是「点一下闪一下」。现在条数不变只改文本。
+        // 与旧版玻璃叠层/总线广播叠在一起就是「点一下闪一下」。现在条数不变只改文本。
         Cursor c = ws.bills(filterKind, 0, 0, 20);
         java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
         SimpleDateFormat f = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());

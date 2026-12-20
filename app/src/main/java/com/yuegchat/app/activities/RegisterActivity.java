@@ -133,7 +133,7 @@ public class RegisterActivity extends BaseActivity {
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-RegisterActivity, reason: not valid java name */
     public /* synthetic */ void m108lambda$onCreate$2$comyuegchatappactivitiesRegisterActivity(View view) {
         com.yuegchat.app.core.Router.start(RegisterActivity.this, new Intent(this, (Class<?>) LoginActivity.class));
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(RegisterActivity.this);
     }
 
     private void sendCode() {
@@ -279,7 +279,7 @@ public class RegisterActivity extends BaseActivity {
     /* renamed from: lambda$doRegister$5$com-yuegchat-app-activities-RegisterActivity, reason: not valid java name */
     public /* synthetic */ void m104lambda$doRegister$5$comyuegchatappactivitiesRegisterActivity(DialogInterface dialogInterface, int i) {
         com.yuegchat.app.core.Router.start(RegisterActivity.this, new Intent(this, (Class<?>) LoginActivity.class));
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(RegisterActivity.this);
     }
 
     private EditText makeInput(String str) {

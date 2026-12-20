@@ -6,7 +6,7 @@ import android.content.Context;
  * YEC 1.0.37 · 运行时门面（评审 P1-5 修复）。
  *
  * 旧版 Yec 一个 final 单例同时承担「加密协议入口」与「UI 帧调度入口」：
- * onTouch 里直接调用 GlassClock，加密域与渲染域混在一起，职责过宽。
+ * onTouch 里曾直接调用玻璃时钟，加密域与渲染域混在一起，职责过宽。
  * 现在拆成两个入口：
  *   YecCrypto  → 安全域（身份 / 近场 / IM / 棘轮，1.0.36 已有）
  *   YecRuntime → 渲染与调度域（总线 / 帧预算 / 生命周期 / 触摸 / 安装 / 可观测）
@@ -139,12 +139,10 @@ public final class YecRuntime {
         return YecGuard.get().isForegroundHost(a);
     }
 
-    /** 触摸事件统一入口：帧调度 + 玻璃时钟（渲染域，与加密域完全隔离） */
+    /** 1.0.41 触摸事件统一入口：只有帧调度（静态主题已无玻璃时钟/动画） */
     public void onTouch(android.view.MotionEvent e) {
         try { YecDispatcher.get().onTouch(e); }
         catch (Throwable t) { guarded("YecRuntime.onTouch.dispatcher", t); }
-        try { com.yuegchat.app.ui.GlassClock.get().onTouch(e); }
-        catch (Throwable t) { guarded("YecRuntime.onTouch.clock", t); }
     }
 
     /** 1.0.37：吞异常必留痕（AppLog + 指标），杜绝「表面正常、实际断链」 */

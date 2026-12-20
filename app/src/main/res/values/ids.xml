@@ -15,7 +15,5 @@
     <item type="id" name="btn_disable"/>
     <item type="id" name="btn_uninstall"/>
     <item type="id" name="open_settings"/>
-    <!-- 1.0.27 全局玻璃叠层标记 -->
-    <item type="id" name="glass_tag"/>
     <item type="id" name="uiengine_tag"/>
 </resources>
