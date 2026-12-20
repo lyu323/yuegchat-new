@@ -22,6 +22,8 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         AppHolder.app = this;
+        // 1.0.54：高版本 Android 兼容/退出原因诊断最早安装（API 30+ 系统退出记录）
+        try { com.yuegchat.app.core.YecPlatformCompat.install(this); } catch (Throwable ignored) {}
         // 1.0.35：YEC 全局运行态最早安装（总线/帧调度/不退出契约）
         try { com.yuegchat.app.yec.Yec.get().install(this); } catch (Throwable ignored) {}
         // 1.0.23：最早装启动守卫（看门狗 / 安全模式判定），后续初始化按「必需 → 可延迟」分级
@@ -54,6 +56,7 @@ public class App extends Application {
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(base);
+        try { com.yuegchat.app.core.YecPlatformCompat.install(this); } catch (Throwable ignored) {}
         try { installCrashHandler(); } catch (Throwable ignored) {}
     }
 
@@ -74,6 +77,8 @@ public class App extends Application {
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
                 try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}
+                // 1.0.54：Android 15+/17 回前台主动再武装主线程守卫
+                try { com.yuegchat.app.core.YecPlatformCompat.onResume(); } catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.UiEngine.resume(a); } catch (Throwable ignored) {}
                 // 1.0.51：任意页面回前台都发上线同步（门面自带节流 + 防重入），
                 // 接收方被滑后台后回来，主动把别人发给自己的消息要回来

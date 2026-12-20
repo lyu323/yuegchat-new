@@ -40,7 +40,7 @@ public class ChatInfoActivity extends BaseActivity {
     private LinearLayout box;
     private ChatStore chat;
     private SharedPreferences pref;
-    private TextView tvYec, tvYu, tvRisk, noteSub;
+    private TextView tvYec, tvYu, tvRisk, noteSub, tvPeerEnv, tvDb;
 
     private static final String P_EXT = "chat_info_ext_";
     private static final String P_BG = "chat_bg_";
@@ -132,6 +132,28 @@ public class ChatInfoActivity extends BaseActivity {
         try { noteSub = (TextView) rowNote.findViewById(com.yuegchat.app.R.id.row_sub); }
         catch (Throwable ignored) {}
 
+        // 1.0.54：设备环境共享（YEC×YU盾）——显示对方环境、root 高危提醒
+        LinearLayout rowShare = UiKit.iconRow(this, "设备环境共享",
+                "把本机 YU盾 结论共享给对方，并查看对方环境", "共享 ›",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        boolean ok = com.yuegchat.app.yec.YecDeviceShare.shareTo(
+                                ChatInfoActivity.this, peer);
+                        UiKit.toast(ChatInfoActivity.this, ok
+                                ? "已共享本机环境结论（对方上线会自动收到）"
+                                : "共享报文生成失败");
+                        refreshStatus();
+                    }
+                });
+        tintRow(rowShare, "share"); box.addView(rowShare);
+        LinearLayout envCard = UiKit.card(this);
+        envCard.setOrientation(LinearLayout.VERTICAL);
+        envCard.addView(cardTitle("对方设备环境", com.yuegchat.app.yec.YecUiContract.CLOUD));
+        tvPeerEnv = cardBody("", com.yuegchat.app.yec.YecUiContract.OK);
+        tvPeerEnv.setMaxLines(6);
+        envCard.addView(tvPeerEnv);
+        box.addView(envCard);
+
         box.addView(UiKit.section(this, "会话开关"));
 
         // ③ 开关组（微信「消息免打扰/置顶/提醒」+ QQ「特别关心/隐藏会话/自动下载」）
@@ -197,6 +219,27 @@ public class ChatInfoActivity extends BaseActivity {
         yuCard.addView(tvYu);
         yuCard.addView(expandToggle(yuCard, tvYu));
         box.addView(yuCard);
+
+        // 1.0.54：本地 SQL 与其它本地库纳入 YEC×YU盾 校验（root 篡改可见）
+        final LinearLayout dbCard = UiKit.card(this);
+        dbCard.setOrientation(LinearLayout.VERTICAL);
+        dbCard.addView(cardTitle("本地数据库校验（YEC × YU盾）",
+                com.yuegchat.app.yec.YecUiContract.MEDIA));
+        tvDb = cardBody("", com.yuegchat.app.yec.YecUiContract.OK);
+        tvDb.setMaxLines(4);
+        dbCard.addView(tvDb);
+        TextView rebase = UiKit.text(this, "重新建立校验基线 ›", 10,
+                com.yuegchat.app.yec.YecUiContract.BACK);
+        rebase.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        rebase.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                com.yuegchat.app.yec.YecDbGuard.rebaselineByUser(ChatInfoActivity.this);
+                UiKit.toast(ChatInfoActivity.this, "已重建本机库校验基线");
+                refreshStatus();
+            }
+        });
+        dbCard.addView(rebase);
+        box.addView(dbCard);
 
         final LinearLayout contractCard = UiKit.card(this);
         contractCard.setOrientation(LinearLayout.VERTICAL);
@@ -298,6 +341,8 @@ public class ChatInfoActivity extends BaseActivity {
             if (tvRisk != null) {
                 tvRisk.setText(com.yuegchat.app.yec.YecUiContract.status()
                         + "\n" + com.yuegchat.app.voip.VoipManager.get().modeStatus()
+                        + "\n" + com.yuegchat.app.voip.VoipVideoEngine.statusOf()
+                        + "\n" + com.yuegchat.app.core.YecPlatformCompat.status()
                         + (y.abnormal()
                             ? "\n" + (y.rooted()
                                 ? "高危环境 root：通话/转账建议在可信设备上进行"
@@ -307,6 +352,20 @@ public class ChatInfoActivity extends BaseActivity {
                         : com.yuegchat.app.yec.YecUiContract.OK);
             }
         } catch (Throwable t) { if (tvYu != null) tvYu.setText("YU盾 · 状态不可读"); }
+        // 1.0.54：对端环境 + 本地库校验结论实时刷新
+        if (tvPeerEnv != null) try {
+            String sum = com.yuegchat.app.yec.YecDeviceShare.summary(this, peer);
+            tvPeerEnv.setText(sum);
+            tvPeerEnv.setTextColor(com.yuegchat.app.yec.YecDeviceShare.color(this, peer));
+        } catch (Throwable ignored) {}
+        if (tvDb != null) try {
+            com.yuegchat.app.yec.YecDbGuard.verify(this);
+            tvDb.setText(com.yuegchat.app.yec.YecDbGuard.verdict(this)
+                    + "\n" + com.yuegchat.app.yec.YecDbGuard.status());
+            tvDb.setTextColor(com.yuegchat.app.yec.YecDbGuard.violated(this)
+                    ? com.yuegchat.app.yec.YecUiContract.FAIL
+                    : com.yuegchat.app.yec.YecUiContract.OK);
+        } catch (Throwable ignored) {}
     }
 
     /** 1.0.52：行右侧值染色，让不同功能一眼可分（页内统一走 YEC UI 契约） */

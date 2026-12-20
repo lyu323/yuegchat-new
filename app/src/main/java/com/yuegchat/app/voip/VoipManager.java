@@ -36,6 +36,12 @@ public final class VoipManager {
     private Listener listener;
     private Runnable timeout, ticker;
     private final VoipAudioEngine audio = new VoipAudioEngine();
+    /** 1.0.54：视频面与音频面并列，独立端口/独立密钥域/独立启停 */
+    private final VoipVideoEngine video = new VoipVideoEngine();
+    private android.view.SurfaceHolder videoHolder;
+    private VoipVideoEngine.FrameListener videoListener;
+    private String videoPeerIp = "";
+    private int videoPeerPort = VoipSignaling.VIDEO_PORT;
 
     private VoipManager() {}
 
@@ -184,6 +190,9 @@ public final class VoipManager {
     private synchronized void end(Context c, boolean sendHangup) {
         cancelTimeout(); cancelTicker();
         try { audio.stop(); } catch (Throwable ignored) {}
+        try { video.stop(); } catch (Throwable ignored) {}
+        videoPeerIp = ""; videoPeerPort = VoipSignaling.VIDEO_PORT;
+        videoHolder = null; videoListener = null;
         state = IDLE; callId = ""; remoteAddr = ""; voipKey = ""; videoCall = false;
         audioDiag = "未启动";
         activeAt = 0L;
@@ -259,8 +268,14 @@ public final class VoipManager {
         }
         try {
             audio.start(c, key, ip, port);
+            videoPeerIp = ip;
+            try { videoPeerPort = Integer.parseInt(VoipSignaling.splitExtra(addr)[4]); }
+            catch (Throwable ignored) { videoPeerPort = VoipSignaling.VIDEO_PORT; }
+            // 1.0.54：视频通话接通后立即挂上加密视频收发面（若画面区已就绪）
+            if (videoCall) startVideo(c, key);
             setAudioDiag("密钥 " + (fallback ? "会话密钥兜底" : "X25519 协商")
-                    + " · 对端 " + ip + ":" + port + " · " + audio.status());
+                    + " · 对端 " + ip + ":" + port + " · " + audio.status()
+                    + (videoCall ? "\n" + video.status() : ""));
         } catch (Throwable t) {
             try { audio.stop(); } catch (Throwable ignored) {}
             setAudioDiag("启动失败 " + t.getClass().getSimpleName() + " · " + audio.status());
@@ -277,8 +292,40 @@ public final class VoipManager {
             if (state != ACTIVE || audio.isRunning()) return;
         }
         startAudio(app, remoteAddr);
+        if (videoCall && !video.isRunning()) try { attachVideo(videoHolder, videoListener); }
+        catch (Throwable ignored) {}
         fire();
     }
+
+    /** 1.0.54：通话页把画面区（本机小窗 Surface + 对端帧回调）交给视频面 */
+    public synchronized void attachVideo(android.view.SurfaceHolder h,
+                                         VoipVideoEngine.FrameListener l) {
+        if (h != null) videoHolder = h;
+        if (l != null) videoListener = l;
+        if (!videoCall) return;
+        Context app = com.yuegchat.app.App.app();
+        if (app == null) return;
+        if (!video.isRunning()) {
+            // 来电未接听：只开本机预览，不启网络、不发明文帧
+            try { video.start(app, "", "", VoipSignaling.VIDEO_PORT, videoHolder, videoListener); }
+            catch (Throwable t) { com.yuegchat.app.core.AppLog.e("VoipManager.videoPreview", t); }
+        } else video.attachPreview(videoHolder);
+        if (state == ACTIVE) try {
+            String key = voipKey.isEmpty() ? SecureSession.key(app, peer) : voipKey;
+            startVideo(app, key);
+        } catch (Throwable ignored) {}
+    }
+
+    private void startVideo(Context c, String key) {
+        if (!videoCall || videoPeerIp.isEmpty() || key == null || key.isEmpty()) return;
+        try { video.attachNetwork(key, videoPeerIp, videoPeerPort); }
+        catch (Throwable t) {
+            com.yuegchat.app.core.AppLog.e("VoipManager.startVideo", t);
+            setAudioDiag(audioDiag + " · 视频面启动失败 " + t.getClass().getSimpleName());
+        }
+    }
+
+    public VoipVideoEngine video() { return video; }
 
     private void armTimeout(final Context c) {
         cancelTimeout();
@@ -335,7 +382,8 @@ public final class VoipManager {
     /** 1.0.53：通话形态可观测，自检/YU盾 报告/自检页统一读这里 */
     public String modeStatus() {
         return "YEC VoIP · " + (isVideoCall() ? "视频(V)" : "语音(A)")
-                + " 形态随 INVITE/ACCEPT 交换 · 音频 AES-256-GCM 逐帧认证";
+                + " 形态随 INVITE/ACCEPT 交换 · 音频/视频各自 AES-256-GCM 逐帧认证"
+                + " · " + VoipVideoEngine.statusOf();
     }
 
     private void openUi(Context c) {

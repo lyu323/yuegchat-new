@@ -314,6 +314,8 @@ public final class TransportHub {
                     com.yuegchat.app.yec.YecChatCard.PREFIX)) {
                 String sum = com.yuegchat.app.yec.YecChatCard.summary(text);
                 shown = sum.isEmpty() ? "[卡片消息]" : sum;
+            } else if (text != null && text.startsWith("YECD1:")) {
+                shown = "[设备环境共享]";
             } else if (text != null && (text.startsWith("YUEGPAY2:")
                     || text.startsWith("YUEGPAY:") || text.startsWith("YEC1PAY:"))) {
                 shown = "[收款码]";
@@ -334,7 +336,8 @@ public final class TransportHub {
                 || t.startsWith("YECFR1:")
                 || t.startsWith("YECTR1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
                 || t.startsWith("YECF1:") || t.startsWith("YUEGVOIP1:")
-                || t.startsWith("YEC1I:") || t.startsWith("YEC1N:");
+                || t.startsWith("YEC1I:") || t.startsWith("YEC1N:")
+                || t.startsWith("YECD1:");
     }
 
     /** 自检用：控制报文只读判据 */

@@ -50,6 +50,8 @@ public final class YecUiContract {
         if ("notify".equals(action)) return NOTICE;
         if ("location".equals(action) || "card".equals(action)) return MEDIA;
         if ("forward".equals(action) || "favorite".equals(action)) return CLOUD;
+        if ("share".equals(action) || "risk".equals(action) || "emoji".equals(action))
+            return VIDEO;
         return BACK;
     }
 
@@ -68,7 +70,7 @@ public final class YecUiContract {
     }
 
     public static String status() {
-        return "YEC UI 契约 · 动作色 9 类 · 异常红与 YU盾 同源 · 累计分发 "
+        return "YEC UI 契约 · 动作色 12 类 · 异常红与 YU盾 同源 · 累计分发 "
                 + actions + " 次 / 最近 " + lastAction
                 + " · " + Yec.VERSION + " / "
                 + com.yuegchat.app.yushield.YuShield.VERSION;
@@ -80,7 +82,9 @@ public final class YecUiContract {
                 && colorOf("more") == MORE && colorOf("attach") == ATTACH
                 && colorOf("back") == BACK && colorOf("cloud") == CLOUD
                 && failColor() == FAIL && okColor() == OK
+                && colorOf("share") == VIDEO && colorOf("location") == MEDIA
+                && colorOf("forward") == CLOUD && colorOf("card") == MEDIA
                 && (tintOf("voice") & 0x00FFFFFF) == (VOICE & 0x00FFFFFF)
-                && status().contains("YEC UI 契约");
+                && status().contains("动作色 12 类");
     }
 }

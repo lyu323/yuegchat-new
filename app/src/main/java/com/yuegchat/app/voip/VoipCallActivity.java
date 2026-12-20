@@ -30,6 +30,12 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     private VoipVideoPreview preview;
     private String peer = "";
     private boolean autoFinishing = false, video = false, diagExpanded = false;
+    /** 1.0.54：对端解密帧 → 画面区（引擎已 post 主线程） */
+    private final VoipVideoEngine.FrameListener frameListener = new VoipVideoEngine.FrameListener() {
+        @Override public void onFrame(android.graphics.Bitmap b) {
+            if (preview != null) try { preview.onRemoteFrame(b); } catch (Throwable ignored) {}
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -61,6 +67,16 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
             vp.bottomMargin = UiKit.dp(this, 14);
             box.addView(preview.view(), vp);
+            // 1.0.54：Surface 就绪即把画面区交给视频面；来电先本机预览，接通自动挂网络
+            try {
+                preview.holder().addCallback(new android.view.SurfaceHolder.Callback() {
+                    @Override public void surfaceCreated(android.view.SurfaceHolder h) {
+                        ensureCameraThenPreview();
+                    }
+                    @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int hh) {}
+                    @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {}
+                });
+            } catch (Throwable ignored) {}
             videoRow = new LinearLayout(this);
             videoRow.setOrientation(LinearLayout.HORIZONTAL);
             videoRow.addView(smallBtn("切换摄像头", com.yuegchat.app.yec.YecUiContract.VIDEO,
@@ -75,8 +91,16 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                     new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (preview == null) return;
-                    if (preview.isOn()) { preview.stop(); preview.setHint("画面已关闭 · 加密音频通话继续"); }
-                    else ensureCameraThenPreview();
+                    VoipVideoEngine ve = VoipManager.get().video();
+                    if (ve.isEnabled()) {
+                        ve.setEnabled(false);
+                        preview.setLocalVisible(false);
+                        preview.setHint("本机画面已关闭 · 加密音频与对端画面继续");
+                    } else {
+                        ve.setEnabled(true);
+                        preview.setLocalVisible(true);
+                        ensureCameraThenPreview();
+                    }
                 }
             }), half());
             box.addView(videoRow);
@@ -183,7 +207,7 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
 
         mgr.setListener(this);
         render(mgr.state(), mgr.info());
-        if (video) ensureCameraThenPreview();
+        if (video && mgr.state() == VoipManager.ACTIVE) ensureCameraThenPreview();
         // 1.0.46：主叫端此前从不申请麦克风权限（只有被叫点「接听」时才申请），
         // 通话接通后 AudioRecord 静默返回负值 → 双方都没有声音。现在进页即申请。
         ensureAudioPermission();
@@ -261,14 +285,20 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     }
 
     private void ensureCameraThenPreview() {
-        if (preview == null) return;
+        if (preview == null || !video) return;
         if (android.os.Build.VERSION.SDK_INT >= 23
                 && checkSelfPermission(Manifest.permission.CAMERA)
                         != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
             return;
         }
-        if (!preview.start()) UiKit.toast(this, "摄像头不可用，加密音频通话不受影响");
+        try {
+            VoipManager.get().attachVideo(preview.holder(), frameListener);
+            VoipVideoEngine ve = VoipManager.get().video();
+            if (!ve.isRunning()) preview.setHint("摄像头不可用 · 加密音频通话不受影响");
+            else if (VoipManager.get().state() == VoipManager.ACTIVE)
+                preview.setHint("画面已接通 · " + ve.status());
+        } catch (Throwable t) { preview.setHint("视频面未就绪 · 加密音频通话正常"); }
     }
 
     /** 一行摘要 / 展开全文，避免诊断文本把通话页刷成一大坨 */
@@ -277,10 +307,11 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         try {
             String d = VoipManager.get().audioDiag();
             String st = VoipManager.get().audio().status();
-            if (diagExpanded) audioText.setText("音频诊断（点击收起）：\n" + d + "\n" + st);
+            String vd = video ? "\n" + VoipManager.get().video().status() : "";
+            if (diagExpanded) audioText.setText("音视频诊断（点击收起）：\n" + d + "\n" + st + vd);
             else {
                 String brief = st.length() > 46 ? st.substring(0, 46) + "…" : st;
-                audioText.setText("音频诊断：" + brief + " · 点击展开");
+                audioText.setText("音视频诊断：" + brief + " · 点击展开");
             }
         } catch (Throwable ignored) {}
     }
@@ -324,6 +355,9 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         incomingRow.setVisibility(incoming ? View.VISIBLE : View.GONE);
         activeRow.setVisibility(incoming ? View.GONE : View.VISIBLE);
         stateText.setText(info == null ? "" : info);
+        if (state == VoipManager.ACTIVE && video && preview != null) try {
+            ensureCameraThenPreview();
+        } catch (Throwable ignored) {}
         renderDiag();
         stateText.setTextColor(state == VoipManager.ACTIVE
                 ? (video ? com.yuegchat.app.yec.YecUiContract.VIDEO
@@ -370,7 +404,8 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                 }});
     }
     @Override protected void onDestroy() {
-        if (preview != null) try { preview.stop(); } catch (Throwable ignored) {}
+        if (video) try { VoipManager.get().video().setEnabled(false); }
+        catch (Throwable ignored) {}
         VoipManager.get().setListener(null); super.onDestroy();
     }
 

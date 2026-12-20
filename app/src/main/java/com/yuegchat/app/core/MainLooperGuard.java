@@ -67,7 +67,13 @@ public final class MainLooperGuard {
         try {
             new Handler(Looper.getMainLooper()).post(new Runnable() {
                 @Override public void run() {
+                    // 1.0.54：Android 15+/16/17 上若 Looper 语义收紧导致嵌套 loop() 立即抛错，
+                    // 旧版 while(true) 会变成忙等刷日志，表现为「卡死/莫名退出」。
+                    // 连续 4 次 200ms 内快速失败即退役，交给 rearm()/resumeLoop() 按节奏恢复。
+                    int fast = 0;
+                    long window = android.os.SystemClock.elapsedRealtime();
                     while (true) {
+                        long t0 = android.os.SystemClock.elapsedRealtime();
                         try {
                             Looper.loop();   // 阻塞消费主线程消息队列（嵌套于 framework 的 loop 之内）
                             // loop 正常返回只可能是队列已 quit：记录并退出内层循环，
@@ -81,6 +87,14 @@ public final class MainLooperGuard {
                             return;
                         } catch (Throwable t) {
                             handle(appCtx, t);
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - window > 200L) { window = now; fast = 0; }
+                            if (now - t0 < 20L && ++fast >= 4) {
+                                try { AppLog.e("MainLooperGuard", new IllegalStateException(
+                                        "嵌套 Looper 连续快速失败，守卫本轮退役")); }
+                                catch (Throwable ignored) {}
+                                return;
+                            }
                         }
                     }
                 }
@@ -99,12 +113,21 @@ public final class MainLooperGuard {
     public static void resumeLoop() {
         if (!installed || quitting) return;
         try {
+            int fast = 0;
+            long window = android.os.SystemClock.elapsedRealtime();
             while (true) {
+                long t0 = android.os.SystemClock.elapsedRealtime();
                 try {
                     Looper.loop();
                     forceRearm();
                     return;
-                } catch (Throwable t) { handle(appCtx, t); }
+                } catch (Throwable t) {
+                    handle(appCtx, t);
+                    // 1.0.54：同样防止高版本 Looper 语义变化造成忙等
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - window > 200L) { window = now; fast = 0; }
+                    if (now - t0 < 20L && ++fast >= 4) return;
+                }
             }
         } catch (Throwable ignored) {}
     }

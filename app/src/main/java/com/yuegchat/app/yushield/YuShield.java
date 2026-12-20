@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.53";
+    public static final String VERSION = "YUS/1.0.54";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -143,6 +143,41 @@ public final class YuShield {
                         + " · " + com.yuegchat.app.voip.VoipManager.get().modeStatus(),
                         YuShieldPolicy.W_BACKEND, false));
             } catch (Throwable ignored) {}
+            // 1.0.54：对端环境共享 / 本地库校验 / 视频面 / 高版本兼容 写进同一份报告
+            try {
+                int risky = com.yuegchat.app.yec.YecDeviceShare.riskyCount(c);
+                out.add(new YuShieldReport.Item("对端设备环境共享联动",
+                        com.yuegchat.app.yec.YecDeviceShare.status()
+                        + " · 已知对端 " + com.yuegchat.app.yec.YecDeviceShare.knownCount(c)
+                        + " / 风险对端 " + risky
+                        + (risky > 0 ? " · 建议聊天注意，root 端高危提醒" : ""),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
+            try {
+                out.add(new YuShieldReport.Item("本地库完整性校验联动",
+                        com.yuegchat.app.yec.YecDbGuard.status()
+                        + " · 结论 " + com.yuegchat.app.yec.YecDbGuard.verdict(c)
+                        + " · 累计异常 " + com.yuegchat.app.yec.YecDbGuard.violationCount(c) + " 次",
+                        YuShieldPolicy.W_BACKEND,
+                        com.yuegchat.app.yec.YecDbGuard.violated(c)));
+                if (com.yuegchat.app.yec.YecDbGuard.violated(c)) {
+                    out.add(new YuShieldReport.Item("本地 SQL 数据库校验不符",
+                            com.yuegchat.app.yec.YecDbGuard.verdict(c)
+                            + "（可能是外部篡改或本机写入未登记，可在聊天信息页重建基线）",
+                            YuShieldPolicy.W_NOTICE, false));
+                }
+            } catch (Throwable ignored) {}
+            try {
+                out.add(new YuShieldReport.Item("加密视频面联动",
+                        com.yuegchat.app.voip.VoipVideoEngine.statusOf()
+                        + " · 当前 " + com.yuegchat.app.voip.VoipManager.get().video().status(),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
+            try {
+                out.add(new YuShieldReport.Item("高版本平台兼容联动",
+                        com.yuegchat.app.core.YecPlatformCompat.status(),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
             // 1.0.52：UI 契约（分色/动作分发）也是两系统在界面层的结合点，写进同一份报告
             try {
                 out.add(new YuShieldReport.Item("YEC UI 契约联动",
@@ -221,7 +256,7 @@ public final class YuShield {
     }
 
     /**
-     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.53"，org.json 会把 '/' 写成 "\/"，
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.54"，org.json 会把 '/' 写成 "\/"，
      * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
      * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
      * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，

@@ -32,12 +32,29 @@ public final class YecStore {
     public void commit(String topic) {
         YecBus.get().commit(topic, YecDispatcher.NORMAL);
         try { com.yuegchat.app.arch.ArchBus.get().emit("yec:" + topic); } catch (Throwable ignored) {}
+        rebaselineAsync();
     }
 
-    public void commitCritical(String topic) { YecBus.get().commit(topic, YecDispatcher.CRITICAL); }
+    public void commitCritical(String topic) {
+        YecBus.get().commit(topic, YecDispatcher.CRITICAL);
+        rebaselineAsync();
+    }
 
     /** 只推进 YEC 版本号（供 RefreshBus 兼容层桥接，不再重复触发 ArchBus） */
-    public void commitQuiet(String topic) { YecBus.get().commit(topic, YecDispatcher.NORMAL); }
+    public void commitQuiet(String topic) {
+        YecBus.get().commit(topic, YecDispatcher.NORMAL);
+        rebaselineAsync();
+    }
+
+    /** 1.0.54：所有经 YEC 版本总线的合法写入，异步进入本地库校验的新一轮基线 */
+    private void rebaselineAsync() {
+        try { com.yuegchat.app.core.AppExecutors.io(new Runnable() {
+            @Override public void run() {
+                try { YecDbGuard.rebaseline(com.yuegchat.app.App.app(), "YecStore 写入"); }
+                catch (Throwable ignored) {}
+            }
+        }); } catch (Throwable ignored) {}
+    }
 
     /** RefreshBus 旧类型 → YEC topic，令全工程所有写入自动进入 YEC 版本号流水线 */
     public static String topicOf(int refreshType) {

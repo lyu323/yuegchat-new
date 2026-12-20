@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.53-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.54-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -382,6 +382,31 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-154-video", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.voip.VoipVideoEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipSignaling.selfTest();
+            check("加密视频面（对端大画面/本机小窗）", ok,
+                    com.yuegchat.app.voip.VoipVideoEngine.statusOf()
+                    + " · 当前 " + com.yuegchat.app.voip.VoipManager.get().video().status());
+        }});
+        safe("yec-154-share", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecDeviceShare.selfTest();
+            check("对端设备环境共享与 root 高危提醒", ok,
+                    com.yuegchat.app.yec.YecDeviceShare.status()
+                    + " · 已知对端 " + com.yuegchat.app.yec.YecDeviceShare.knownCount(SelfCheckActivity.this));
+        }});
+        safe("yec-154-dbguard", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecDbGuard.selfTest();
+            com.yuegchat.app.yec.YecDbGuard.verify(SelfCheckActivity.this);
+            check("本地 SQL 与其它本地库完整性校验", ok,
+                    com.yuegchat.app.yec.YecDbGuard.verdict(SelfCheckActivity.this)
+                    + " · " + com.yuegchat.app.yec.YecDbGuard.status());
+        }});
+        safe("yec-154-platform", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.core.YecPlatformCompat.selfTest();
+            check("Android 15+/17 平台兼容与退出原因诊断", ok,
+                    com.yuegchat.app.core.YecPlatformCompat.status());
         }});
         safe("yec-153-displayname", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yec.YecDisplayName.selfTest(

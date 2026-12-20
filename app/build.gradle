@@ -6,8 +6,8 @@ android {
         applicationId 'com.yuegchat.app'
         minSdk 21
         targetSdk 30
-        versionCode 53
-        versionName '1.0.53-ui'
+        versionCode 54
+        versionName '1.0.54-ui'
     }
     signingConfigs {
         release {
@@ -23,6 +23,9 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     lint { abortOnError false; checkReleaseBuilds false }
+    // 1.0.54：native lib 以压缩形式入包并在安装时解出，规避 16KB 页设备
+    // 对 APK 内未压缩 .so 的对齐要求（与 Rust 侧 16KB ELF 对齐双保险）
+    packagingOptions { jniLibs { useLegacyPackaging true } }
 }
 dependencies {
     implementation 'com.google.zxing:core:3.5.3'

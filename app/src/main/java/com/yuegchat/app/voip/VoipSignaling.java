@@ -20,6 +20,8 @@ public final class VoipSignaling {
     public static final String PREFIX = "YUEGVOIP1:";
     // 1.0.45：改用独立 UDP 端口，不再与 LocalNetworkServer.HTTP_PORT(47832) 同号
     public static final int AUDIO_PORT = 47836;
+    /** 1.0.54：视频帧走独立 UDP 端口，不与音频(47836)/HTTP(47832) 冲突 */
+    public static final int VIDEO_PORT = 47837;
     public static final long RING_TIMEOUT_MS = 30000L;
 
     public static final String INVITE = "INVITE", RINGING = "RINGING", ACCEPT = "ACCEPT",
@@ -46,19 +48,26 @@ public final class VoipSignaling {
 
     /** 1.0.53：;A=语音 / ;V=视频，随 INVITE / ACCEPT 一起交换，两端形态一致 */
     public static String extraOf(String host, int port, String pubHex, String mode) {
-        return (host == null ? "" : host) + ":" + port + ";" + (pubHex == null ? "" : pubHex)
-                + ";" + ("V".equals(mode) ? "V" : "A");
+        return extraOf(host, port, pubHex, mode, VIDEO_PORT);
     }
 
-    /** 返回 [ip, port, pubHex, mode]，任何字段异常都不抛异常；旧 3 段码默认语音 */
+    /** 1.0.54：第 5 段带视频 UDP 端口，双方可用不同端口而不冲突 */
+    public static String extraOf(String host, int port, String pubHex, String mode, int videoPort) {
+        return (host == null ? "" : host) + ":" + port + ";" + (pubHex == null ? "" : pubHex)
+                + ";" + ("V".equals(mode) ? "V" : "A")
+                + ";" + (videoPort > 0 ? videoPort : VIDEO_PORT);
+    }
+
+    /** 返回 [ip, port, pubHex, mode, videoPort]；任何字段异常都不抛异常，旧码全兼容 */
     public static String[] splitExtra(String extra) {
-        String[] out = {"", "", "", "A"};
+        String[] out = {"", "", "", "A", String.valueOf(VIDEO_PORT)};
         if (extra == null || extra.isEmpty()) return out;
         try {
             String[] parts = extra.split(";", -1);
             String addr = parts[0];
             if (parts.length > 1) out[2] = parts[1];
             if (parts.length > 2 && "V".equals(parts[2])) out[3] = "V";
+            if (parts.length > 3 && !parts[3].isEmpty()) out[4] = parts[3];
             int k = addr.lastIndexOf(':');
             if (k > 0) { out[0] = addr.substring(0, k); out[1] = addr.substring(k + 1); }
             else out[0] = addr;
@@ -66,12 +75,16 @@ public final class VoipSignaling {
         return out;
     }
 
-    /** 自检用纯判据：形态往返 + 旧码兼容 */
+    /** 自检用纯判据：形态/端口往返 + 旧 3/4 段码兼容 */
     public static boolean selfTest() {
         String[] v = splitExtra(extraOf("192.168.1.9", AUDIO_PORT, "abcd", "V"));
         String[] a = splitExtra(extraOf("192.168.1.9", AUDIO_PORT, "abcd"));
-        String[] old = splitExtra("192.168.1.9:47836;abcd");
-        return "V".equals(v[3]) && "A".equals(a[3]) && "A".equals(old[3])
+        String[] old3 = splitExtra("192.168.1.9:47836;abcd");
+        String[] old4 = splitExtra("192.168.1.9:47836;abcd;A");
+        return "V".equals(v[3]) && "A".equals(a[3]) && "A".equals(old3[3])
+                && "A".equals(old4[3])
+                && String.valueOf(VIDEO_PORT).equals(v[4])
+                && String.valueOf(VIDEO_PORT).equals(old3[4])
                 && "192.168.1.9".equals(v[0]) && "47836".equals(v[1])
                 && "abcd".equals(v[2]);
     }

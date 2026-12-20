@@ -159,6 +159,12 @@ public final class DataHub {
             } catch (Throwable ignored) {}
             return;
         }
+        // 1.0.54：对端设备环境共享（YEC×YU盾）→ 只更新本地结论，绝不落聊天气泡
+        if (text.startsWith(com.yuegchat.app.yec.YecDeviceShare.PREFIX)) {
+            try { com.yuegchat.app.yec.YecDeviceShare.apply(ctx, from, text); }
+            catch (Throwable ignored) {}
+            return;
+        }
         // 1.0.50：好友请求（含离线补投）→ 双向建立好友关系，不落聊天气泡
         if (text.startsWith("YECFR1:")) {
             try {
@@ -233,6 +239,8 @@ public final class DataHub {
                         com.yuegchat.app.yec.YecProfileCard.request());
             }
             com.yuegchat.app.yec.YecProfileCard.answerTo(ctx, from);
+            // 1.0.54：收到普通消息顺带回共享本机环境结论（10 分钟节流）
+            com.yuegchat.app.yec.YecDeviceShare.syncTo(ctx, from);
         } catch (Throwable ignored) {}
         if (text.startsWith("YUEGVOIP1:")) return;   // 呼叫信令由 TransportHub 直接交给 VoipManager
         try {

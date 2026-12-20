@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.53";
+    public static final String VERSION = "YEC/1.0.54";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -589,7 +589,36 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && YecDisplayName.status().contains(
                             com.yuegchat.app.yushield.YuShield.VERSION)
-                    && Yec.VERSION.equals("YEC/1.0.53");
+                    && Yec.VERSION.equals("YEC/1.0.54");
+        }});
+        ok(r, "1.0.54 加密视频面与形态分离", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.voip.VoipVideoEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipSignaling.selfTest()
+                    && com.yuegchat.app.voip.VoipSignaling.VIDEO_PORT
+                            != com.yuegchat.app.voip.VoipSignaling.AUDIO_PORT
+                    && com.yuegchat.app.voip.VoipManager.get().modeStatus().contains("视频面")
+                    && com.yuegchat.app.yec.YecChatCard.selfTest();
+        }});
+        ok(r, "1.0.54 对端设备环境共享与高危提醒", new Check() { @Override public boolean run() {
+            return YecDeviceShare.selfTest()
+                    && YecDeviceShare.status().contains("root 高危提醒")
+                    && com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH)
+                            == com.yuegchat.app.yec.YecUiContract.FAIL
+                    && com.yuegchat.app.utils.MessageCodec.controlPlaceholder(
+                            "YECD1:Pabc").equals("[设备环境共享]");
+        }});
+        ok(r, "1.0.54 本地库完整性校验与双锚", new Check() { @Override public boolean run() {
+            return YecDbGuard.selfTest()
+                    && YecDbGuard.status().contains("Keystore 主密钥")
+                    && YecRuntime.get().ready()
+                    && com.yuegchat.app.yushield.YuShield.selfTest();
+        }});
+        ok(r, "1.0.54 高版本平台兼容与退出诊断", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.core.YecPlatformCompat.selfTest()
+                    && com.yuegchat.app.core.YecPlatformCompat.soAligned()
+                    && com.yuegchat.app.core.YecPlatformCompat.status().contains("上次退出")
+                    && Yec.VERSION.equals("YEC/1.0.54");
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()
