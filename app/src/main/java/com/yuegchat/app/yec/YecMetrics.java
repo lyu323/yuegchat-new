@@ -1,23 +1,65 @@
 package com.yuegchat.app.yec;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 /** YEC 架构 · 可观测指标（自检页与诊断展示） */
 public final class YecMetrics {
     private static final YecMetrics I = new YecMetrics();
     public static YecMetrics get() { return I; }
     private volatile long events = 0, isolated = 0, guarded = 0, exitsPrevented = 0,
-            installFailures = 0, silentCatches = 0;
+            installFailures = 0, silentCatches = 0, productionChecks = 0, productionFailures = 0;
+    private volatile SharedPreferences sp;
+    /** 1.0.40：本次安装失败计数，与持久化的历史累计分开 */
+    private volatile long installFailuresThisRun = 0;
     private YecMetrics() {}
+
+    /** 1.0.40：关键失败指标持久化，App 重启不再全部丢失（分析文档工程质量第 3 条） */
+    public void init(Context c) {
+        if (c == null) return;
+        try {
+            SharedPreferences p = c.getApplicationContext()
+                    .getSharedPreferences("yec_metrics_v1", Context.MODE_PRIVATE);
+            sp = p;
+            installFailures = p.getLong("installFailures", 0L);
+            silentCatches = p.getLong("silentCatches", 0L);
+            productionFailures = p.getLong("productionFailures", 0L);
+        } catch (Throwable ignored) {}
+    }
+
+    private void flush() {
+        SharedPreferences p = sp;
+        if (p == null) return;
+        try { p.edit().putLong("installFailures", installFailures)
+                .putLong("silentCatches", silentCatches)
+                .putLong("productionFailures", productionFailures)
+                .putLong("lastIsolated", isolated).apply(); }
+        catch (Throwable ignored) {}
+    }
+
+    /** 生产环境轻量自检结论（后台线程调用，不阻塞主线程） */
+    public void productionResult(boolean ok) {
+        productionChecks++;
+        if (!ok) { productionFailures++; flush(); }
+    }
+    public long productionChecks() { return productionChecks; }
+    public long productionFailures() { return productionFailures; }
+    public String persisted() { return sp == null ? "内存模式" : "已持久化"; }
     public void event() { events++; }
     public void isolated() { isolated++; }
     public void guarded() { guarded++; }
     public void exitPrevented() { exitsPrevented++; }
     /** 1.0.37：安装期组件失败 / 被吞掉的异常，一律留计数，不再静默 */
-    public void installFailure() { installFailures++; }
+    public void installFailure() { installFailures++; installFailuresThisRun++; flush(); }
+    public void resetRun() { installFailuresThisRun = 0; }
+    public long installFailuresThisRun() { return installFailuresThisRun; }
     public void silentCatch() { silentCatches++; }
     public String summary() {
         return "事件 " + events + " · 异常隔离 " + isolated + " · 守卫拦截 " + guarded
                 + " · 阻止意外退出 " + exitsPrevented
-                + " · 安装失败 " + installFailures + " · 静默兜底 " + silentCatches;
+                + " · 安装失败 " + installFailures + " · 静默兜底 " + silentCatches
+                + " · 生产自检 " + productionChecks + " / 失败 " + productionFailures
+                + " · " + persisted();
     }
     public long events() { return events; }
     public long exitsPrevented() { return exitsPrevented; }

@@ -28,6 +28,12 @@ public final class YecBus {
         boolean onYecEvent(String topic, long version);
     }
 
+    /**
+     * 1.0.40：非 Activity 宿主（Fragment / ViewModel / 普通对象）的可选生命周期契约。
+     * 实现后，销毁时自动从总线摘除，避免野对象回调（分析文档高优先级第 4 条）。
+     */
+    public interface Host { boolean yecAlive(); }
+
     private static final class Entry {
         final WeakReference<Object> host;
         final Subscriber sub;
@@ -98,17 +104,49 @@ public final class YecBus {
             if (l == null || l.isEmpty()) return;
             copy = new ArrayList<Entry>(l);
         }
+        java.util.List<Entry> dead = null;
         for (Entry e : copy) {
             Object h = e.host.get();
-            if (h == null) continue;
+            if (h == null) { if (dead == null) dead = new java.util.ArrayList<Entry>(); dead.add(e); continue; }
             if (h instanceof android.app.Activity) {
                 android.app.Activity a = (android.app.Activity) h;
                 if (a.isFinishing() || a.isDestroyed()) continue;
                 if (!Yec.get().isForegroundHost(a)) continue;   // 后台页不派发
+            } else if (h instanceof Host) {
+                if (!((Host) h).yecAlive()) {                    // ViewModel/Fragment 已销毁
+                    if (dead == null) dead = new java.util.ArrayList<Entry>(); dead.add(e);
+                    continue;
+                }
+            } else if (!weakAlive(h)) {
+                // 未实现 Host 的普通对象：反射探测常见销毁标记，命中即自动摘除
+                if (dead == null) dead = new java.util.ArrayList<Entry>(); dead.add(e);
+                continue;
             }
             try { e.sub.onYecEvent(topic, ver); }
             catch (Throwable t) { YecMetrics.get().isolated(); }
         }
+        if (dead != null) {
+            synchronized (subs) {
+                for (java.util.List<Entry> l : subs.values()) l.removeAll(dead);
+            }
+        }
+    }
+
+    /** 反射探测 Fragment/ViewModel 常见销毁标记；无此类方法时视为存活（不误杀普通对象） */
+    private static boolean weakAlive(Object h) {
+        for (String m : new String[]{"isDetached", "isDestroyed", "isCleared"}) {
+            try {
+                java.lang.reflect.Method f = h.getClass().getMethod(m);
+                Object v = f.invoke(h);
+                if (v instanceof Boolean && (Boolean) v) return false;
+            } catch (Throwable ignored) {}
+        }
+        return true;
+    }
+
+    /** 供诊断：当前订阅宿主数 */
+    public int hostCount() {
+        synchronized (subs) { int n = 0; for (java.util.List<Entry> l : subs.values()) n += l.size(); return n; }
     }
 
     public String status() {

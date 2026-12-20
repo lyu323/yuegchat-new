@@ -1,5 +1,8 @@
 package com.yuegchat.app.yec;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import com.yuegchat.app.core.RustCore;
 
 /**
@@ -19,16 +22,59 @@ public final class YecCrypto {
     public static final String PURPOSE_IDENTITY = "identity", PURPOSE_NEAR = "near",
             PURPOSE_IM = "im", PURPOSE_ARCH = "arch";
 
-    private static final long NEAR_WINDOW_MS = 30000L;
+    private static final long NEAR_WINDOW_MS = YecConstants.NEAR_WINDOW_MS;
+    /** 1.0.40：近场接收侧序号水位改为持久化（分析文档高优先级第 3 条）。
+     *  旧版只在内存且上限 256，进程重启后可重放同一近场报文冒充在线。 */
     private static final java.util.Map<String, Long> NEAR_SEQ =
             java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Long>(64, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Long> e) {
-                    return size() > 256;
+                    return size() > YecConstants.SEQ_CACHE_MAX;
                 }
             });
+    private static volatile SharedPreferences nearPrefs;
     private static volatile long nearAccepted = 0, nearRejected = 0, identityAccepted = 0;
 
     private YecCrypto() {}
+
+    /** 由 YecRuntime 安装时调用：恢复持久化的近场序号水位与发送序号 */
+    public static void init(Context c) {
+        if (c == null) return;
+        try {
+            SharedPreferences p = c.getApplicationContext().getSharedPreferences(
+                    YecConstants.NEAR_SEQ_PREF, Context.MODE_PRIVATE);
+            synchronized (NEAR_SEQ) {
+                nearPrefs = p;
+                NEAR_SEQ.clear();
+                for (java.util.Map.Entry<String, ?> e : p.getAll().entrySet()) {
+                    if (e.getValue() instanceof Long && e.getKey().startsWith("near|"))
+                        NEAR_SEQ.put(e.getKey().substring(5), (Long) e.getValue());
+                }
+            }
+            synchronized (SEQ) {
+                for (java.util.Map.Entry<String, ?> e : p.getAll().entrySet()) {
+                    if (e.getValue() instanceof Long && e.getKey().startsWith("send|"))
+                        SEQ.put(e.getKey().substring(5),
+                                new java.util.concurrent.atomic.AtomicLong((Long) e.getValue()));
+                }
+            }
+        } catch (Throwable t) {
+            try { com.yuegchat.app.core.AppLog.e("YecCrypto.init", t); } catch (Throwable ignored) {}
+        }
+    }
+
+    private static void persistSeq(String prefix, String owner, long seq) {
+        SharedPreferences p = nearPrefs;
+        if (p == null) return;
+        try { p.edit().putLong(prefix + "|" + owner, seq).apply(); }
+        catch (Throwable t) { try { com.yuegchat.app.core.AppLog.e("YecCrypto.persistSeq", t); }
+            catch (Throwable ignored) {} }
+    }
+
+    /** 供自检与诊断：确认近场防重放已落盘 */
+    public static String nearSeqStatus() {
+        return "YEC 近场序号 · 持久化" + (nearPrefs == null ? "未启用" : "已启用")
+                + " · 会话 " + NEAR_SEQ.size() + " / 发送域 " + SEQ.size();
+    }
 
     /** 设备账号指纹：两台设备互报账号时用于确认身份，不暴露主密钥 */
     public static String accountFingerprint(String masterKey, String account) {
@@ -87,6 +133,7 @@ public final class YecCrypto {
                 Long last = NEAR_SEQ.get(account);
                 if (last != null && o.seq <= last) return null;
                 NEAR_SEQ.put(account, o.seq);
+                persistSeq("near", account, o.seq);
             }
             int i = o.plain.indexOf('|');
             if (i < 0 || !account.equals(o.plain.substring(0, i))) return null;
@@ -123,7 +170,9 @@ public final class YecCrypto {
                 SEQ.put(owner, a);
             }
         }
-        return a.incrementAndGet();
+        long v = a.incrementAndGet();
+        persistSeq("send", owner, v);
+        return v;
     }
 
     private static final java.util.Map<String, java.util.concurrent.atomic.AtomicLong> SEQ =

@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.39-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.40-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -89,7 +89,7 @@ public class SelfCheckActivity extends BaseActivity {
             String st = com.yuegchat.app.yec.Yec.get().status();
             // 1.0.39：不再依赖 selfTest 写过的 yec.selftest 版本号判就绪，
             // 否则自检一旦未跑完，本项就会误报"异常"（真机截图里的异常即由此而来）
-            boolean ok = st.contains("YEC/1.0.39") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.40") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
@@ -97,7 +97,7 @@ public class SelfCheckActivity extends BaseActivity {
         safe("yec-stack", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.Yec.Report r = cachedReport != null
                     ? cachedReport : com.yuegchat.app.yec.Yec.get().selfTest();
-            boolean ok = r.fail == 0 && r.pass >= 35
+            boolean ok = r.fail == 0 && r.pass >= 40
                     && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
                     && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
                     && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
@@ -163,6 +163,27 @@ public class SelfCheckActivity extends BaseActivity {
             check("固定测试向量与信封模糊测试", ok,
                     "KAT 3 项 · 模糊 192 例 · 乱序窗口 · 同方向真重放 · "
                     + com.yuegchat.app.yec.YecReplayWindow.get().status());
+        }});
+        safe("yec-140", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecConstants.consistent()
+                    && com.yuegchat.app.yec.YecTopic.duplicateCheck().isEmpty()
+                    && "secure.local".equals(com.yuegchat.app.yec.YecTopic.SECURE_LOCAL.key)
+                    && com.yuegchat.app.yec.YecCrypto.nearSeqStatus().contains("持久化已启用")
+                    && com.yuegchat.app.yec.YecRuntime.get().productionCheck()
+                    && com.yuegchat.app.yec.YecConstants.UNFREEZE_TAP_MS == 0L;
+            check("YEC 1.0.40 加固（Topic/常量/近场持久化/生产自检）", ok,
+                    com.yuegchat.app.yec.YecConstants.status() + " · "
+                    + com.yuegchat.app.yec.YecCrypto.nearSeqStatus() + " · "
+                    + com.yuegchat.app.yec.YecMetrics.get().summary());
+        }});
+        safe("input-guard", new Runnable() { @Override public void run() {
+            // 1.0.40 打字修复：输入框不再被图标标准化/字号缩放/布局重扫改写
+            boolean ok = com.yuegchat.app.yec.YecIm.isYecEnvelope("YEC1:test")
+                    && !com.yuegchat.app.yec.YecIm.isYecEnvelope("明文消息")
+                    && com.yuegchat.app.yec.YecDispatcher.get().status().contains("预算 3/帧");
+            check("输入保护与 IM 强制加密判据", ok,
+                    "EditText 跳过图标标准化/字号缩放 · 输入态暂停全树重扫 · 点击立即解冻 · "
+                    + com.yuegchat.app.yec.YecIm.get().status());
         }});
         safe("yec-global", new Runnable() { @Override public void run() {
             String cover = com.yuegchat.app.yec.Yec.get().coverage();
@@ -263,7 +284,7 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("nav", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.core.Nav.target("钱包")
-                        == com.yuegchat.app.ui.PayCodeActivity.class
+                        == com.yuegchat.app.ui.WalletActivity.class
                     && com.yuegchat.app.core.Nav.target("会员中心")
                         == com.yuegchat.app.ui.MemberCenterActivity.class
                     && com.yuegchat.app.core.Nav.target("相册")

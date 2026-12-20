@@ -24,7 +24,7 @@ import java.util.Map;
  */
 public final class YecDiscovery {
 
-    public static final long EXPIRE_MS = 90000L;
+    public static final long EXPIRE_MS = YecConstants.EXPIRE_MS;
 
     public static final class Peer {
         public final String account, name, endpoint, fingerprint;
@@ -57,20 +57,28 @@ public final class YecDiscovery {
     private YecDiscovery() {}
 
     /** 设备主密钥：沿用安装级唯一账号派生的本地主密钥（不上传、不跨设备） */
+    /**
+     * 1.0.40 安全修复（分析文档「重大安全隐患」）：
+     * 旧版主密钥获取失败时返回一个硬编码共享常量，所有设备拿到同一把密钥，
+     * 近场身份信封可任意伪造。现在失败一律返回空串，调用方据此不生成/不认可身份信封，
+     * 绝不降级到共享常量或可预测值。
+     */
     public static String deviceMaster(Context c) {
         try {
             String acc = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
             return com.yuegchat.app.utils.CryptoUtils.sha256(
                     com.yuegchat.app.utils.CryptoUtils.getMasterKey() + "|yec-device|" + acc);
         } catch (Throwable t) {
-            try { return com.yuegchat.app.utils.CryptoUtils.getMasterKey(); }
-            catch (Throwable ignored) { return "YEC-DEVICE-MASTER"; }
+            try { String k = com.yuegchat.app.utils.CryptoUtils.getMasterKey();
+                return k == null || k.isEmpty() ? "" : k; }
+            catch (Throwable ignored) { return ""; }
         }
     }
 
     /** 本机身份信封：自动检测周期广播时附带，对方据此确认「账号属于这台设备」 */
     public static String selfIdentity(Context c, String account, String name) {
-        try { return YecCrypto.identitySeal(deviceMaster(c), account, name); }
+        try { String mk = deviceMaster(c);
+            return mk.isEmpty() ? "" : YecCrypto.identitySeal(mk, account, name); }
         catch (Throwable t) { return ""; }
     }
 
@@ -85,13 +93,16 @@ public final class YecDiscovery {
         String fp = "";
         if (identityEnvelope != null && !identityEnvelope.isEmpty()) {
             try {
-                String payload = YecCrypto.identityOpen(deviceMaster(c), account, identityEnvelope);
+                String mk = deviceMaster(c);
+                if (mk.isEmpty()) throw new YecCipher.YecException("设备主密钥不可用");
+                String payload = YecCrypto.identityOpen(mk, account, identityEnvelope);
                 verified = true;
-                fp = YecCrypto.accountFingerprint(deviceMaster(c), account);
+                fp = YecCrypto.accountFingerprint(mk, account);
                 if (payload != null && !payload.isEmpty() && (name == null || name.isEmpty())) name = payload;
             } catch (Throwable t) { rejected++; }
         }
-        if (fp.isEmpty()) fp = YecCipher.fingerprint(account);
+        // 1.0.40：身份信封解析失败/缺失时不再降级用「账号字符串」算指纹
+        // （攻击者只要伪造账号就能造出指纹）。fp 留空 + verified=false，UI 区分不可信设备。
         Peer p = new Peer(account, name == null || name.isEmpty() ? "附近用户" : name,
                 channel, endpoint == null ? "" : endpoint, fp, verified);
         String key = account + "|" + channel;

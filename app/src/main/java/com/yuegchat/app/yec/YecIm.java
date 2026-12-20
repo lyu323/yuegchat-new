@@ -28,8 +28,14 @@ public final class YecIm {
     public static YecIm get() { return I; }
 
     private volatile long inboundCount = 0, outboundCount = 0, rejected = 0;
+    /** 1.0.40：强制加密开关（分析文档架构交互优化第 2 条）。
+     *  开启后 outbound 只允许 YEC 加密信封，明文业务报文直接拒绝，防止绕过 im 域。 */
+    private volatile boolean requireEncrypted = false;
 
     private YecIm() {}
+
+    public void setRequireEncrypted(boolean on) { requireEncrypted = on; }
+    public boolean requireEncrypted() { return requireEncrypted; }
 
     public static String channelName(int ch) {
         switch (ch) {
@@ -72,6 +78,13 @@ public final class YecIm {
         try { env = com.yuegchat.app.net.Envelope.message(c, payload).encode(); }
         catch (Throwable ignored) {}
         final String body = env.isEmpty() ? payload : env;
+        // 1.0.40：开启强制加密时，没有 YEC 信封的明文一律拒绝发送（不进离线队列）
+        if (requireEncrypted && !isYecEnvelope(body)) {
+            rejected++;
+            try { com.yuegchat.app.core.AppLog.e("YecIm.outbound 明文被强制加密策略拒绝", null); }
+            catch (Throwable ignored) {}
+            return false;
+        }
         boolean ok = false;
         try { ok = sender != null && sender.send(channel, to, body); } catch (Throwable ignored) {}
         if (ok) {
@@ -84,6 +97,14 @@ public final class YecIm {
         }
         try { YecStore.get().commit(ok ? IM_DELIVERY : IM_OFFLINE); } catch (Throwable ignored) {}
         return ok;
+    }
+
+    /** 识别 YEC 家族密文前缀；Envelope 业务信封内若携带 YEC 密文也算通过 */
+    public static boolean isYecEnvelope(String body) {
+        if (body == null) return false;
+        return body.startsWith(YecCipher.PREFIX) || body.startsWith(YecCipher.VAULT_PREFIX)
+                || body.startsWith(YecCipher.IDENTITY_PREFIX) || body.startsWith(YecCipher.NEAR_PREFIX)
+                || body.contains(YecCipher.PREFIX);
     }
 
     public interface Sender { boolean send(int channel, String to, String body); }
@@ -106,6 +127,7 @@ public final class YecIm {
 
     public String status() {
         return "YEC IM 层 · 收 " + inboundCount + " / 发 " + outboundCount
-                + " / 拒绝 " + rejected + " · 通道 局域网/蓝牙/联网/二维码/本机";
+                + " / 拒绝 " + rejected + " · 强制加密 " + (requireEncrypted ? "开" : "关")
+                + " · 通道 局域网/蓝牙/联网/二维码/本机";
     }
 }

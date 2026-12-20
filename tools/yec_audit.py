@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""YEC 1.0.40 静态审计（CI 步骤，防回归）
+
+只做源码级、不依赖 Android 运行时的检查，专门拦截「dex 静态断言查不出、
+只能等真机自检暴露」的那类问题：
+
+ 1. 禁止实际调用 Process.killProcess / System.exit（不退出契约）
+ 2. YecTopic 的 of() 不得直接写未按顺序初始化的静态 Map（Holder 化）
+ 3. 内置 topic key 必须唯一（SECURE_LOCAL 重复 key 回归）
+ 4. IconStamp / UiKit / UiEngine 必须保留输入框保护（打字修复不回退）
+ 5. 自检关键判据存在且版本一致
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+JAVA = os.path.join(ROOT, "app", "src", "main", "java")
+YEC = os.path.join(JAVA, "com", "yuegchat", "app", "yec")
+
+fails = []
+total = [0]
+def ok(name, cond, detail=""):
+    total[0] += 1
+    print(("✔ " if cond else "✘ ") + name + (" · " + detail if detail else ""))
+    if not cond:
+        fails.append(name)
+
+def read(p):
+    return open(p, encoding="utf-8").read()
+
+def strip_comments(s):
+    s = re.sub(r"/\*.*?\*/", "", s, flags=re.S)
+    return "\n".join(l.split("//")[0] for l in s.splitlines())
+
+# 1) 强制退出调用
+hits = []
+for r, ds, fs in os.walk(JAVA):
+    for f in fs:
+        if not f.endswith(".java"):
+            continue
+        p = os.path.join(r, f)
+        code = strip_comments(read(p))
+        for pat in (r"Process\s*\.\s*killProcess\s*\(", r"System\s*\.\s*exit\s*\("):
+            if re.search(pat, code):
+                hits.append(os.path.relpath(p, ROOT) + " :: " + pat)
+ok("禁止 killProcess / System.exit 实际调用", not hits, "; ".join(hits))
+
+# 2) YecTopic Holder 初始化顺序
+tp = read(os.path.join(YEC, "YecTopic.java"))
+holder = re.search(r"private static final class Holder\s*\{[^}]*BY_KEY", tp, re.S) is not None
+of_body = re.search(r"private static YecTopic of\([^)]*\)\s*\{(.*?)\n    \}", tp, re.S)
+of_uses_holder = of_body is not None and "Holder.BY_KEY.put" in of_body.group(1)
+ok("YecTopic 用 Holder 承载 BY_KEY", holder and of_uses_holder)
+const_before_holder = tp.find("private static final class Holder") < tp.find("public static final YecTopic WALLET")
+ok("Holder 声明先于全部常量", holder and const_before_holder)
+
+# 3) topic key 唯一
+keys = re.findall(r'of\(Id\.\w+,\s*"([^"]+)"\)', tp)
+ok("内置 topic key 唯一", len(keys) == len(set(keys)),
+   "%d 个 key / %d 个唯一" % (len(keys), len(set(keys))))
+ok("SECURE_LOCAL 独立 key", '"secure.local"' in tp and 'of(Id.SECURE_LOCAL, "secure")' not in tp)
+
+# 4) 输入框保护
+stamp = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "IconStamp.java"))
+uikit = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "UiKit.java"))
+uiengine = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "UiEngine.java"))
+ok("IconStamp 跳过 EditText", "if (tv instanceof EditText) return;" in stamp
+   and "!(v instanceof EditText)" in stamp)
+ok("UiKit 字号缩放跳过 EditText", "!(v instanceof android.widget.EditText)" in uikit)
+ok("UiEngine 输入态暂停全树重扫", "inputActive(root)" in uiengine
+   and "if (!force && inputActive(root)) return;" in uiengine)
+
+# 5) 关键修复判据
+rt = read(os.path.join(YEC, "YecRuntime.java"))
+crypto = read(os.path.join(YEC, "YecCrypto.java"))
+disc = read(os.path.join(YEC, "YecDiscovery.java"))
+yec = read(os.path.join(YEC, "Yec.java"))
+selfcheck = read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "SelfCheckActivity.java"))
+disp = read(os.path.join(YEC, "YecDispatcher.java"))
+ok("ready 全组件成功后才置位", rt.find("if (installed >= 10") < rt.find("ready = true"))
+ok("无硬编码共享主密钥", "YEC-DEVICE-MASTER" not in disc)
+ok("身份解析失败不降级账号指纹", 'if (fp.isEmpty()) fp = YecCipher.fingerprint(account);' not in disc)
+ok("近场序号持久化", "persistSeq" in crypto and "nearSeqStatus" in crypto)
+ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
+ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
+ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
+ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
+ok("自检页版本一致", "1.0.40-ui" in selfcheck and 'YEC/1.0.40' in selfcheck)
+ok("自检项阈值与报告数一致", "r.pass >= 40" in selfcheck)
+
+print("\n== YEC 静态审计 ==")
+print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))
+if fails:
+    print("失败项：" + " / ".join(fails))
+    sys.exit(1)
+print("YEC 静态审计全部通过")

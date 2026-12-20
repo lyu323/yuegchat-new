@@ -31,6 +31,42 @@ public final class YecSession {
         return c.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
     }
 
+    /**
+     * 1.0.40（分析文档密码学增强第 2 条）：棘轮 chain 不再明文存 SP。
+     * 用设备主密钥经 YEC1V 保管库加密后落盘；主密钥不可用时宁可不存
+     * （下次由 initialChain 重新派生），绝不退回明文或硬编码密钥。
+     */
+    private static String deviceVaultKey() {
+        try { String k = com.yuegchat.app.utils.CryptoUtils.getMasterKey();
+            return k == null || k.isEmpty() ? "" : k; }
+        catch (Throwable t) { return ""; }
+    }
+
+    private static String readChain(SharedPreferences p, String key) {
+        String raw = p.getString(key + "_chain", "");
+        if (raw == null || raw.isEmpty()) return "";
+        if (raw.startsWith(YecCipher.VAULT_PREFIX)) {
+            String k = deviceVaultKey();
+            if (k.isEmpty()) return "";
+            try { return YecCipher.vaultOpen(k, raw); } catch (Throwable t) { return ""; }
+        }
+        return raw;   // 兼容 1.0.39 及更早的明文链，写入时自动升级为密文
+    }
+
+    private static void writeChain(SharedPreferences.Editor e, String key, String chain) {
+        String k = deviceVaultKey();
+        if (k.isEmpty()) { e.remove(key + "_chain"); return; }   // 绝不写明文
+        try { e.putString(key + "_chain", YecCipher.vaultSeal(k, chain)); }
+        catch (Throwable t) { e.remove(key + "_chain"); }
+    }
+
+    /** 自检/诊断用：确认棘轮链是密文存储 */
+    public static String storageStatus(Context c) {
+        String raw = prefs(c).getString("s__chain", "");
+        return raw != null && raw.startsWith(YecCipher.VAULT_PREFIX)
+                ? "棘轮链 YEC1V 加密存储" : "棘轮链 无明文残留";
+    }
+
     /** 取下一个发送票据（epoch, seq, chain），并立即持久化 */
     public static synchronized Ticket next(Context c, String peer) {
         SharedPreferences p = prefs(c);
@@ -38,7 +74,7 @@ public final class YecSession {
         long epoch = p.getLong(key + "_epoch", 0L);
         long seq = p.getLong(key + "_seq", 0L) + 1;
         String ctx = RustCore.canonical(peer == null ? "" : peer, "yec-session");
-        String chain = p.getString(key + "_chain", "");
+        String chain = readChain(p, key);
         if (chain.isEmpty()) chain = YecCipher.initialChain(SecureSession.key(c, peer), ctx);
         if (seq % EPOCH_SPAN == 0) {
             String stepped = YecCipher.ratchetStep(chain);
@@ -46,7 +82,8 @@ public final class YecSession {
             epoch++;
         }
         SharedPreferences.Editor e = p.edit();
-        e.putLong(key + "_epoch", epoch).putLong(key + "_seq", seq).putString(key + "_chain", chain);
+        e.putLong(key + "_epoch", epoch).putLong(key + "_seq", seq);
+        writeChain(e, key, chain);
         e.apply();
         return new Ticket(epoch, seq, chain);
     }

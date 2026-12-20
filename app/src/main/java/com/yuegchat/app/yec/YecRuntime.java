@@ -29,7 +29,12 @@ public final class YecRuntime {
     /** 由 Application 最早安装：幂等，逐组件留痕 */
     public void install(Context app) {
         if (ready) return;
-        ready = true;   // 就绪与"是否跑过自检"解耦（评审 P0-3）
+        YecMetrics.get().resetRun();   // 历史累计失败不应阻塞本次就绪
+        // 1.0.40：ready 不再提前置 true（分析文档高优先级第 2 条）。
+        // 旧版即使后续组件初始化失败也返回 ready=true，上层以为全就绪，实际断链。
+        init("YecMetrics", new Runnable() { @Override public void run() {
+            YecMetrics.get().init(app);
+        } });
         init("YecGuard", new Runnable() { @Override public void run() { YecGuard.get(); } });
         init("YecStore", new Runnable() { @Override public void run() { YecStore.get(); } });
         init("YecBus", new Runnable() { @Override public void run() { YecBus.get(); } });
@@ -40,9 +45,34 @@ public final class YecRuntime {
         init("YecArch", new Runnable() { @Override public void run() { YecArch.get(); } });
         init("YecIm", new Runnable() { @Override public void run() { YecIm.get(); } });
         init("YecDiscovery", new Runnable() { @Override public void run() { YecDiscovery.get(); } });
-        init("YecCrypto", new Runnable() { @Override public void run() { YecCrypto.metrics(); } });
+        init("YecCrypto", new Runnable() { @Override public void run() {
+            YecCrypto.init(app); YecCrypto.metrics();
+        } });
+        // 全部组件成功后才标记就绪（与"是否跑过自检"解耦，评审 P0-3）
+        if (installed >= 10 && YecMetrics.get().installFailuresThisRun() == 0) ready = true;
         try { com.yuegchat.app.core.AppLog.d("YEC " + Yec.VERSION + " runtime installed "
-                + installed + "/10 组件"); } catch (Throwable ignored) {}
+                + installed + "/10 组件 · ready=" + ready); } catch (Throwable ignored) {}
+        // 1.0.40：生产环境轻量自检放后台线程，不阻塞主线程；失败写日志 + 埋点
+        try {
+            new Thread(new Runnable() { @Override public void run() {
+                boolean ok = productionCheck();
+                YecMetrics.get().productionResult(ok);
+                if (!ok) try { com.yuegchat.app.core.AppLog.e("YEC 生产轻量自检未通过", null); }
+                    catch (Throwable ignored) {}
+            }}, "yec-production-check").start();
+        } catch (Throwable t) { guarded("YecRuntime.productionThread", t); }
+    }
+
+    /** 生产环境轻量自检：只验常量/组件/持久化状态，不跑 192 例模糊测试（避免启动耗时） */
+    public boolean productionCheck() {
+        try {
+            return YecConstants.consistent()
+                    && YecTopic.duplicateCheck().isEmpty()
+                    && installed >= 10
+                    && YecReplayWindow.get().status().contains("持久化已启用")
+                    && YecCrypto.nearSeqStatus().contains("持久化已启用")
+                    && YecMetrics.get().installFailuresThisRun() == 0;
+        } catch (Throwable t) { guarded("YecRuntime.productionCheck", t); return false; }
     }
 
     private void init(String name, Runnable r) {
@@ -77,8 +107,9 @@ public final class YecRuntime {
 
     /** 全局覆盖度：就绪判定不再依赖 selfTest 写过的版本号，且明确输出帧预算状态 */
     public String coverage() {
-        if (!ready) return "未初始化";
+        // 1.0.40：即使未完全就绪也输出全部状态（可观测性），只加前缀标记
         StringBuilder b = new StringBuilder();
+        if (!ready) b.append("未完全就绪 · ");
         appendPart(b, "YecBus", new Part() { @Override public String get() { return YecBus.get().status(); } }, "");
         appendPart(b, "YecCrypto", new Part() { @Override public String get() { return YecCrypto.metrics(); } }, " · ");
         appendPart(b, "YecDispatcher", new Part() { @Override public String get() { return YecDispatcher.get().status(); } }, " · ");

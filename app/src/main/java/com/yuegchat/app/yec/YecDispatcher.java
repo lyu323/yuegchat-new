@@ -22,8 +22,9 @@ import java.util.Map;
 public final class YecDispatcher {
 
     public static final int CRITICAL = 0, NORMAL = 1, LOW = 2;
-    private static final long FRAME_MS = 16L;
-    private static final int MAX_PER_FRAME = 3;
+    // 1.0.40：魔法数字收敛到 YecConstants
+    private static final long FRAME_MS = YecConstants.FRAME_MS;
+    private static final int MAX_PER_FRAME = YecConstants.MAX_PER_FRAME;
 
     private static final YecDispatcher I = new YecDispatcher();
     public static YecDispatcher get() { return I; }
@@ -32,6 +33,7 @@ public final class YecDispatcher {
     private final Map<String, Runnable> pending = new HashMap<String, Runnable>();
     private final Map<String, Integer> priorities = new HashMap<String, Integer>();
     private volatile boolean frozen = false, ticking = false;
+    private volatile boolean moved = false;   // 1.0.40：区分点击与滑动
     private volatile int merged = 0, executed = 0;
 
     private final Runnable tick = new Runnable() {
@@ -88,17 +90,31 @@ public final class YecDispatcher {
         main.postDelayed(tick, FRAME_MS);
     }
 
+    /**
+     * 1.0.40：纯点击（DOWN→UP 无 MOVE）立即解冻，滑动才保留 260ms 延迟。
+     * 旧版任何 ACTION_UP 都冻结 260ms，快速连点输入框/按钮时普通更新被压后，
+     * 体感就是「打字输入不了 / 点了没反应」（分析文档架构交互优化第 1 条）。
+     */
     public void onTouch(MotionEvent e) {
         if (e == null) return;
         int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
+        if (a == MotionEvent.ACTION_DOWN) {
+            moved = false;
+            frozen = true;
+            main.removeCallbacks(unfreeze);
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            moved = true;
             frozen = true;
             main.removeCallbacks(unfreeze);
         } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
             main.removeCallbacks(unfreeze);
-            main.postDelayed(unfreeze, 260L);
+            long delay = moved ? YecConstants.UNFREEZE_SCROLL_MS : YecConstants.UNFREEZE_TAP_MS;
+            if (delay <= 0L) unfreeze.run(); else main.postDelayed(unfreeze, delay);
         }
     }
+
+    /** 供自检与诊断：当前是否处于触摸冻结 */
+    public boolean frozen() { return frozen; }
 
     public void cancel(String key) {
         synchronized (pending) { pending.remove(key); priorities.remove(key); }

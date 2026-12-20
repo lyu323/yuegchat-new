@@ -358,7 +358,9 @@ public final class UiKit {
 
     private static void scaleTree(View v, float s, int[] budget) {
         if (v == null || budget[0]++ > 1600) return;
-        if (v instanceof TextView) {
+        // 1.0.40 打字修复：输入期间不对 EditText 调 setTextSize —— 软键盘弹出
+        // 触发 OnGlobalLayout 风暴时反复改字号会重建输入法连接、丢合成文本与光标。
+        if (v instanceof TextView && !(v instanceof android.widget.EditText)) {
             TextView t = (TextView) v;
             float cur = t.getTextSize();
             float base = cur, last = cur;

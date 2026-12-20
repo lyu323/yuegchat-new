@@ -6,6 +6,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import com.yuegchat.app.ui.UiKit;
@@ -58,7 +59,7 @@ public final class IconStamp {
 
     private static void scan(View v, Activity a, int[] budget) {
         if (v == null || budget[0]++ > MAX_NODES) return;
-        if (v instanceof TextView) stamp((TextView) v, a);
+        if (v instanceof TextView && !(v instanceof EditText)) stamp((TextView) v, a);
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) scan(g.getChildAt(i), a, budget);
@@ -67,6 +68,11 @@ public final class IconStamp {
 
     private static void stamp(TextView tv, Activity a) {
         if (tv == null || NO_ICON.equals(tv.getTag())) return;
+        // 1.0.40 打字修复：EditText 继承 TextView，旧版会对其 setText(rest) +
+        // setCompoundDrawables，直接破坏输入法合成态（composing text）、光标与
+        // 已输入内容，表现为「打字输入不了 / 输入丢字」。输入框一律不参与图标标准化。
+        if (tv instanceof EditText) return;
+        if (tv.isFocused()) return;
         CharSequence cs = tv.getText();
         if (cs == null) return;
         String raw = cs.toString();

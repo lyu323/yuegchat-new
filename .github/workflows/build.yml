@@ -67,6 +67,9 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose YUegChat-全新版.apk || true
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging YUegChat-全新版.apk | head -4 || true
           test -s YUegChat-全新版.apk
+      - name: YEC 静态审计（防回归）
+        run: python3 tools/yec_audit.py
+
       - name: 自查
         run: |
           set -e
@@ -89,7 +92,7 @@ jobs:
                     b'Lcom/yuegchat/app/core/RustCore;', b'yuegchat_core',
                     b'Lcom/yuegchat/app/ui/CyberDialog;', b'dialog_card',
                     b'Lcom/yuegchat/app/core/Nav;', b'Lcom/yuegchat/app/core/FrameGuard;',
-                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.39-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
+                    b'YG2:', b'SECURE2:', b'AES/GCM/NoPadding', b'1.0.40-ui', b'Lcom/yuegchat/app/ui/CyberBuilder;', b'deliverySummary', b'Lcom/yuegchat/app/ui/WalletActivity;', b'Lcom/yuegchat/app/ui/CloudDataActivity;', b'Lcom/yuegchat/app/net/CloudSync;', b'YUEGPAY:', b'SECURE3:', b'Lcom/yuegchat/app/core/MainLooperGuard;', b'Lcom/yuegchat/app/ui/SecurityCenterActivity;', b'Lcom/yuegchat/app/utils/MessageCipher;', b'Lcom/yuegchat/app/utils/YuegKeyExchange;', b'Lcom/yuegchat/app/utils/AppLock;', b'Lcom/yuegchat/app/utils/WalletSecurity;', b'Lcom/yuegchat/app/core/StartupGuard;', b'Lcom/yuegchat/app/ui/KeyExchangeActivity;', b'YUEGPAY2:', b'YUEGXPK:', b'x25519SharedNative', b'Lcom/yuegchat/app/ui/QuickMenuDialog;', b'popup_menu_bg', b'view_quick_menu_item',
                     b'Lcom/yuegchat/app/core/ProtocolPolicy;', b'Lcom/yuegchat/app/net/OfflineQueue;',
                     b'Lcom/yuegchat/app/net/PeerDirectory;', b'Lcom/yuegchat/app/net/RelayRouter;',
                     b'Lcom/yuegchat/app/utils/RatchetSession;', b'Lcom/yuegchat/app/utils/GroupEpoch;',
@@ -119,7 +122,7 @@ jobs:
                     b'Lcom/yuegchat/app/arch/mvvm/PayCodeViewModel;', b'Lcom/yuegchat/app/ui/GlassClock;',
                     b'onTouch', b'dispatchTouchEvent', b'row_value_', b'Tokens',
                     'MVC / MVP / MVVM 融合'.encode(), '全局去闪时钟'.encode(), '成长值'.encode(),
-                    b'YEC1:', b'YEC1PAY:', b'YEC1I:', b'YEC1N:', b'YEC/1.0.39', b'Lcom/yuegchat/app/yec/Yec;',
+                    b'YEC1:', b'YEC1PAY:', b'YEC1I:', b'YEC1N:', b'YEC/1.0.40', b'Lcom/yuegchat/app/yec/Yec;',
                     b'Lcom/yuegchat/app/yec/YecCipher;', b'Lcom/yuegchat/app/yec/YecBus;',
                     b'Lcom/yuegchat/app/yec/YecDispatcher;', b'Lcom/yuegchat/app/yec/YecStore;',
                     b'Lcom/yuegchat/app/yec/YecGuard;', b'Lcom/yuegchat/app/yec/YecSession;',
@@ -127,7 +130,7 @@ jobs:
                     b'moveTaskToBack', b'exitPrevented', b'authorizeOutgoing',
                     'YEC/1 自研加密系统'.encode(), 'YEC 高精密架构流水线'.encode(),
                     '钱包账务一致性'.encode(), 'YEC 不退出契约'.encode(),
-                    b'YEC1V:', b'YEC/1.0.39', b'yecAuto', b'yecTopicCount', b'coverage',
+                    b'YEC1V:', b'YEC/1.0.40', b'yecAuto', b'yecTopicCount', b'coverage',
                     b'reconcileIfNeeded', b'repairNow', b'wallet_points_log', b'logPoints',
                     b'updateRowValue', b'softRefresh', b'frameAad', b'commitQuiet', b'topicOf',
                     b'VAULT_PREFIX', b'vaultOpen', b'decodeVault', b'yecRequest',
@@ -171,7 +174,21 @@ jobs:
                     '防重放窗口已持久化'.encode(), '帧预算状态可观测'.encode(),
                     '评审整改：自检幂等/安装留痕/窗口持久化'.encode(),
                     '固定测试向量与信封模糊测试'.encode(),
-                    'YEC 防重放窗口'.encode(), '持久化已启用'.encode()]:
+                    'YEC 防重放窗口'.encode(), '持久化已启用'.encode(),
+                    b'Lcom/yuegchat/app/yec/YecConstants;',
+                    b'Lcom/yuegchat/app/yec/YecTopic$Holder;',
+                    b'Lcom/yuegchat/app/yec/YecBus$Host;',
+                    b'Lcom/yuegchat/app/yec/Yec$Check;',
+                    b'secure.local', b'duplicateCheck', b'nearSeqStatus',
+                    b'productionCheck', b'productionResult', b'hostCount',
+                    b'weakAlive', b'reportForcedExit', b'isYecEnvelope',
+                    b'setRequireEncrypted', b'requireEncrypted', b'storageStatus',
+                    b'readChain', b'writeChain', b'deviceVaultKey', b'inputActive',
+                    b'UNFREEZE_TAP_MS', b'persistSeq', b'installedCount',
+                    '近场序号持久化'.encode(), '生产轻量自检'.encode(),
+                    'YEC 1.0.40 加固'.encode(), '输入保护与 IM 强制加密判据'.encode(),
+                    '近场序号'.encode(), '棘轮链'.encode(), '强制加密'.encode(),
+                    '未完全就绪'.encode()]:
               assert s in d, s
           for gone in [b'Lcom/yuegchat/app/plugins/', b'Lcom/yuegchat/app/wireless/',
                        b'Lcom/yuegchat/app/ui/Toolbox;', b'ShizukuTerminalActivity',

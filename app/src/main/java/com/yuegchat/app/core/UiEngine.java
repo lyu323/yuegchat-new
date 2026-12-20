@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import com.yuegchat.app.R;
@@ -32,7 +33,7 @@ import java.util.WeakHashMap;
  */
 public final class UiEngine {
 
-    private static final int MAX_NODES = 1600;
+    private static final int MAX_NODES = com.yuegchat.app.yec.YecConstants.MAX_NODES;
     private static final WeakHashMap<Activity, Long> LAST_SCAN = new WeakHashMap<Activity, Long>();
     private static final WeakHashMap<Activity, Boolean> ATTACHED = new WeakHashMap<Activity, Boolean>();
     private static final WeakHashMap<Activity, ViewTreeObserver.OnGlobalLayoutListener> LISTENERS =
@@ -100,6 +101,13 @@ public final class UiEngine {
         });
     }
 
+    /** 1.0.40：当前是否有输入框持有焦点（软键盘正在输入） */
+    private static boolean inputActive(View root) {
+        try {
+            return root.findFocus() instanceof EditText;
+        } catch (Throwable ignored) { return false; }
+    }
+
     private static int prefSig(Activity a) {
         int h = GlassKit.mode(a);
         h = h * 31 + UiKit.accent(a);
@@ -160,13 +168,19 @@ public final class UiEngine {
     }
 
     private static void scan(Activity a, View root, boolean force) {
+        // 1.0.40 打字修复：输入框持有焦点（IME 打开）时，软键盘弹起/收起、
+        // 候选栏变化会持续触发 OnGlobalLayout；此时一律不做全树重活，
+        // 否则 applyTextScale / IconStamp / 玻璃叠层会反复重建输入法连接、
+        // 改写合成文本，表现为「打字输入不了、输入丢字、卡顿」。
+        // 输入结束后下一次布局回调再做一次补齐（指纹仍在，不会漏外观）。
+        if (!force && inputActive(root)) return;
         // 1.0.34：先做时间节流再算指纹。旧版每次布局回调都先全树 nodeCount（O(N)），
         // 节流检查却在指纹之后，滑动引起的布局风暴仍会持续消耗主线程。
         if (!force) {
             long now = android.os.SystemClock.elapsedRealtime();
             synchronized (LAST_SCAN) {
                 Long last = LAST_SCAN.get(a);
-                if (last != null && now - last < 220L) return;
+                if (last != null && now - last < com.yuegchat.app.yec.YecConstants.SCAN_THROTTLE_MS) return;
                 LAST_SCAN.put(a, now);
             }
         }
@@ -177,8 +191,12 @@ public final class UiEngine {
             SIGNATURES.put(a, sig);
         }
         // 字号档位变化时由 repaint/指纹变化触发一次，不再每 220ms 全树 setTextSize 检查
-        UiKit.applyTextScale(a, root);
-        IconStamp.apply(a);   // 仅在指纹变化时执行，且不触发自己的布局监听
+        // force（切主题）时若正在输入，跳过文本类重活，保留玻璃外观更新
+        boolean typing = inputActive(root);
+        if (!typing) {
+            UiKit.applyTextScale(a, root);
+            IconStamp.apply(a);   // 仅在指纹变化时执行，且不触发自己的布局监听
+        }
         if (!GlassKit.enabled(a)) return;
         glassWalk(root, a, new int[]{0});
     }

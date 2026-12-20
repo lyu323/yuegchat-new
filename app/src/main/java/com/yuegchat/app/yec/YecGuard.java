@@ -32,6 +32,21 @@ public final class YecGuard {
 
     private YecGuard() {}
 
+    /** 1.0.40：检测到强制退出路径（System.exit / killProcess 等）时的告警埋点。
+     *  Java 层无法 hook 这两种调用，但统一在此留痕 + 计数，配合 CI 静态扫描拦截新增调用。 */
+    public void reportForcedExit(String where) {
+        try {
+            blocked++;
+            YecMetrics.get().exitPrevented();
+            YecMetrics.get().guarded();
+            synchronized (audits) {
+                audits.add(0, "强制退出告警 " + (where == null ? "unknown" : where));
+                while (audits.size() > 24) audits.remove(audits.size() - 1);
+            }
+            AppLog.e("YecGuard 检测到强制退出路径：" + where, null);
+        } catch (Throwable ignored) {}
+    }
+
     /** 由 Application 生命周期回调标记，判断"最近是否在前台" */
     public void markForeground(boolean fg) {
         if (fg) lastForegroundAt = android.os.SystemClock.elapsedRealtime();

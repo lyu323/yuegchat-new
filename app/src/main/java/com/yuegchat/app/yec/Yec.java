@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.39";
+    public static final String VERSION = "YEC/1.0.40";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -167,11 +167,15 @@ public final class Yec {
         catch (Throwable t) { r.ok("同方向重放拦截", false); }
 
         // 评审 P2-9：乱序到达必须可接受（64 位滑动窗口）
+        // 1.0.40 真机修复：必须用独立 epoch。旧版与前面的「信封往返/同方向重放」
+        // 共用同一 waterKey（ctx+epochSecret），随机 seq 一旦相差 >64 就被滑出窗口拒绝，
+        // 造成真机上「乱序到达滑动窗口接受」等三项偶发 ✘，并连锁拖垮后续多个自检项。
         try {
+            final long winEpoch = epoch + 1;
             final long base = ((seed >>> 5) & 0xFFFFFFL) + 1000L;  // 保证 base-100 仍为正序号
-            String s1 = YecCipher.seal(secret, a, b, epoch, base + 1, 0, "①");
-            String s2 = YecCipher.seal(secret, a, b, epoch, base + 2, 0, "②");
-            String s3 = YecCipher.seal(secret, a, b, epoch, base + 3, 0, "③");
+            String s1 = YecCipher.seal(secret, a, b, winEpoch, base + 1, 0, "①");
+            String s2 = YecCipher.seal(secret, a, b, winEpoch, base + 2, 0, "②");
+            String s3 = YecCipher.seal(secret, a, b, winEpoch, base + 3, 0, "③");
             boolean ok = "③".equals(YecCipher.open(s3, secret, b, a).plain)
                     && "①".equals(YecCipher.open(s1, secret, b, a).plain)
                     && "②".equals(YecCipher.open(s2, secret, b, a).plain);
@@ -180,7 +184,7 @@ public final class Yec {
             try { YecCipher.open(s1, secret, b, a); r.ok("窗口内乱序重放拒绝", false); }
             catch (YecCipher.YecException e) { r.ok("窗口内乱序重放拒绝", true); }
             // 滑出窗口（>64）的旧序号应拒绝
-            String old = YecCipher.seal(secret, a, b, epoch, base - 100, 0, "旧包");
+            String old = YecCipher.seal(secret, a, b, winEpoch, base - 100, 0, "旧包");
             try { YecCipher.open(old, secret, b, a); r.ok("窗口外旧序号拒绝", false); }
             catch (YecCipher.YecException e) { r.ok("窗口外旧序号拒绝", true); }
         } catch (Throwable t) {
@@ -234,6 +238,13 @@ public final class Yec {
         } catch (Throwable t) { r.ok("YEC 保管库往返", false); r.ok("保管库离线持久读取", false); r.ok("保管库前缀隔离", false); }
     }
 
+    /** 1.0.40：单个断言独立兜底，任何组件/类初始化异常只让该项失败，不外抛整段 */
+    private interface Check { boolean run(); }
+    private static void ok(Report r, String name, Check c) {
+        try { r.ok(name, c.run()); }
+        catch (Throwable t) { YecRuntime.get().guarded("Yec.selfTest.check." + name, t); r.ok(name, false); }
+    }
+
     /** 架构 / IM / 发现 / 不退出契约自检 */
     private void archTests(Report r, long seed) {
         final String secret = "YEC-ARCH-SELFTEST-" + Long.toHexString(seed);
@@ -242,9 +253,13 @@ public final class Yec {
             YecStore.get().commit(YecTopic.SELFTEST);
             r.ok("架构流水线版本号", YecStore.get().version(YecTopic.SELFTEST) > 0);
         } catch (Throwable t) { r.ok("架构流水线版本号", false); }
-        r.ok("类型化 Topic 登记", YecTopic.registeredCount() >= 20
-                && YecTopic.lookup("im.message") == YecTopic.IM_MESSAGE
-                && YecTopic.MESSAGE != YecTopic.IM_MESSAGE);
+        ok(r, "类型化 Topic 登记", new Check() { @Override public boolean run() {
+            return YecTopic.registeredCount() >= 20
+                    && YecTopic.lookup("im.message") == YecTopic.IM_MESSAGE
+                    && YecTopic.MESSAGE != YecTopic.IM_MESSAGE
+                    && YecTopic.duplicateCheck().isEmpty()
+                    && "secure.local".equals(YecTopic.SECURE_LOCAL.key);
+        }});
 
         final String mk = "YEC-SELFTEST-DEVICE-MASTER";
         final String accA = "ygSELFTESTACCA", accB = "ygSELFTESTACCB";
@@ -260,10 +275,12 @@ public final class Yec {
             r.ok("身份信封账号绑定", false);
         } catch (YecCipher.YecException e) { r.ok("身份信封账号绑定", true); }
         catch (Throwable t) { r.ok("身份信封账号绑定", false); }
-        r.ok("设备账号指纹", YecCrypto.accountFingerprint(mk, accA)
-                .equals(YecCrypto.accountFingerprint(mk, accA))
-                && !YecCrypto.accountFingerprint(mk, accA)
-                        .equals(YecCrypto.accountFingerprint(mk, accB)));
+        ok(r, "设备账号指纹", new Check() { @Override public boolean run() {
+            return YecCrypto.accountFingerprint(mk, accA)
+                    .equals(YecCrypto.accountFingerprint(mk, accA))
+                    && !YecCrypto.accountFingerprint(mk, accA)
+                            .equals(YecCrypto.accountFingerprint(mk, accB));
+        }});
         try {
             String n = YecCrypto.nearSeal(mk, accA, "附近账号探测");
             String[] o = YecCrypto.nearOpen(mk, accA, n);
@@ -284,9 +301,11 @@ public final class Yec {
         } catch (Throwable t) { r.ok("IM 域信封往返", false); }
         byte[] salt2 = new byte[16];
         for (int i = 0; i < 16; i++) salt2[i] = (byte) (i * 7 + 1);
-        r.ok("IM 用途域隔离", !java.util.Arrays.equals(
-                YecCipher.derive(secret, salt2, YecCrypto.PURPOSE_IM, 0, "x"),
-                YecCipher.derive(secret, salt2, "msg", 0, "x")));
+        ok(r, "IM 用途域隔离", new Check() { @Override public boolean run() {
+            return !java.util.Arrays.equals(
+                    YecCipher.derive(secret, salt2, YecCrypto.PURPOSE_IM, 0, "x"),
+                    YecCipher.derive(secret, salt2, "msg", 0, "x"));
+        }});
         try {
             long before = YecStore.get().version(YecArch.topic(YecArch.MODE_MVVM));
             YecArch.get().emit(YecArch.MODE_MVVM);
@@ -312,12 +331,24 @@ public final class Yec {
             YecGuard.get().noteExitAttempt("selftest");
             r.ok("退出路径审计", YecGuard.get().auditTrail().contains("selftest"));
         } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
-        r.ok("运行时安装就绪", YecRuntime.get().ready()
-                && YecRuntime.get().installedCount() >= 9
-                && YecMetrics.get().installFailures() == 0);
-        r.ok("防重放窗口已持久化", YecReplayWindow.get().status().contains("持久化已启用"));
-        r.ok("帧预算状态可观测", YecRuntime.get().coverage().contains("预算 3/帧")
-                && !"未初始化".equals(YecRuntime.get().coverage()));
+        ok(r, "运行时安装就绪", new Check() { @Override public boolean run() {
+            return YecRuntime.get().ready()
+                    && YecRuntime.get().installedCount() >= 9
+                    && YecMetrics.get().installFailures() == 0;
+        }});
+        ok(r, "防重放窗口已持久化", new Check() { @Override public boolean run() {
+            return YecReplayWindow.get().status().contains("持久化已启用");
+        }});
+        ok(r, "帧预算状态可观测", new Check() { @Override public boolean run() {
+            return YecRuntime.get().coverage().contains("预算 3/帧")
+                    && !"未初始化".equals(YecRuntime.get().coverage());
+        }});
+        ok(r, "近场序号持久化", new Check() { @Override public boolean run() {
+            return YecCrypto.nearSeqStatus().contains("持久化");
+        }});
+        ok(r, "生产轻量自检", new Check() { @Override public boolean run() {
+            return YecRuntime.get().productionCheck();
+        }});
     }
 
     private static String hex(byte[] b) {
