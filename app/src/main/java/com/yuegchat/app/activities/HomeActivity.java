@@ -192,7 +192,7 @@ public class HomeActivity extends BaseActivity {
         super.onResume();
         // 1.0.23：首页真正起来 → 启动阶段结束、失败计数清零、关闭降级
         try { com.yuegchat.app.core.StartupGuard.markReady(this); } catch (Throwable ignored) {}
-        try { UiKit.applyTheme(this); } catch (Throwable ignored) {}
+        try { UiKit.applyThemeIfNeeded(this); } catch (Throwable ignored) {}
         try {
             String accountId = SessionManager.getInstance(this).getAccountId();
             this.currentAccount = accountId;
@@ -826,6 +826,8 @@ public class HomeActivity extends BaseActivity {
     }
 
     private void switchTab(int i) {
+        if (i < 0 || i >= contentViews.length) return;
+        boolean same = (i == currentTab());
         int i2 = 0;
         while (true) {
             LinearLayout[] linearLayoutArr = this.contentViews;
@@ -836,24 +838,24 @@ public class HomeActivity extends BaseActivity {
             i2++;
         }
         updateTabSelection(i);
-        if (i == 0) {
-            refreshChatList();
-        }
-        if (i == 1) {
-            refreshFriendsList();
-        }
-        if (i == 2) {
-            refreshCommunity();
-        }
-        if (i == 3) {
-            refreshMoments();
-        }
-        if (i == 4) {
-            refreshProfile();
-        }
+        // 根因（1.0.31）：旧版每次点 tab 都无条件 refreshFriendsList()/refreshProfile()，
+        // 两者内部 removeAllViews() 清空整页再逐条 addView；紧接着 UiEngine 的
+        // OnGlobalLayout 又对全树重扫图标/字号/玻璃叠层 —— 点「联系人」「我的」就闪一下。
+        // 现在：重复点同一 tab 不重建；切 tab 走 FrameGuard 数据指纹节流，
+        // 真正的数据变更仍由 RefreshBus.invalidate 精准放行，不会被吞掉。
+        if (same) return;
+        if (!frameGuard.allow(i, com.yuegchat.app.core.FrameGuard.digest(
+                "tab|" + i + "|" + currentAccount))) return;
+        try { refreshVisible(i); } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("switchTab", t); }
     }
 
+    /** 选中态缓存：主题色/选中 index 未变时不重绘 5 个图标 bitmap，避免切 tab 时图标闪 */
+    private int lastSelection = -1, lastSelectionAccent = 0;
+
     private void updateTabSelection(int i) {
+        int accentNow = UiKit.accent(this);
+        if (i == lastSelection && accentNow == lastSelectionAccent) return;
+        lastSelection = i; lastSelectionAccent = accentNow;
         int i2 = 0;
         while (i2 < 5) {
             LinearLayout linearLayout = (LinearLayout) this.tabViews[i2];

@@ -166,14 +166,17 @@ public class ScanQRActivity extends BaseActivity {
 
     /* renamed from: lambda$onCreate$2$com-yuegchat-app-activities-ScanQRActivity, reason: not valid java name */
     public /* synthetic */ void m115lambda$onCreate$2$comyuegchatappactivitiesScanQRActivity(View view) {
-        com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+        com.yuegchat.app.ui.UiKit.back(ScanQRActivity.this);
     }
 
     /** 启动 App 内置相机扫码（ZXing core 解码），不再依赖外部扫码应用 */
     private void launchScanner() {
+        // 1.0.31：旧版请求权限后不等回调就直接打开相机，权限弹窗还在就启动预览，
+        // 表现为「扫一扫黑屏/没反应」。现在未授权只申请，授权回调里再启动。
         if (android.os.Build.VERSION.SDK_INT >= 23
                 && checkSelfPermission("android.permission.CAMERA") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.CAMERA"}, 4100);
+            return;
         }
         try {
             startActivityForResult(new Intent(this, CameraScanActivity.class), SCAN_REQUEST);
@@ -191,6 +194,17 @@ public class ScanQRActivity extends BaseActivity {
             com.yuegchat.app.core.Router.start(ScanQRActivity.this, new Intent("android.intent.action.VIEW", Uri.parse("market://details?id=com.google.zxing.client.android")));
         } catch (Exception unused) {
             Toast.makeText(this, "请手动搜索安装 ZXing Barcode Scanner", 1).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 4100 && res.length > 0
+                && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { startActivityForResult(new Intent(this, CameraScanActivity.class), SCAN_REQUEST); }
+            catch (Throwable ignored) {}
+        } else if (code == 4100) {
+            android.widget.Toast.makeText(this, "相机权限被拒绝，可用「手动输入」或「从相册识别」", 0).show();
         }
     }
 
@@ -280,7 +294,7 @@ public class ScanQRActivity extends BaseActivity {
     public /* synthetic */ void m111lambda$addFriend$4$comyuegchatappactivitiesScanQRActivity(DatabaseHelper databaseHelper, String str, String str2, String str3, DialogInterface dialogInterface, int i) {
         if (databaseHelper.addFriendRequest(str, str2, str3)) {
             Toast.makeText(this, "添加成功！", 0).show();
-            com.yuegchat.app.ui.UiKit.back(com.yuegchat.app.App.foreground());
+            com.yuegchat.app.ui.UiKit.back(ScanQRActivity.this);
         } else {
             Toast.makeText(this, "添加失败，可能已经是好友", 0).show();
         }
