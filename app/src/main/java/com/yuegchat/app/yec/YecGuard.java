@@ -26,6 +26,9 @@ public final class YecGuard {
     public static YecGuard get() { return I; }
 
     private volatile long lastForegroundAt = 0L;
+    /** 1.0.36：退出路径审计 —— 记录每一条「本应把 App 带向桌面」的尝试及拦截结果 */
+    private final java.util.List<String> audits = new java.util.ArrayList<String>();
+    private volatile int blocked = 0, finishes = 0, intentGuards = 0;
 
     private YecGuard() {}
 
@@ -62,13 +65,88 @@ public final class YecGuard {
                 catch (Throwable t) { /* 退到后台失败也绝不 finish */ }
                 return;
             }
-            a.finish();
+            safeFinish(a, "safeBack");
             try { if (UiKit.animation(a)) a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); }
             catch (Throwable ignored) {}
         } catch (Throwable t) {
             YecMetrics.get().guarded();
             AppLog.e("YecGuard.safeBack", t);
             try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * 1.0.36 统一收尾：全工程唯一允许 finish Activity 的入口。
+     * 根页面 / 主页一律拒绝 finish（改 moveTaskToBack），非根页面还要确认
+     * 任务栈仍有效，杜绝「最后一个页面被 finish → 回桌面」。
+     */
+    public void safeFinish(Activity a, String path) {
+        if (a == null || a.isFinishing()) return;
+        boolean root;
+        try { root = a.isTaskRoot() || isHome(a); } catch (Throwable t) { root = true; }
+        if (root) {
+            blocked++;
+            audit(path, "根页面 finish 被拦截 → moveTaskToBack");
+            YecMetrics.get().exitPrevented();
+            try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+            return;
+        }
+        try {
+            a.finish();
+            finishes++;
+            audit(path, "非根页面已安全 finish");
+        } catch (Throwable t) {
+            blocked++;
+            audit(path, "finish 异常已拦截");
+            YecMetrics.get().guarded();
+            try { a.moveTaskToBack(true); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** 启动 Intent 前剥离会清空任务栈 / 制造双栈的危险 flag */
+    public android.content.Intent guardIntent(android.content.Intent i, String path) {
+        if (i == null) return null;
+        try {
+            int f = i.getFlags();
+            int bad = android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK;
+            if ((f & bad) != 0) {
+                i.setFlags(f & ~bad);
+                intentGuards++;
+                audit(path, "移除 CLEAR_TASK（防止清空任务栈回桌面）");
+            }
+            // NEW_TASK + CLEAR_TOP 组合从非 Activity 上下文启动会制造第二个任务栈
+            if (!(path != null && path.startsWith("router.home"))
+                    && (i.getFlags() & android.content.Intent.FLAG_ACTIVITY_NEW_TASK) != 0
+                    && (i.getFlags() & android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0) {
+                i.setFlags(i.getFlags() & ~android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                intentGuards++;
+                audit(path, "移除 NEW_TASK（防止双任务栈）");
+            }
+        } catch (Throwable ignored) {}
+        return i;
+    }
+
+    public void noteExitAttempt(String path) { audit(path, "退出尝试已登记"); }
+
+    private void audit(String path, String result) {
+        try {
+            synchronized (audits) {
+                audits.add((path == null ? "?" : path) + " → " + result);
+                while (audits.size() > 40) audits.remove(0);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public String auditTrail() {
+        synchronized (audits) {
+            if (audits.isEmpty()) return "无退出路径记录";
+            StringBuilder b = new StringBuilder();
+            int from = Math.max(0, audits.size() - 6);
+            for (int i = from; i < audits.size(); i++) {
+                if (b.length() > 0) b.append(" / ");
+                b.append(audits.get(i));
+            }
+            return b.toString();
         }
     }
 
@@ -94,6 +172,7 @@ public final class YecGuard {
 
     public String status() {
         return "YEC 不退出契约 · " + (appForeground() ? "前台" : "后台")
-                + " · " + YecMetrics.get().summary();
+                + " · 拦截 " + blocked + " / 安全 finish " + finishes
+                + " / Intent 守卫 " + intentGuards + " · " + YecMetrics.get().summary();
     }
 }

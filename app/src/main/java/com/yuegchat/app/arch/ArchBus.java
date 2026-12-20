@@ -37,6 +37,10 @@ public final class ArchBus {
 
     public void emit(String topic) {
         if (topic == null) return;
+        // 1.0.36：架构事件统一推进 YEC 版本号（YecStore.commit 回桥的 yec: 前缀不再回流）
+        if (!topic.startsWith(com.yuegchat.app.yec.YecArch.TOPIC_PREFIX)
+                && !topic.startsWith("yec:"))
+            try { com.yuegchat.app.yec.YecArch.get().emit(topic); } catch (Throwable ignored) {}
         List<Observer> copy = new ArrayList<Observer>();
         synchronized (obs) {
             java.util.Iterator<WeakReference<Observer>> it = obs.iterator();

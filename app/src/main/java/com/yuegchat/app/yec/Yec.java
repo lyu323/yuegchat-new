@@ -27,7 +27,7 @@ package com.yuegchat.app.yec;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.35";
+    public static final String VERSION = "YEC/1.0.36";
 
     private static final Yec I = new Yec();
     public static Yec get() { return I; }
@@ -36,14 +36,20 @@ public final class Yec {
 
     /** 由 Application 最早安装：全局 YEC 运行态（幂等） */
     public void install(android.content.Context app) {
-        try { YecGuard.get(); YecStore.get(); YecBus.get(); YecDispatcher.get(); } catch (Throwable ignored) {}
+        try {
+            YecGuard.get(); YecStore.get(); YecBus.get(); YecDispatcher.get();
+            // 1.0.36：加密门面 / 架构 / IM / 自动发现 统一安装
+            YecCrypto.metrics(); YecArch.get(); YecIm.get(); YecDiscovery.get();
+        } catch (Throwable ignored) {}
         try { com.yuegchat.app.core.AppLog.d("YEC " + VERSION + " installed"); } catch (Throwable ignored) {}
     }
 
     /** 全局覆盖度：版本号路数、订阅数、加密用途域、帧预算状态 */
     public String coverage() {
         return YecStore.get().version("yec.selftest") >= 0
-                ? YecBus.get().status() + " · 域 " + "msg/ratchet/vault/pay/voip/meta"
+                ? YecBus.get().status() + " · " + YecCrypto.metrics()
+                + " · " + YecArch.get().status() + "\n" + YecIm.get().status()
+                + "\n" + YecDiscovery.get().status() + "\n" + YecGuard.get().auditTrail()
                 : "未初始化";
     }
 
@@ -61,8 +67,10 @@ public final class Yec {
     }
 
     public String status() {
-        return VERSION + "\n" + YecCipher.metrics() + "\n" + YecBus.get().status() + "\n"
-                + YecDispatcher.get().status() + "\n" + YecGuard.get().status();
+        return VERSION + "\n" + YecCipher.metrics() + "\n" + YecCrypto.metrics() + "\n"
+                + YecBus.get().status() + "\n" + YecDispatcher.get().status() + "\n"
+                + YecArch.get().status() + "\n" + YecIm.get().status() + "\n"
+                + YecDiscovery.get().status() + "\n" + YecGuard.get().status();
     }
 
     // ---------------------------------------------------------------- 运行时自检
@@ -77,7 +85,7 @@ public final class Yec {
     }
 
     /**
-     * 13 项密码学自检：不依赖 Rust so 是否加载，降级路径也必须全过。
+     * 21 项全栈自检（密码学 + 架构 + IM + 发现 + 不退出契约）：不依赖 Rust so 是否加载，降级路径也必须全过。
      * 用独立会话密钥与序号段，避免污染真实会话的序号水位。
      */
     public Report selfTest() {
@@ -145,6 +153,72 @@ public final class Yec {
             YecStore.get().commit("yec.selftest");
             r.ok("架构流水线版本号", YecStore.get().version("yec.selftest") > 0);
         } catch (Throwable t) { r.ok("架构流水线版本号", false); }
+
+        // ---- 1.0.36 新增：身份 / 近场 / IM / 架构 / 发现 / 不退出 ----
+        final String mk = "YEC-SELFTEST-DEVICE-MASTER";
+        final String accA = "ygSELFTESTACCA", accB = "ygSELFTESTACCB";
+        try {
+            String id = YecCrypto.identitySeal(mk, accA, "设备A资料");
+            String payload = YecCrypto.identityOpen(mk, accA, id);
+            r.ok("YEC1I 身份信封往返", "设备A资料".equals(payload)
+                    && id.startsWith(YecCipher.IDENTITY_PREFIX));
+        } catch (Throwable t) { r.ok("YEC1I 身份信封往返", false); }
+        try {
+            String id = YecCrypto.identitySeal(mk, accA, "设备A资料");
+            YecCrypto.identityOpen(mk, accB, id);
+            r.ok("身份信封账号绑定", false);
+        } catch (YecCipher.YecException e) { r.ok("身份信封账号绑定", true); }
+        catch (Throwable t) { r.ok("身份信封账号绑定", false); }
+        r.ok("设备账号指纹", YecCrypto.accountFingerprint(mk, accA)
+                .equals(YecCrypto.accountFingerprint(mk, accA))
+                && !YecCrypto.accountFingerprint(mk, accA)
+                        .equals(YecCrypto.accountFingerprint(mk, accB)));
+        try {
+            String n = YecCrypto.nearSeal(mk, accA, "附近账号探测");
+            String[] o = YecCrypto.nearOpen(mk, accA, n);
+            r.ok("YEC1N 近场认证往返",
+                    o != null && o.length == 2 && accA.equals(o[0])
+                    && "附近账号探测".equals(o[1]));
+            r.ok("近场报文错误账号拒绝", YecCrypto.nearOpen(mk, accB, n) == null);
+            r.ok("近场报文重放拒绝", YecCrypto.nearOpen(mk, accA, n) == null);
+        } catch (Throwable t) {
+            r.ok("YEC1N 近场认证往返", false);
+            r.ok("近场报文错误账号拒绝", false);
+            r.ok("近场报文重放拒绝", false);
+        }
+        try {
+            String im = YecCrypto.imSeal(secret, a, b, 3, 9001L, "IM 统一密文");
+            YecCipher.Open o = YecCrypto.imOpen(secret, a, b, im);
+            r.ok("IM 域信封往返", "IM 统一密文".equals(o.plain) && o.epoch == 3 && o.seq == 9001L);
+        } catch (Throwable t) { r.ok("IM 域信封往返", false); }
+        r.ok("IM 用途域隔离", !java.util.Arrays.equals(
+                YecCipher.derive(secret, salt, YecCrypto.PURPOSE_IM, 0, "x"),
+                YecCipher.derive(secret, salt, "msg", 0, "x")));
+        try {
+            long before = YecStore.get().version(YecArch.topic(YecArch.MODE_MVVM));
+            YecArch.get().emit(YecArch.MODE_MVVM);
+            r.ok("YEC 架构总线版本号", YecStore.get().version(
+                    YecArch.topic(YecArch.MODE_MVVM)) == before + 1);
+        } catch (Throwable t) { r.ok("YEC 架构总线版本号", false); }
+        try {
+            YecIm.get().presence(YecIm.IM_PRESENCE);
+            r.ok("YEC IM 在线版本号", YecStore.get().version(YecIm.IM_PRESENCE) > 0);
+        } catch (Throwable t) { r.ok("YEC IM 在线版本号", false); }
+        try {
+            int n0 = YecDiscovery.get().size();
+            YecDiscovery.get().register(null, "ygSELFTESTDISC", "自检设备", YecIm.CH_NET, "127.0.0.1", "");
+            r.ok("YEC 自动发现目录", YecDiscovery.get().find("ygSELFTESTDISC") != null
+                    && YecDiscovery.get().size() >= n0);
+            YecDiscovery.get().unregister("ygSELFTESTDISC", YecIm.CH_NET);
+        } catch (Throwable t) { r.ok("YEC 自动发现目录", false); }
+        try {
+            android.content.Intent i = new android.content.Intent();
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            YecGuard.get().guardIntent(i, "selftest");
+            r.ok("CLEAR_TASK 拦截", (i.getFlags() & android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK) == 0);
+            YecGuard.get().noteExitAttempt("selftest");
+            r.ok("退出路径审计", YecGuard.get().auditTrail().contains("selftest"));
+        } catch (Throwable t) { r.ok("CLEAR_TASK 拦截", false); r.ok("退出路径审计", false); }
         return r;
     }
 }

@@ -129,6 +129,8 @@ public class App extends Application {
             // 现在：只要主线程守卫已安装，一律不交回系统，改为重新武装守卫并就地留痕；
             // 只有守卫尚未安装（Application 极早期 / so 加载前）才交给系统，避免无界面僵尸进程。
             if (com.yuegchat.app.core.MainLooperGuard.installed()) {
+                try { com.yuegchat.app.yec.YecGuard.get().noteExitAttempt("crash.main"); }
+                catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.MainLooperGuard.rearm(); } catch (Throwable ignored) {}
                 try {
                     com.yuegchat.app.core.AppExecutors.main(new Runnable() {
@@ -139,6 +141,8 @@ public class App extends Application {
                         }
                     });
                 } catch (Throwable ignored) {}
+                // 1.0.36：就地接回主线程消息循环，杜绝「守卫已装但 loop 已死」的隐形退出
+                com.yuegchat.app.core.MainLooperGuard.resumeLoop();
                 return;
             }
             if (previous != null) previous.uncaughtException(thread, ex);

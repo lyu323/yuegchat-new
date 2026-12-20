@@ -90,6 +90,25 @@ public final class MainLooperGuard {
         }
     }
 
+    /**
+     * 1.0.36：CrashHandler 主线程兜底专用。
+     * 异常若冲出 framework 的 Looper.loop() 到达 UncaughtExceptionHandler，
+     * 仅 post 一个新 Runnable 是没用的 —— 消息队列已经没人消费，App 先卡死再被系统杀掉，
+     * 表现就是「用着用着突然退出」。这里就地重新进入 loop，把主线程消息循环接回来。
+     */
+    public static void resumeLoop() {
+        if (!installed || quitting) return;
+        try {
+            while (true) {
+                try {
+                    Looper.loop();
+                    forceRearm();
+                    return;
+                } catch (Throwable t) { handle(appCtx, t); }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static boolean installed() { return installed; }
     public static int intercepted() { return intercepted; }
     public static int rearmed() { return rearmed; }

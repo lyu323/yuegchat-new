@@ -1,0 +1,138 @@
+package com.yuegchat.app.yec;
+
+import com.yuegchat.app.core.RustCore;
+
+/**
+ * YEC 1.0.36 · 加密系统高阶门面。
+ *
+ * 在 YecCipher（协议层）之上补齐三块「此前只有概念、没有统一入口」的能力：
+ *  1) 身份域 identity：设备账号与主密钥的绑定指纹、身份信封（YEC1I:）
+ *  2) 近场域 near：发现/发送报文的认证信封（YEC1N:），账号绑定 + 30 秒窗口
+ *  3) IM 域 im：跨通道消息统一信封与会话密钥轮换
+ *
+ * 所有信封共用 YEC1 头部格式与 HKDF 域分离，只是 purpose 不同：
+ * 同一根密钥在 msg / vault / pay / voip / identity / near / im / arch 下派生出
+ * 完全无关的密钥，任何跨用途重放、密钥复用、改头部字段都过不了 GCM 认证。
+ */
+public final class YecCrypto {
+
+    public static final String PURPOSE_IDENTITY = "identity", PURPOSE_NEAR = "near",
+            PURPOSE_IM = "im", PURPOSE_ARCH = "arch";
+
+    private static final long NEAR_WINDOW_MS = 30000L;
+    private static final java.util.Map<String, Long> NEAR_SEQ =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Long>(64, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Long> e) {
+                    return size() > 256;
+                }
+            });
+    private static volatile long nearAccepted = 0, nearRejected = 0, identityAccepted = 0;
+
+    private YecCrypto() {}
+
+    /** 设备账号指纹：两台设备互报账号时用于确认身份，不暴露主密钥 */
+    public static String accountFingerprint(String masterKey, String account) {
+        return YecCipher.accountFingerprint(masterKey, account);
+    }
+
+    /**
+     * 身份信封：把「账号 + 展示名 + 通道能力」封进 YEC1I，AAD 与 purpose 都绑定 identity。
+     * 近场/联网互报身份时用它，避免明文 id 被任意伪造。
+     */
+    public static String identitySeal(String masterKey, String account, String payload)
+            throws YecCipher.YecException {
+        String body = account + "|" + (payload == null ? "" : payload);
+        String raw = YecCipher.sealWithPurpose(masterKey, "device", "identity", 0,
+                nextSeq("identity"), 0, body, PURPOSE_IDENTITY);
+        return YecCipher.IDENTITY_PREFIX + raw.substring(YecCipher.PREFIX.length());
+    }
+
+    /** 解身份信封：校验账号一致、时间窗、防重放，失败一律抛异常 */
+    public static String identityOpen(String masterKey, String account, String raw)
+            throws YecCipher.YecException {
+        if (raw == null || !raw.startsWith(YecCipher.IDENTITY_PREFIX))
+            throw new YecCipher.YecException("非 YEC1I 身份信封");
+        YecCipher.Open o = YecCipher.openWithPurpose(
+                YecCipher.PREFIX + raw.substring(YecCipher.IDENTITY_PREFIX.length()),
+                masterKey, "identity", "device", PURPOSE_IDENTITY);
+        long now = System.currentTimeMillis();
+        if (Math.abs(now - o.ts) > YecCipher.replayWindowMs())
+            throw new YecCipher.YecException("身份信封超出有效窗口");
+        int i = o.plain.indexOf('|');
+        String acc = i < 0 ? "" : o.plain.substring(0, i);
+        if (account != null && !account.equals(acc))
+            throw new YecCipher.YecException("身份信封账号不匹配");
+        identityAccepted++;
+        return i < 0 ? "" : o.plain.substring(i + 1);
+    }
+
+    /** 近场认证报文：账号绑定 + 30 秒窗口 + 单调序号，防止旧报文被回放冒充在线 */
+    public static String nearSeal(String masterKey, String account, String text)
+            throws YecCipher.YecException {
+        String body = account + "|" + (text == null ? "" : text);
+        String raw = YecCipher.sealWithPurpose(masterKey, account, "near", 0,
+                nextSeq(account), 0, body, PURPOSE_NEAR);
+        return YecCipher.NEAR_PREFIX + raw.substring(YecCipher.PREFIX.length());
+    }
+
+    /** 带显式账号的近场解封（推荐：JSON 里的 acc 与信封账号双重校验） */
+    public static String[] nearOpen(String masterKey, String account, String raw) {
+        if (raw == null || !raw.startsWith(YecCipher.NEAR_PREFIX)) return null;
+        try {
+            String inner = YecCipher.PREFIX + raw.substring(YecCipher.NEAR_PREFIX.length());
+            YecCipher.Open o = YecCipher.openWithPurpose(inner, masterKey, account, "near", PURPOSE_NEAR);
+            long now = System.currentTimeMillis();
+            if (Math.abs(now - o.ts) > NEAR_WINDOW_MS) return null;
+            synchronized (NEAR_SEQ) {
+                Long last = NEAR_SEQ.get(account);
+                if (last != null && o.seq <= last) return null;
+                NEAR_SEQ.put(account, o.seq);
+            }
+            int i = o.plain.indexOf('|');
+            if (i < 0 || !account.equals(o.plain.substring(0, i))) return null;
+            nearAccepted++;
+            return new String[]{account, o.plain.substring(i + 1)};
+        } catch (Throwable t) { nearRejected++; return null; }
+    }
+
+    /** IM 统一信封：跨局域网/蓝牙/联网通道复用同一密文格式（purpose=im） */
+    public static String imSeal(String sessionKey, String from, String to, long epoch,
+                                long seq, String text) throws YecCipher.YecException {
+        return YecCipher.sealWithPurpose(sessionKey, from, to, epoch, seq, 0, text, PURPOSE_IM);
+    }
+
+    public static YecCipher.Open imOpen(String sessionKey, String from, String to, String raw)
+            throws YecCipher.YecException {
+        return YecCipher.openWithPurpose(raw, sessionKey, to, from, PURPOSE_IM);
+    }
+
+    /** 会话密钥轮换：旧链单向推进，旧密钥无法推出新链（前向保密） */
+    public static String rotate(String chainHex) { return YecCipher.ratchetStep(chainHex); }
+
+    public static String initialChain(String secret, String ctx) {
+        return YecCipher.initialChain(secret, ctx);
+    }
+
+    private static long nextSeq(String owner) {
+        java.util.concurrent.atomic.AtomicLong a;
+        synchronized (SEQ) {
+            a = SEQ.get(owner);
+            if (a == null) {
+                a = new java.util.concurrent.atomic.AtomicLong(
+                        System.currentTimeMillis() / 1000L & 0x7FFFFFFFL);
+                SEQ.put(owner, a);
+            }
+        }
+        return a.incrementAndGet();
+    }
+
+    private static final java.util.Map<String, java.util.concurrent.atomic.AtomicLong> SEQ =
+            java.util.Collections.synchronizedMap(
+                    new java.util.HashMap<String, java.util.concurrent.atomic.AtomicLong>());
+
+    public static String metrics() {
+        return "YEC 加密门面 · 身份 " + identityAccepted + " · 近场认证 " + nearAccepted
+                + " / 拒绝 " + nearRejected + " · 域 "
+                + "msg/ratchet/vault/pay/voip/meta/identity/near/im/arch";
+    }
+}

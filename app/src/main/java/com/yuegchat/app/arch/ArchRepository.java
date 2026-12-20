@@ -42,6 +42,7 @@ public final class ArchRepository {
     public void putInt(Context c, String key, int v) {
         try { UiKit.prefs(c).edit().putInt(key, v).apply(); } catch (Throwable ignored) {}
         ArchBus.get().emit("pref:" + key);
+        try { com.yuegchat.app.yec.YecArch.get().emit("pref:" + key); } catch (Throwable ignored) {}
         try { com.yuegchat.app.yec.YecStore.get().commit(
                 com.yuegchat.app.yec.YecStore.APPEARANCE); } catch (Throwable ignored) {}
     }
@@ -49,6 +50,7 @@ public final class ArchRepository {
     public void putBoolean(Context c, String key, boolean v) {
         try { UiKit.prefs(c).edit().putBoolean(key, v).apply(); } catch (Throwable ignored) {}
         ArchBus.get().emit("pref:" + key);
+        try { com.yuegchat.app.yec.YecArch.get().emit("pref:" + key); } catch (Throwable ignored) {}
         try { com.yuegchat.app.yec.YecStore.get().commit(
                 com.yuegchat.app.yec.YecStore.APPEARANCE); } catch (Throwable ignored) {}
     }
@@ -63,7 +65,10 @@ public final class ArchRepository {
 
     /** 数据层变更 → 通知既有 RefreshBus（老页面不动也能收到） */
     public void notifyData(int type) {
+        // 1.0.36：数据变更同时推进 IM / 架构 YEC 版本号
         try { RefreshBus.emit(type); } catch (Throwable ignored) {}
+        try { com.yuegchat.app.yec.YecIm.get().presence(
+                com.yuegchat.app.yec.YecIm.IM_CONVERSATION); } catch (Throwable ignored) {}
     }
 
     public DataHub hub(Context c) {

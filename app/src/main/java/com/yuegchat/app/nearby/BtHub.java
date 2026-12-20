@@ -178,6 +178,16 @@ public final class BtHub {
             sockets.add(e);
         }
         changed();
+        // 1.0.36：连接建立立即交换设备账号身份（YEC1I 信封），自动检测无需手动点设备
+        try {
+            JSONObject ident = new JSONObject().put("t", "ident").put("id", account)
+                    .put("name", name).put("ident",
+                            com.yuegchat.app.yec.YecDiscovery.selfIdentity(ctx, account, name));
+            if (e.out != null) {
+                byte[] ib = (ident.toString() + "\n").getBytes("UTF-8");
+                synchronized (e) { e.out.write(ib); e.out.flush(); }
+            }
+        } catch (Throwable ignored) {}
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -188,12 +198,39 @@ public final class BtHub {
                             JSONObject j = new JSONObject(line);
                             String text = j.optString("text", "");
                             String remote = j.optString("id", "");
-                            persist(e.id, e.peer, text, remote);
-                            msg(e.peer, text);
+                            if ("ident".equals(j.optString("t", ""))) {
+                                // 对方设备账号 + 身份信封 → 登记到 YEC 自动发现目录
+                                if (!remote.isEmpty()) {
+                                    e.peer = j.optString("name", e.peer);
+                                    e.id = "bt:" + remote;
+                                    try { com.yuegchat.app.yec.YecDiscovery.get().register(ctx,
+                                            remote, e.peer, com.yuegchat.app.yec.YecIm.CH_BT,
+                                            e.socket.getRemoteDevice() == null ? "" :
+                                                    e.socket.getRemoteDevice().getAddress(),
+                                            j.optString("ident", "")); } catch (Throwable ignored) {}
+                                    changed();
+                                }
+                                continue;
+                            }
+                            String plain = text;
+                            if (text.startsWith(com.yuegchat.app.yec.YecCipher.NEAR_PREFIX)) {
+                                String[] r = com.yuegchat.app.yec.YecCrypto.nearOpen(
+                                        com.yuegchat.app.yec.YecDiscovery.deviceMaster(ctx), remote, text);
+                                if (r == null) { log("拒绝未通过 YEC 认证的蓝牙报文"); continue; }
+                                plain = r[1];
+                            }
+                            if (plain == null || plain.trim().isEmpty()) continue;
+                            persist(e.id, e.peer, plain, remote);
+                            msg(e.peer, plain);
                         } catch (Throwable ignored) { persist(e.id, e.peer, line, ""); msg(e.peer, line); }
                     }
                 } catch (Throwable ignored) {}
                 synchronized (sockets) { sockets.remove(e); }
+                try {
+                    String acc = e.id.startsWith("bt:") ? e.id.substring(3) : "";
+                    if (!acc.isEmpty() && !acc.contains(":")) com.yuegchat.app.yec.YecDiscovery.get()
+                            .unregister(acc, com.yuegchat.app.yec.YecIm.CH_BT);
+                } catch (Throwable ignored) {}
                 try { s.close(); } catch (Throwable ignored) {}
                 log("蓝牙连接已断开：" + e.peer);
                 changed();
@@ -247,7 +284,8 @@ public final class BtHub {
         if (text == null || text.trim().isEmpty()) return;
         String who = (remote != null && !remote.isEmpty() && !remote.equals(account))
                 ? remote : id;
-        com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text);
+        com.yuegchat.app.yec.YecIm.get().inbound(ctx, com.yuegchat.app.yec.YecIm.CH_BT,
+                who, nm, text);
     }
 
     private void log(String s) { if (listener != null) listener.onLog(s); }

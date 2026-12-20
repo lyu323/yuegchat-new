@@ -33,7 +33,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.35-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.36-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -84,10 +84,50 @@ public class SelfCheckActivity extends BaseActivity {
         }});
         safe("yec-arch", new Runnable() { @Override public void run() {
             String st = com.yuegchat.app.yec.Yec.get().status();
-            boolean ok = st.contains("YEC/1.0.35") && st.contains("YEC 总线")
+            boolean ok = st.contains("YEC/1.0.36") && st.contains("YEC 总线")
                     && com.yuegchat.app.yec.YecStore.get().version("yec.selftest") > 0
                     && com.yuegchat.app.yec.YecDispatcher.get().status().contains("帧调度");
             check("YEC 高精密架构流水线", ok, st.replace("\n", " · "));
+        }});
+        safe("yec-stack", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.Yec.Report r = com.yuegchat.app.yec.Yec.get().selfTest();
+            boolean ok = r.fail == 0 && r.pass >= 20
+                    && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
+                    && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
+                    && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
+                    && com.yuegchat.app.yec.YecCrypto.metrics().contains("identity");
+            check("YEC 全栈自检（加密/架构/IM/发现）", ok,
+                    r.pass + "/" + (r.pass + r.fail) + " 项 · "
+                    + com.yuegchat.app.yec.YecArch.get().status() + " · "
+                    + com.yuegchat.app.yec.YecIm.get().status() + " · "
+                    + com.yuegchat.app.yec.YecDiscovery.get().status());
+        }});
+        safe("yec-arch-im", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.YecStore.get().version(
+                    com.yuegchat.app.yec.YecArch.topic("mvc")) >= 0
+                    && com.yuegchat.app.yec.YecStore.get().version(
+                            com.yuegchat.app.yec.YecIm.IM_MESSAGE) >= 0;
+            check("MVC/MVP/MVVM 与 IM 并入 YEC", ok,
+                    com.yuegchat.app.yec.YecArch.get().status() + " · "
+                    + com.yuegchat.app.yec.YecIm.get().status() + " · "
+                    + com.yuegchat.app.yec.Yec.get().bus().status());
+        }});
+        safe("yec-discovery", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecDiscovery d = com.yuegchat.app.yec.YecDiscovery.get();
+            boolean ok = d.status().contains("自动发现") && d.snapshot() != null;
+            check("自动检测附近的人和设备账号", ok, d.status() + " · "
+                    + com.yuegchat.app.yec.YecCrypto.metrics());
+        }});
+        safe("yec-exit-guard", new Runnable() { @Override public void run() {
+            android.content.Intent i = new android.content.Intent();
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            com.yuegchat.app.yec.YecGuard.get().guardIntent(i, "selfcheck");
+            boolean ok = (i.getFlags() & android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK) == 0
+                    && com.yuegchat.app.yec.YecGuard.get().auditTrail().contains("selfcheck")
+                    && com.yuegchat.app.core.MainLooperGuard.installed();
+            check("不退出契约：意图守卫与审计", ok,
+                    com.yuegchat.app.yec.YecGuard.get().status() + " · "
+                    + com.yuegchat.app.yec.YecGuard.get().auditTrail());
         }});
         safe("yec-global", new Runnable() { @Override public void run() {
             String cover = com.yuegchat.app.yec.Yec.get().coverage();

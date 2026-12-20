@@ -74,6 +74,11 @@ public final class PeerDirectory {
 
     public synchronized Peer peer(String account) { return byAccount.get(account); }
 
+    /** 1.0.36：供 YEC 自动发现层枚举已识别账号（不暴露内部 Map） */
+    public synchronized java.util.List<String> accounts() {
+        return new java.util.ArrayList<String>(byAccount.keySet());
+    }
+
     public synchronized int size() { return byAccount.size(); }
 
     public synchronized String summary() {

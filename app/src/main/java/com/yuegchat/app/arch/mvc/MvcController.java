@@ -11,6 +11,8 @@ import com.yuegchat.app.arch.ArchRepository;
  * Model 与 View 不直接绑定，但共享 ArchRepository，并监听 ArchBus 接收其它模式的变更。
  */
 public class MvcController implements ArchRegistry.Bound, ArchBus.Observer, MvcModel.Listener {
+    /** 1.0.36：MVC 组件登记为 YEC 架构订阅者，版本号变化才刷新 */
+    protected com.yuegchat.app.yec.YecArch.Sink yecSink;
 
     protected final MvcModel model = new MvcModel();
     protected MvcView view;
@@ -46,11 +48,18 @@ public class MvcController implements ArchRegistry.Bound, ArchBus.Observer, MvcM
     @Override public void onBind(Activity a) {
         activity = a;
         ArchBus.get().register(this);
+        yecSink = new com.yuegchat.app.yec.YecArch.Sink() {
+            @Override public void onArchVersion(String topic, long version) {
+                if (activity != null) load(activity);
+            }
+        };
+        com.yuegchat.app.yec.YecArch.get().bind(a, com.yuegchat.app.yec.YecArch.MODE_MVC, yecSink);
         load(a);
     }
 
     @Override public void onUnbind() {
         ArchBus.get().unregister(this);
+        try { com.yuegchat.app.yec.YecArch.get().unbind(activity); } catch (Throwable ignored) {}
         view = null; activity = null;
     }
 

@@ -19,10 +19,18 @@ public abstract class MvpPresenter<V extends MvpView> implements ArchRegistry.Bo
     @Override public void onBind(Activity a) {
         activity = a;
         ArchBus.get().register(this);
+        // 1.0.36：MVP Presenter 经 YEC 版本号接收变更，不再全量遍历观察者
+        com.yuegchat.app.yec.YecArch.get().bind(a, com.yuegchat.app.yec.YecArch.MODE_MVP,
+                new com.yuegchat.app.yec.YecArch.Sink() {
+                    @Override public void onArchVersion(String topic, long version) {
+                        onArchEvent(topic);
+                    }
+                });
     }
 
     @Override public void onUnbind() {
         ArchBus.get().unregister(this);
+        try { com.yuegchat.app.yec.YecArch.get().unbind(activity); } catch (Throwable ignored) {}
         detach(); activity = null;
     }
 

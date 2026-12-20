@@ -22,12 +22,12 @@ import java.util.List;
 import java.util.Map;
 import com.yuegchat.app.core.BaseActivity;
 
-/** 近场通信：本地局域网（UDP 发现 + 文本消息）与蓝牙（已配对 RFCOMM）双通道。 */
+/** 1.0.36 自动发现与发送：局域网 + 蓝牙 + 联网三通道统一由 YEC 检测账号并自动发送。 */
 public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtHub.Listener {
 
     private final Handler h = new Handler(Looper.getMainLooper());
-    private LinearLayout box, lanPeers, btPeers, logBox;
-    private TextView lanState, btState;
+    private LinearLayout box, lanPeers, btPeers, logBox, foundBox;
+    private TextView lanState, btState, foundState;
     private EditText input;
     private LanHub lan;
     private BtHub bt;
@@ -51,9 +51,23 @@ public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtH
         sv.addView(box, new ScrollView.LayoutParams(-1, -2));
         setContentView(sv);
 
-        box.addView(UiKit.header(this, "近场通信",
-                "本地局域网 + 蓝牙发消息，不经过任何服务器",
+        box.addView(UiKit.header(this, "自动发现与发送",
+                "自动检测附近的人和设备账号 · YEC 加密认证 · 不经过任何服务器",
                 new View.OnClickListener() { @Override public void onClick(View v) { UiKit.back(NearbyActivity.this); } }));
+
+        // ---- 1.0.36 自动检测附近的人和设备账号 ----
+        box.addView(UiKit.section(this, "附近的人和设备账号（自动检测）"));
+        LinearLayout fcard = UiKit.card(this);
+        foundState = UiKit.text(this, "", UiKit.Tokens.TEXT_SUBTITLE, UiKit.TEXT_SUB);
+        fcard.addView(foundState);
+        foundBox = new LinearLayout(this);
+        foundBox.setOrientation(LinearLayout.VERTICAL);
+        fcard.addView(foundBox);
+        box.addView(fcard);
+        box.addView(UiKit.iconRow(this, "一键自动检测", "同时拉起局域网发现 / 蓝牙服务 / 联网设备目录", "检测",
+                new View.OnClickListener() { @Override public void onClick(View v) { autoDetect(); } }));
+        box.addView(UiKit.iconRow(this, "自动发送给全部账号", "按账号自动选最优通道，报文由 YEC near 域认证", "发送",
+                new View.OnClickListener() { @Override public void onClick(View v) { autoSend(); } }));
 
         // ---- 局域网 ----
         box.addView(UiKit.section(this, "本地局域网（同一 Wi-Fi）"));
@@ -128,7 +142,9 @@ public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtH
         box.addView(lc);
         LinearLayout tip = UiKit.card(this);
         tip.addView(UiKit.text(this,
-                "· 局域网需两台设备在同一 Wi-Fi，且路由器未开启 AP 隔离\n"
+                "· 自动检测会同时拉起局域网 / 蓝牙 / 联网目录，按设备账号去重并校验 YEC 身份\n"
+              + "· 自动发送按账号选最优通道，报文 YEC1N 认证（30 秒窗口 + 单调序号）\n"
+              + "· 局域网需两台设备在同一 Wi-Fi，且路由器未开启 AP 隔离\n"
               + "· 蓝牙仅连接「已配对」设备，双方需先在系统设置配对并同时打开本页\n"
               + "· 全部报文只在本机网络内传输；远程后端保持关闭，消息不上传服务器\n"
               + "· 收到的消息统一落本机库：回到「消息」页即可看到，加密通话密文需会话密钥解密",
@@ -138,6 +154,27 @@ public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtH
         box.addView(tip, tlp);
 
         refresh();
+        // 1.0.36：进页即自动检测，无需手动点「启动」
+        autoDetect();
+        // 目录变更由 YEC 版本号合帧局部刷新，不整页重建
+        yec(com.yuegchat.app.yec.YecIm.IM_PRESENCE,
+                new Runnable() { @Override public void run() { refresh(); } });
+    }
+
+    private void autoDetect() {
+        int n = com.yuegchat.app.yec.YecDiscovery.get().autoDetect(this, account, displayName);
+        log("自动检测：" + n + " 条通道已就绪 · " + com.yuegchat.app.yec.YecDiscovery.get().lastLog());
+        UiKit.toast(this, "已自动检测 " + n + " 条通道");
+        refresh();
+    }
+
+    private void autoSend() {
+        String text = input == null ? "" : input.getText().toString().trim();
+        if (text.isEmpty()) { UiKit.toast(this, "请输入消息"); return; }
+        int n = com.yuegchat.app.yec.YecDiscovery.get().autoSend(this, text);
+        log(com.yuegchat.app.yec.YecDiscovery.get().lastLog() + "：" + text);
+        UiKit.toast(this, n > 0 ? "已自动发送给 " + n + " 个账号" : "暂无附近账号，请先自动检测");
+        if (n > 0) input.setText("");
     }
 
     private void ensureBtPermission() {
@@ -198,6 +235,34 @@ public class NearbyActivity extends BaseActivity implements LanHub.Listener, BtH
 
     private void refresh() {
         if (lanState == null || isFinishing() || isDestroyedCompat()) return;
+        com.yuegchat.app.yec.YecDiscovery disc = com.yuegchat.app.yec.YecDiscovery.get();
+        java.util.List<com.yuegchat.app.yec.YecDiscovery.Peer> found = disc.snapshot();
+        foundState.setText("状态：" + disc.lastLog() + " · 已发现 " + found.size() + " 个账号"
+                + "\n本机账号：" + account + " · 身份指纹 "
+                + com.yuegchat.app.yec.YecCipher.fingerprint(account).substring(0, 12) + "…");
+        foundBox.removeAllViews();
+        if (found.isEmpty()) {
+            foundBox.addView(UiKit.text(this, "暂未发现附近账号，点「一键自动检测」刷新",
+                    UiKit.Tokens.TEXT_CAPTION, UiKit.TEXT_MUTED));
+        } else {
+            for (final com.yuegchat.app.yec.YecDiscovery.Peer p : found) {
+                TextView t = UiKit.text(this, "▸ " + p.name + "  (" + p.account + ")\n    "
+                        + p.channelName() + (p.endpoint.isEmpty() ? "" : " · " + p.endpoint)
+                        + (p.verified ? " · YEC 身份已认证" : " · 未认证")
+                        + "  点击单独发送", UiKit.Tokens.TEXT_CAPTION, UiKit.accent(this));
+                t.setPadding(0, UiKit.dp(this, 8), 0, 0);
+                t.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                    String s = input.getText().toString().trim();
+                    if (s.isEmpty()) { UiKit.toast(NearbyActivity.this, "请先输入消息"); return; }
+                    boolean ok = disc.sendTo(NearbyActivity.this, p.account, s);
+                    log((ok ? "我 → " : "发送失败 → ") + p.account + "：" + s);
+                    UiKit.toast(NearbyActivity.this, ok ? "已发送" : "发送失败（已入离线队列）");
+                    if (ok) input.setText("");
+                } });
+                UiKit.press(t);
+                foundBox.addView(t);
+            }
+        }
         lanState.setText("状态：" + (lan.isRunning() ? "监听中" : "未启动")
                 + " / 本机 IP：" + lan.localIp() + " / 端口 " + LanHub.PORT
                 + " / 已发现 " + lan.peers().size() + " 台");

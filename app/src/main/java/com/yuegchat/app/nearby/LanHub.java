@@ -135,8 +135,15 @@ public final class LanHub {
         socket = null;
         try { if (lock != null && lock.isHeld()) lock.release(); } catch (Throwable ignored) {}
         lock = null;
+        java.util.List<String> accs;
+        synchronized (accounts) { accs = new java.util.ArrayList<String>(accounts.values()); }
+        accounts.clear();
         synchronized (peers) { peers.clear(); }
         synchronized (seen) { seen.clear(); }
+        try {
+            for (String a : accs) com.yuegchat.app.yec.YecDiscovery.get().unregister(
+                    a, com.yuegchat.app.yec.YecIm.CH_LAN);
+        } catch (Throwable ignored) {}
         log("局域网监听已停止");
     }
 
@@ -155,9 +162,15 @@ public final class LanHub {
 
     private String packet(String type, String text) {
         try {
-            return new JSONObject().put("t", type).put("id", account)
+            JSONObject j = new JSONObject().put("t", type).put("id", account)
                     .put("uid", uid).put("name", name).put("text", text)
-                    .put("ts", System.currentTimeMillis()).toString();
+                    .put("ts", System.currentTimeMillis());
+            // 1.0.36：广播携带 YEC1I 身份信封，对方据此确认账号确实属于这台设备
+            try {
+                String ident = com.yuegchat.app.yec.YecDiscovery.selfIdentity(ctx, account, name);
+                if (ident != null && !ident.isEmpty()) j.put("ident", ident);
+            } catch (Throwable ignored) {}
+            return j.toString();
         } catch (Throwable t) { return "{}"; }
     }
 
@@ -196,12 +209,36 @@ public final class LanHub {
                 if ("hello".equals(t)) {
                     boolean fresh = !peers.containsKey(ip);
                     peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
+                    if (!id.isEmpty()) accounts.put(ip, id);
+                    // 1.0.36：统一登记到 YEC 自动发现目录（账号 + 通道 + 端点 + 身份信封）
+                    try { com.yuegchat.app.yec.YecDiscovery.get().register(ctx, id, nm,
+                            com.yuegchat.app.yec.YecIm.CH_LAN, ip, j.optString("ident", "")); }
+                    catch (Throwable ignored) {}
                     if (fresh) { log("发现设备 " + nm + " (" + ip + ")"); changed(); sendRaw(ip, packet("hello", "")); }
+                } else if ("ident".equals(t)) {
+                    // 蓝牙/新版本单独发的身份帧
+                    peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
+                    if (!id.isEmpty()) accounts.put(ip, id);
+                    try { com.yuegchat.app.yec.YecDiscovery.get().register(ctx, id, nm,
+                            com.yuegchat.app.yec.YecIm.CH_LAN, ip, j.optString("ident", "")); }
+                    catch (Throwable ignored) {}
                 } else if ("msg".equals(t)) {
                     peers.put(ip, nm); seen.put(ip, System.currentTimeMillis());
+                    // 1.0.36：YEC1N 认证报文先解封（30s 窗口 + 单调序号），旧版明文兼容
+                    String plain = text;
+                    if (text.startsWith(com.yuegchat.app.yec.YecCipher.NEAR_PREFIX)) {
+                        String[] r = com.yuegchat.app.yec.YecCrypto.nearOpen(
+                                com.yuegchat.app.yec.YecDiscovery.deviceMaster(ctx), id, text);
+                        if (r == null) { log("拒绝未通过 YEC 认证的近场报文 " + ip); continue; }
+                        plain = r[1];
+                    }
+                    if (!id.isEmpty()) accounts.put(ip, id);
+                    try { com.yuegchat.app.yec.YecDiscovery.get().register(ctx, id, nm,
+                            com.yuegchat.app.yec.YecIm.CH_LAN, ip, j.optString("ident", "")); }
+                    catch (Throwable ignored) {}
                     // 始终落库 + 通知，页面返回/销毁后消息也不丢（旧版只回调 listener，返回即静默丢失）
-                    persist(ip, nm, text, id);
-                    msg(ip, nm, text); changed();
+                    persist(ip, nm, plain, id);
+                    msg(ip, nm, plain); changed();
                 }
                 // 清理 90 秒未见的设备
                 long now = System.currentTimeMillis();
@@ -212,7 +249,13 @@ public final class LanHub {
                         Map.Entry<String, Long> e = it.next();
                         if (now - e.getValue() > 90000L) {
                             it.remove();
-                            synchronized (peers) { peers.remove(e.getKey()); }
+                            final String goneIp = e.getKey();
+                            synchronized (peers) { peers.remove(goneIp); }
+                            String gone = accounts.remove(goneIp);
+                            if (gone != null && !gone.isEmpty()) {
+                                try { com.yuegchat.app.yec.YecDiscovery.get().unregister(
+                                        gone, com.yuegchat.app.yec.YecIm.CH_LAN); } catch (Throwable ignored) {}
+                            }
                             dirty = true;
                         }
                     }
@@ -232,7 +275,8 @@ public final class LanHub {
         String who = (remoteId != null && !remoteId.isEmpty() && !remoteId.equals(account))
                 ? remoteId : ip;
         // 统一收件口径：占位用户 / 好友策略 / 编解码 / 刷新事件全在 DataHub
-        com.yuegchat.app.net.TransportHub.onRaw(ctx, who, nm, text, ip);
+        com.yuegchat.app.yec.YecIm.get().inbound(ctx, com.yuegchat.app.yec.YecIm.CH_LAN,
+                who, nm, text, ip);
     }
 
     private void log(final String s) { if (listener != null) listener.onLog(s); }

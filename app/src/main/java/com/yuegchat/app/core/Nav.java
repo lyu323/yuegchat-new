@@ -94,6 +94,8 @@ public final class Nav {
             // 改为 CLEAR_TOP|SINGLE_TOP + Router 安全启动，只有确认启动成功才收尾。
             Intent i = new Intent(a, login);
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            com.yuegchat.app.yec.YecGuard.get().guardIntent(i, "nav.logout");
+            com.yuegchat.app.yec.YecGuard.get().noteExitAttempt("nav.logout");
             if (!Router.start(a, i)) { UiKit.toast(a, "退出失败，请重试"); return; }
             // 1.0.34：旧版在这里 UiKit.back(a) —— 主页是 task root，back 会先
             // Router.home(CLEAR_TOP) 把刚启动的登录页清掉，再 finish 主页 → 任务栈空 → 回桌面。

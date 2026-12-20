@@ -105,6 +105,9 @@ public final class Router {
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             if (extras != null) i.putExtras(extras);
             if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // 1.0.36：统一由 YEC 不退出契约剥离危险 flag
+            com.yuegchat.app.yec.YecGuard.get().guardIntent(i, "router.home");
+            com.yuegchat.app.yec.YecGuard.get().noteExitAttempt("router.home");
             c.startActivity(i);
             return true;
         } catch (Throwable t) { AppLog.e("Router.home", t); return false; }

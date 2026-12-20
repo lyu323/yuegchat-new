@@ -227,6 +227,7 @@ public final class VoipManager {
         try {
             Intent i = new Intent(app, VoipCallActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            com.yuegchat.app.yec.YecGuard.get().guardIntent(i, "voip.incoming");
             i.putExtra("peer", peer);
             app.startActivity(i);
         } catch (Throwable t) { com.yuegchat.app.core.AppLog.e("VoipManager.openUi", t); }

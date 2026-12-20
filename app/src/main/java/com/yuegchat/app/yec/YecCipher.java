@@ -74,7 +74,12 @@ public final class YecCipher {
     public static final String PREFIX = "YEC1:";
     /** 本地保管库专用前缀：与端到端 YEC1 信封区分，且不套用 5 分钟在线窗口 */
     public static final String VAULT_PREFIX = "YEC1V:";
-    public static final String VERSION = "YEC/1";
+    public static final String VERSION = "YEC/1.0.36";
+    /** 1.0.36 新增用途域信封前缀：身份 / 近场发现报文 */
+    public static final String IDENTITY_PREFIX = "YEC1I:", NEAR_PREFIX = "YEC1N:";
+
+    /** 在线信封重放窗口（毫秒），供高阶门面复用同一口径 */
+    public static long replayWindowMs() { return WINDOW_MS; }
     public static final int FLAG_RATCHET = 1, FLAG_GROUP = 2;
     private static final byte[] MAGIC = {'Y', 'E', 'C', '1'};
     private static final byte VER = 1, ALG = 1;
@@ -156,6 +161,25 @@ public final class YecCipher {
     public static String seal(String secret, String from, String to, long epoch, long seq,
                               int flags, String plain) throws YecException {
         return seal(secret, from, to, epoch, seq, flags, plain, "msg");
+    }
+
+    /** 1.0.36：显式用途域封装（identity / near / voip / meta 等高阶门面使用） */
+    public static String sealWithPurpose(String secret, String from, String to, long epoch,
+                                        long seq, int flags, String plain, String purpose)
+            throws YecException {
+        return seal(secret, from, to, epoch, seq, flags, plain, purpose);
+    }
+
+    public static Open openWithPurpose(String raw, String secret, String from, String to,
+                                       String purpose) throws YecException {
+        return open(raw, secret, from, to, purpose);
+    }
+
+    /** 设备账号与根密钥的绑定指纹：近场发现时用于确认「这个账号确实是这台设备」 */
+    public static String accountFingerprint(String masterKey, String account) {
+        return fingerprint(sas(masterKey + "|" + account) + toHex(
+                derive(masterKey, ("YEC/1/identity/" + account).getBytes(
+                        java.nio.charset.Charset.forName("UTF-8")), "identity", 0, account)));
     }
 
     /** 指定用途域的封装：purpose 同时进入 HKDF info 与 AAD，跨用途密文不可互解 */
