@@ -44,8 +44,9 @@ public class App extends Application {
                 catch (Throwable ignored) {}
                 if (com.yuegchat.app.core.StartupGuard.safeMode()) return;   // 安全模式先保主界面
                 try { com.yuegchat.app.net.TransportHub.init(App.this); } catch (Throwable ignored) {}
-                // 1.0.49：通道起来后补投在途到账通知（冷启动 / 后台被滑后重新上线）
-                try { com.yuegchat.app.utils.TransferLedger.get(App.this).retry(App.this); }
+                // 1.0.50：通道起来后统一补投（聊天/好友/资料卡/钱包在途），
+                // 冷启动 / 后台被滑后重新上线都能收到离线期间的消息
+                try { com.yuegchat.app.yec.MessageReliability.retry(App.this); }
                 catch (Throwable ignored) {}
             }
         }, com.yuegchat.app.core.StartupGuard.degraded() ? 4000L : 1800L);
@@ -75,8 +76,8 @@ public class App extends Application {
                 foreground = a;
                 try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.UiEngine.resume(a); } catch (Throwable ignored) {}
-                // 1.0.49：任意页面回前台都补投一次（每条台账自带 30s 节流）
-                try { com.yuegchat.app.utils.TransferLedger.get(a).retry(a); }
+                // 1.0.50：任意页面回前台都补投一次（门面自带 8s 节流 + 防重入）
+                try { com.yuegchat.app.yec.MessageReliability.retry(a); }
                 catch (Throwable ignored) {}
             }
             @Override public void onActivityPaused(android.app.Activity a) {

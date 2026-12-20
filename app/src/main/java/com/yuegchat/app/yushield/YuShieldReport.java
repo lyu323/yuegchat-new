@@ -43,10 +43,14 @@ public final class YuShieldReport {
              .put("levelName", YuShieldPolicy.levelName(level));
             JSONArray a = new JSONArray();
             for (Item i : items) {
-                JSONObject x = new JSONObject();
-                x.put("name", i.name).put("detail", i.detail)
-                 .put("weight", i.weight).put("abnormal", i.abnormal);
-                a.put(x);
+                // 1.0.50：单条明细异常只跳过该条，不让整份报告退化成 "{}"
+                try {
+                    JSONObject x = new JSONObject();
+                    x.put("name", i.name == null ? "" : i.name)
+                     .put("detail", i.detail == null ? "" : i.detail)
+                     .put("weight", i.weight).put("abnormal", i.abnormal);
+                    a.put(x);
+                } catch (Throwable ignored) {}
             }
             o.put("items", a);
             return o.toString();

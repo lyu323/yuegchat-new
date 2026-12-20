@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.49";
+    public static final String VERSION = "YEC/1.0.50";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -455,6 +455,30 @@ public final class Yec {
         ok(r, "1.0.49 版本分区指标与升级留痕", new Check() { @Override public boolean run() {
             return !YecMetrics.get().versionPartition().isEmpty()
                     && YecMetrics.get().persisted().contains("版本");
+        }});
+        ok(r, "1.0.50 ACK 驱动消息在途台账与离线补领", new Check() { @Override public boolean run() {
+            return MessageReliability.selfTest(com.yuegchat.app.App.app())
+                    && com.yuegchat.app.net.OfflineQueue.get()
+                            .status(com.yuegchat.app.App.app()).contains("消息在途台账")
+                    && com.yuegchat.app.net.OfflineQueue.get()
+                            .size(com.yuegchat.app.App.app()) >= 0;
+        }});
+        ok(r, "1.0.50 跨重启去重与好友请求可靠投递", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.net.MessageReceiptLog.get()
+                    .status(com.yuegchat.app.App.app()).contains("跨重启收件去重")
+                    && com.yuegchat.app.data.DataHub.friendRequestBody(
+                            "ygA", "ygB", "B", "A").startsWith("YECFR1:")
+                    && com.yuegchat.app.utils.MessageCodec.decode("YECFR1:x")
+                            .equals("[好友请求]")
+                    && com.yuegchat.app.net.TransportHub.isControlForTest("YECFR1:x");
+        }});
+        ok(r, "1.0.50 YU盾 报告版本解析与等级一致性", new Check() { @Override public boolean run() {
+            com.yuegchat.app.yushield.YuShield y =
+                    com.yuegchat.app.yushield.YuShield.get();
+            return y.versionConsistent()
+                    && com.yuegchat.app.yushield.YuShield.selfTest()
+                    && com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH) == 0xFFFF3C4D;
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

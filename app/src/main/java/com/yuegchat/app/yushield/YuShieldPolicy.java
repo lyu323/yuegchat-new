@@ -37,6 +37,16 @@ public final class YuShieldPolicy {
         }
     }
 
+    /** 1.0.50：等级→颜色统一语义，页面不再各写一份红色常量 */
+    public static int levelColor(int level) {
+        switch (level) {
+            case LEVEL_HIGH: return 0xFFFF3C4D;
+            case LEVEL_ABNORMAL: return 0xFFFF8A3D;
+            case LEVEL_NOTICE: return 0xFFFFB74D;
+            default: return 0xFF00E5FF;
+        }
+    }
+
     public static boolean flagSecure(Context c) {
         try { return prefs(c).getBoolean(K_SECURE, false); }
         catch (Throwable t) { return false; }

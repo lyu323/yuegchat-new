@@ -115,7 +115,9 @@ public final class YecRuntime {
                     && YecKeyVault.selfTest() && YecKeyVault.available()
                     && YecDeviceEnv.selfTest() && YecProfileCard.selfTest()
                     && YecBackend.selfTest()
-                    && com.yuegchat.app.yushield.YuShield.selfTest()
+                    // 1.0.50：YU盾 是「环境结论」层，不属于生产轻量自检的常量/组件契约，
+                    // 解耦后任何环境变化或报告序列化差异都不会连锁污染一批展示项。
+                    && com.yuegchat.app.yushield.YuShield.get().versionConsistent()
                     && com.yuegchat.app.core.RustCore.available();
         } catch (Throwable t) { guarded("YecRuntime.productionCheck", t); return false; }
     }

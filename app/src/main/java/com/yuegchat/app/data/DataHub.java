@@ -60,9 +60,33 @@ public final class DataHub {
             ensureUser(peer, peerName);
             if (db.friendExists(me, peer)) return false;
             boolean ok = db.addFriendRequest(me, peer, peerName, displayName(me));
-            if (ok) RefreshBus.emit(RefreshBus.FRIEND);
+            if (ok) {
+                RefreshBus.emit(RefreshBus.FRIEND);
+                // 1.0.50：好友关系不再只落本机 —— 经可靠投递把「好友请求」发给对方，
+                // 对方离线/后台时由在途台账上线补投，避免「我加了好友，对方列表没有」。
+                try {
+                    String body = friendRequestBody(me, peer, peerName, displayName(me));
+                    if (!body.isEmpty())
+                        com.yuegchat.app.yec.YecSend.submitControl(ctx, peer, body);
+                } catch (Throwable ignored) {}
+                try { com.yuegchat.app.yec.YecStore.get().commit(
+                        com.yuegchat.app.yec.YecStore.FRIEND); } catch (Throwable ignored) {}
+            }
             return ok;
         } catch (Throwable t) { AppLog.e("DataHub.addFriend", t); return false; }
+    }
+
+    /** 1.0.50：好友请求控制报文 YECFR1（结构化、可走 ACK 驱动在途台账） */
+    public static String friendRequestBody(String me, String peer, String peerName, String myName) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("v", 1).put("from", me).put("to", peer)
+             .put("name", peerName == null ? "" : peerName)
+             .put("myname", myName == null ? "" : myName);
+            return "YECFR1:" + android.util.Base64.encodeToString(
+                    o.toString().getBytes("UTF-8"),
+                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (Throwable t) { return ""; }
     }
 
     // ---------------- 单聊消息 ----------------
@@ -132,6 +156,27 @@ public final class DataHub {
                 if (receipt != null && receipt.startsWith("收到转账"))
                     com.yuegchat.app.yec.YecStore.get().commit(
                             com.yuegchat.app.yec.YecStore.WALLET);
+            } catch (Throwable ignored) {}
+            return;
+        }
+        // 1.0.50：好友请求（含离线补投）→ 双向建立好友关系，不落聊天气泡
+        if (text.startsWith("YECFR1:")) {
+            try {
+                org.json.JSONObject o = com.yuegchat.app.utils.WalletStore.parseControl(text);
+                String me = com.yuegchat.app.utils.SessionManager
+                        .getInstance(ctx).getAccountId();
+                if (o != null && o.optInt("v", 0) == 1 && me.equals(o.optString("to", ""))) {
+                    String peer = o.optString("from", "");
+                    if (!peer.isEmpty() && !peer.equals(me)) {
+                        ensureUser(peer, o.optString("name", "好友"));
+                        db.addFriendRequest(me, peer,
+                                o.optString("name", "好友"), o.optString("myname", ""));
+                        com.yuegchat.app.core.RefreshBus.emit(
+                                com.yuegchat.app.core.RefreshBus.FRIEND);
+                        com.yuegchat.app.yec.YecStore.get().commit(
+                                com.yuegchat.app.yec.YecStore.FRIEND);
+                    }
+                }
             } catch (Throwable ignored) {}
             return;
         }

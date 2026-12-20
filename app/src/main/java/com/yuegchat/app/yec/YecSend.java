@@ -52,6 +52,8 @@ public final class YecSend {
     /** 由 YecRuntime 安装：初始化旁路传输客户端，任务表按本次运行重置 */
     public static void init(Context c) {
         try { YecTransfer.init(c); } catch (Throwable t) { AppLog.e("YecSend.init", t); }
+        // 1.0.50：三系统统一可靠投递门面（不改变 17 组件数）
+        try { MessageReliability.init(c); } catch (Throwable ignored) {}
         synchronized (TASKS) { TASKS.clear(); UNBOUND.clear(); }
         lastStatus = "就绪 · 任务表上限 " + YecConstants.SEND_TASK_MAX;
     }

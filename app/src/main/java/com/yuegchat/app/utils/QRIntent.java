@@ -53,7 +53,8 @@ public final class QRIntent {
                 p.type = PAYMENT; p.text = q; return p;
             }
             if (q.startsWith("YECT1:") || q.startsWith("YECTA1:")
-                    || q.startsWith("YECTR1:") || q.startsWith("YECV1:")
+                    || q.startsWith("YECTR1:") || q.startsWith("YECFR1:")
+                    || q.startsWith("YECV1:")
                     || q.startsWith("YECF1:") || q.startsWith("YUEGVOIP1:")) {
                 p.type = CONTROL; p.text = q; return p;
             }

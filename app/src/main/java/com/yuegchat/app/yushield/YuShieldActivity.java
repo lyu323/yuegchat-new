@@ -66,13 +66,18 @@ public class YuShieldActivity extends BaseActivity {
         card.addView(summary);
         // 1.0.49：检出 root 环境 → 红色字体明确「高危环境 root」，不再显示成「安全」
         if (y.rooted()) {
-            TextView danger = UiKit.text(this, "高危环境 root", 18, 0xFFFF3C4D);
+            TextView danger = UiKit.text(this, "高危环境 root", 18,
+                    com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH));
             danger.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             danger.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 4));
             card.addView(danger);
-            TextView why = UiKit.text(this, "检出 " + y.rootDetail(), 11, 0xFFFF3C4D);
+            TextView why = UiKit.text(this, "检出 " + y.rootDetail(), 11,
+                    com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH));
             card.addView(why);
-            summary.setTextColor(0xFFFF3C4D);
+            summary.setTextColor(com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                    com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH));
         }
         findings = UiKit.text(this, y.report(), 12, UiKit.TEXT_SUB);
         card.addView(findings);

@@ -59,6 +59,9 @@ public final class TransportHub {
                         for (String p : LanHub.get(c).snapshot().keySet()) LanHub.get(c).send(p, ar);
                         LanHub.get(c).send(LanHub.get(c).localIp().replaceAll("\\.\\d+$", ".255"), ar);
                     } catch (Throwable ignored) {}
+                    // 1.0.50：通道起来后立刻补投所有未 ACK 消息（冷启动/被滑后台后上线）
+                    try { com.yuegchat.app.yec.MessageReliability.retry(c); }
+                    catch (Throwable ignored) {}
                     lastStatus = "自动启动：局域网 " + (lan ? "✔" : "✘")
                             + " / 本机服务 " + (srv ? "✔" : "✘")
                             + " / 蓝牙 " + (bt ? "✔" : "需授权或开启蓝牙");
@@ -85,6 +88,14 @@ public final class TransportHub {
         final Envelope env = Envelope.routed(ctx, to, gid, text);
         if (cb != null) try { cb.onStarted(env.msgId); } catch (Throwable ignored) {}
         final String raw = env.encode();
+        // 1.0.50：所有出站信封（聊天/资料卡/到账通知/好友请求/媒体元数据）先入在途台账。
+        // 旧版只在 0 通道时入队，UDP 广播「写成功」但对端后台时消息照样永久丢失。
+        // ACK/peer 公告/VoIP 实时信令不进台账（补投无意义且会制造风暴）。
+        if (!Envelope.T_ACK.equals(env.type) && !Envelope.T_PEER.equals(env.type)
+                && !com.yuegchat.app.voip.VoipSignaling.isSignal(text)) {
+            try { OfflineQueue.get().enqueue(ctx, env.msgId, raw); }
+            catch (Throwable ignored) {}
+        }
         // 1.0.47：资料卡在传输层统一附带，覆盖所有发送路径（不只是 YecSend.submit）。
         // 控制报文/资料卡自身不附带，避免递归；shouldAttach 10 分钟节流。
         if (!isControl(text) && com.yuegchat.app.yec.YecProfileCard.shouldAttach(ctx, to)) {
@@ -134,9 +145,11 @@ public final class TransportHub {
                         android.os.SystemClock.elapsedRealtime() - started);
                 if (n > 0) {
                     sentCount++;
-                    // 通道恢复时顺手补发积压（Briar/OpenIM 式存储转发）
-                    int flushed = flushOffline(ctx);
-                    if (flushed > 0) lastStatus = "已补发 " + flushed + " 条积压消息";
+                    // 1.0.50：通道可用即补投「仍未收到 ACK」的全部在途消息，
+                    // 不再只清理旧的 0 通道积压（旧 flush 成功就删，没有 ACK 闭环）。
+                    int flushed = com.yuegchat.app.yec.MessageReliability.retry(ctx);
+                    if (flushed > 0) lastStatus = "已补投 " + flushed + " 条待 ACK 消息";
+                    flushOffline(ctx);
                 } else {
                     OfflineQueue.get().enqueue(ctx, env.msgId, raw);
                     lastStatus = "未送达：" + DeliveryTracker.reason(DeliveryTracker.FAILED)
@@ -204,8 +217,10 @@ public final class TransportHub {
                         "对端 " + e.from + " 缺失 " + gap + " 条序号，当前水位 " + e.seq));
                 // peer 自描述公告：账号↔地址解耦，地址迁移后触发离线补发
                 if (Envelope.T_PEER.equals(e.type)) {
-                    if (com.yuegchat.app.net.PeerDirectory.get().observe(e.payload, sourceIp))
+                    if (com.yuegchat.app.net.PeerDirectory.get().observe(e.payload, sourceIp)) {
                         flushOffline(ctx);
+                        com.yuegchat.app.yec.MessageReliability.retry(ctx);
+                    }
                     return;
                 }
                 // 有限一跳中继：不是给我的定点消息，代转一次后结束
@@ -224,24 +239,33 @@ public final class TransportHub {
                 if (Envelope.T_ACK.equals(e.type)) {
                     if (!ackId.isEmpty()) {
                         DeliveryTracker.mark(ackId, DeliveryTracker.DELIVERED);
+                        // 1.0.50：ACK 是台账唯一出队条件，发送方至此才停止补投
+                        try { OfflineQueue.get().confirm(ctx, ackId); }
+                        catch (Throwable ignored) {}
                         // 1.0.43：把「对端已确认」真正回写到聊天气泡状态
                         try { com.yuegchat.app.yec.YecSend.onAck(ctx, ackId); }
                         catch (Throwable ignored) {}
                     }
                     return;
                 }
-                if (!DeliveryTracker.firstSeen(e.msgId)) return;     // 多通道重复投递只落一次
+                // 1.0.50：内存去重 + 跨重启持久化去重双层。
+                // 重复投递不再 early-return，而是照常回 ACK，让发送方结束在途台账
+                // （旧版 ACK 丢了又没补投，发送方会一直重投或直到过期）。
+                boolean fresh = DeliveryTracker.firstSeen(e.msgId)
+                        && MessageReceiptLog.get().firstSeen(ctx, e.msgId);
                 String nm = name == null || name.isEmpty() ? "联网用户" : name;
                 String text = e.payload;
-                if (!e.gid.isEmpty()) {
-                    DataHub.get(ctx).incomingGroup(e.gid, e.from, nm, text);
-                } else {
-                    DataHub.get(ctx).incoming(e.from, nm, text);
+                if (fresh) {
+                    if (!e.gid.isEmpty()) {
+                        DataHub.get(ctx).incomingGroup(e.gid, e.from, nm, text);
+                    } else {
+                        DataHub.get(ctx).incoming(e.from, nm, text);
+                    }
+                    recvCount++;
+                    lastStatus = "收到来自 " + e.from + " 的" + (e.gid.isEmpty() ? "消息" : "群消息")
+                            + "（" + e.type + " / " + text.length() + " 字）";
+                    notifyMsg(ctx, e.from, nm, text);
                 }
-                recvCount++;
-                lastStatus = "收到来自 " + e.from + " 的" + (e.gid.isEmpty() ? "消息" : "群消息")
-                        + "（" + e.type + " / " + text.length() + " 字）";
-                notifyMsg(ctx, e.from, nm, text);
                 // 尽力回 ACK，让对端从「已发出」变「对端已确认」
                 try {
                     String ack = Envelope.ackFor(ctx, e.msgId, e.from);
@@ -287,10 +311,14 @@ public final class TransportHub {
     private static boolean isControl(String t) {
         if (t == null) return true;
         return t.startsWith("YECT1:") || t.startsWith("YECTA1:")
+                || t.startsWith("YECFR1:")
                 || t.startsWith("YECTR1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
                 || t.startsWith("YECF1:") || t.startsWith("YUEGVOIP1:")
                 || t.startsWith("YEC1I:") || t.startsWith("YEC1N:");
     }
+
+    /** 自检用：控制报文只读判据 */
+    public static boolean isControlForTest(String t) { return isControl(t); }
 
     /** 通信中心用的可读状态矩阵 */
     public static String status(Context c) {

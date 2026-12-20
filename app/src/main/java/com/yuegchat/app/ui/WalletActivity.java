@@ -60,9 +60,8 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
             else if (to != null && !to.isEmpty()) askTransferTo(to);
             else if (code != null && !code.isEmpty()) applyScanCode(code);
         } catch (Throwable ignored) {}
-        // 1.0.49：进钱包立刻补投在途到账通知（App 被滑后台/不在线时对方发的转账，
-        // 上线后由这里补领；超时未确认的自动冲正返还）
-        try { com.yuegchat.app.utils.TransferLedger.get(this).retry(this); }
+        // 1.0.50：进钱包立刻走统一门面补投（转账 + 聊天/好友在途信封）
+        try { com.yuegchat.app.yec.MessageReliability.retry(this); }
         catch (Throwable ignored) {}
     }
 
@@ -104,6 +103,18 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         box.addView(head);
 
         // 快捷操作 4 宫格
+        // 1.0.50：钱包高价值动作统一挂 YU盾 风险结论（root 高危红字提示，不阻断业务）
+        try {
+            com.yuegchat.app.yushield.YuShield ys =
+                    com.yuegchat.app.yushield.YuShield.get();
+            if (ys.abnormal()) {
+                TextView risk = UiKit.text(this,
+                        ys.rooted() ? "高危环境 root：本机检出 root 方案，转账/收付款建议在可信设备上进行"
+                                   : "YU盾：设备环境异常，转账/收付款建议在可信设备上进行",
+                        11, ys.rooted() ? 0xFFFF3C4D : 0xFFFFB74D);
+                box.addView(risk);
+            }
+        } catch (Throwable ignored) {}
         box.addView(UiKit.section(this, "快捷操作"));
         LinearLayout quick = new LinearLayout(this);
         quick.setOrientation(LinearLayout.HORIZONTAL);
@@ -564,9 +575,9 @@ public class WalletActivity extends BaseActivity implements RefreshBus.Client {
         android.content.DialogInterface.OnClickListener retry =
                 new android.content.DialogInterface.OnClickListener() {
             @Override public void onClick(android.content.DialogInterface d, int w) {
+                com.yuegchat.app.yec.MessageReliability.retry(WalletActivity.this);
                 UiKit.toast(WalletActivity.this,
-                        com.yuegchat.app.utils.TransferLedger.get(WalletActivity.this)
-                                .retry(WalletActivity.this));
+                        com.yuegchat.app.yec.MessageReliability.lastResult());
                 lastFingerprint = ""; requestRefresh();
             }
         };

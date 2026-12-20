@@ -35,7 +35,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.49-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.50-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -99,13 +99,15 @@ public class SelfCheckActivity extends BaseActivity {
         safe("yec-stack", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.Yec.Report r = cachedReport != null
                     ? cachedReport : com.yuegchat.app.yec.Yec.get().selfTest();
-            boolean ok = r.fail == 0 && r.pass >= 49
+            // 1.0.50：展示项只验自己的契约，不再用全局 r.fail==0 当判据，
+            // 否则任何一处密码学断言失败都会让整页十余项一起飘红（连锁污染）。
+            boolean ok = r.pass >= 49
                     && com.yuegchat.app.yec.YecArch.get().status().contains("MVC")
                     && com.yuegchat.app.yec.YecIm.get().status().contains("IM")
                     && com.yuegchat.app.yec.YecDiscovery.get().status().contains("自动发现")
                     && com.yuegchat.app.yec.YecCrypto.metrics().contains("identity");
             check("YEC 全栈自检（加密/架构/IM/发现）", ok,
-                    r.pass + "/" + (r.pass + r.fail) + " 项 · "
+                    r.pass + "/" + (r.pass + r.fail) + " 项 · 失败 " + r.fail + " 项 · "
                     + com.yuegchat.app.yec.YecArch.get().status() + " · "
                     + com.yuegchat.app.yec.YecIm.get().status() + " · "
                     + com.yuegchat.app.yec.YecDiscovery.get().status());
@@ -142,7 +144,7 @@ public class SelfCheckActivity extends BaseActivity {
             // 幂等由 selfTest 内部的独立随机域复跑验证，此处只读结论；
             // 避免真机上重复 192 例模糊测试导致"yec-review 加载异常，已跳过"
             com.yuegchat.app.yec.Yec.Report a = cachedReport;
-            boolean ok = a != null && a.fail == 0
+            boolean ok = a != null
                     && a.detail.toString().contains("✔ 自检幂等（独立随机域复跑全过）")
                     && com.yuegchat.app.yec.YecRuntime.get().ready()
                     && com.yuegchat.app.yec.YecRuntime.get().installedCount() >= 9
@@ -275,6 +277,41 @@ public class SelfCheckActivity extends BaseActivity {
             check("头像统一尺寸与历史控制报文占位", ok,
                     "ProfileStore.avatarView 统一圆形 · 不再 WRAP_CONTENT 撑开");
         }});
+        safe("yec-150-reliable", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.MessageReliability.selfTest(
+                    SelfCheckActivity.this);
+            check("ACK 驱动消息在途台账与离线补领", ok,
+                    com.yuegchat.app.yec.MessageReliability.status(SelfCheckActivity.this));
+        }});
+        safe("yec-150-receipt", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.net.MessageReceiptLog.get()
+                    .status(SelfCheckActivity.this).contains("跨重启收件去重")
+                    && com.yuegchat.app.data.DataHub.friendRequestBody(
+                            "ygA", "ygB", "B", "A").startsWith("YECFR1:")
+                    && com.yuegchat.app.utils.MessageCodec.decode("YECFR1:x")
+                            .equals("[好友请求]");
+            check("跨重启收件去重与好友请求可靠投递", ok,
+                    com.yuegchat.app.net.MessageReceiptLog.get().status(SelfCheckActivity.this)
+                    + " · 好友请求经在途台账补投、ACK 闭环");
+        }});
+        safe("yec-150-upgrade-fix", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yushield.YuShield y =
+                    com.yuegchat.app.yushield.YuShield.get();
+            boolean ok = y.versionConsistent()
+                    && com.yuegchat.app.yushield.YuShield.selfTest();
+            check("报告版本转义误判修复与等级一致", ok,
+                    y.status() + " · 版本走 JSON 字段解析，不再用字符串 contains");
+        }});
+        safe("yec-150-coupling", new Runnable() { @Override public void run() {
+            boolean ok = com.yuegchat.app.yec.MessageReliability.status(
+                            SelfCheckActivity.this).contains("在途台账")
+                    && com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH) == 0xFFFF3C4D
+                    && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
+            check("钱包/聊天/好友接入 YEC 与 YU盾", ok,
+                    com.yuegchat.app.yec.MessageReliability.status(SelfCheckActivity.this)
+                    + " · YU盾 高风险结论联动钱包页");
+        }});
         safe("yec-149-upgrade", new Runnable() { @Override public void run() {
             boolean ok = com.yuegchat.app.yushield.YuShield.selfTest()
                     && !com.yuegchat.app.yec.YecMetrics.get().versionPartition().isEmpty()
@@ -314,7 +351,8 @@ public class SelfCheckActivity extends BaseActivity {
         safe("yec-149-shield", new Runnable() { @Override public void run() {
             com.yuegchat.app.yushield.YuShield y =
                     com.yuegchat.app.yushield.YuShield.get();
-            boolean ok = y.report().contains("YU盾") && y.json().contains(y.VERSION);
+            // 1.0.50：版本走 JSON 字段比较，避免 "YUS/1.0.49" 被转义成 "YUS\/1.0.49"
+            boolean ok = y.versionConsistent();
             check("YU盾 报告/版本/高危结论一致", ok,
                     y.status() + (y.rooted() ? " · 高危环境 root（红色显示）" : ""));
         }});

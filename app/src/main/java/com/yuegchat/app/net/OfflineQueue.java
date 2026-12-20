@@ -13,8 +13,15 @@ import java.util.List;
  * 的「存储后转发」思想 —— 没有通道时先把信封留在本地，对端上线（收到 peer 公告）
  * 或通道恢复时补发，而不是直接丢掉。
  *
- * 用 SharedPreferences 做轻量持久化（无新表、无迁移），队列封顶 100 条，
- * 每条最多重试 3 次，超过 TTL 自动淘汰，避免无限堆积耗电耗内存。
+ * 用 SharedPreferences 做轻量持久化（无新表、无迁移），队列封顶 200 条，
+ * 每条最多补投 12 次，超过 TTL 自动淘汰，避免无限堆积耗电耗内存。
+ *
+ * 1.0.50（离线收不到消息的根因修复）：旧版只在「0 个通道成功」时入队，
+ * 且 flush() 一旦 send 成功立刻删条目。UDP 广播成功只代表本机写出去了，
+ * 对端后台被滑 / 不在线时照样算 n>0，于是既不入队也不补投，消息永久丢失。
+ * 现在改为 **ACK 驱动在途台账**：所有非 ACK/公告/信令信封投递前都入队，
+ * 只有收到对端 T_ACK 才 confirm() 出队；retry() 在启动/回前台/通道恢复时补投，
+ * 补投成功不删条目，直到 ACK 或过期。
  *
  * 1.0.44（P0/阶段 3「离线队列加密」）：旧版把完整信封**明文**写进 SP，
  * root 或备份提取即可读到全部待发消息内容。现在信封统一经 YEC1V 保管库
@@ -24,8 +31,9 @@ import java.util.List;
 public final class OfflineQueue {
 
     private static final String PREF = "yueg_offline_queue";
-    private static final int MAX = 100;
-    private static final int MAX_RETRY = 3;
+    private static final int MAX = 200;
+    /** 1.0.50：ACK 驱动后允许更多次补投，避免对方长时间后台时被 3 次上限淘汰 */
+    private static final int MAX_RETRY = 12;
     private static final long TTL_MS = 24 * 3600 * 1000L;
     private static final OfflineQueue I = new OfflineQueue();
 
@@ -93,6 +101,71 @@ public final class OfflineQueue {
             e.putStringSet("keys", all).apply();
         } catch (Throwable t) { AppLog.e("OfflineQueue.flush", t); }
         return ok;
+    }
+
+    /**
+     * 1.0.50：收到对端 ACK → 该 msgId 真正结束生命周期。
+     * 旧版 flush() 成功即删，没有 ACK 闭环，是「别人发了、我收不到」的核心缺口。
+     */
+    public synchronized boolean confirm(Context c, String msgId) {
+        if (c == null || msgId == null || msgId.isEmpty()) return false;
+        try {
+            SharedPreferences sp = p(c);
+            if (!sp.contains(msgId)) return false;
+            java.util.Set<String> all = new java.util.LinkedHashSet<String>(
+                    sp.getStringSet("keys", new java.util.HashSet<String>()));
+            all.remove(msgId);
+            sp.edit().remove(msgId).remove(msgId + "_ts").remove(msgId + "_r")
+              .putStringSet("keys", all).apply();
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * 1.0.50：ACK 驱动的补投（成功不删条目，只累计次数）。
+     * 与 flush() 的区别：flush 是「一次性尽力发出并清理」的旧语义，
+     * retry 是「只要没 ACK 就一直留着」的存储转发语义。
+     */
+    public synchronized int retry(Context c, Sender sender) {
+        if (c == null || sender == null) return 0;
+        int sent = 0;
+        try {
+            SharedPreferences sp = p(c);
+            java.util.Set<String> all = new java.util.LinkedHashSet<String>(
+                    sp.getStringSet("keys", new java.util.HashSet<String>()));
+            List<String> drop = new ArrayList<String>();
+            long now = System.currentTimeMillis();
+            SharedPreferences.Editor e = sp.edit();
+            for (String k : all) {
+                String stored = sp.getString(k, "");
+                int r = sp.getInt(k + "_r", 0);
+                if (stored.isEmpty() || r >= MAX_RETRY
+                        || now - sp.getLong(k + "_ts", 0) > TTL_MS) { drop.add(k); continue; }
+                String raw = open(stored);
+                if (raw.isEmpty()) { drop.add(k); continue; }
+                if (sender.send(raw)) { sent++; e.putInt(k + "_r", r + 1); }
+            }
+            for (String k : drop) { all.remove(k); e.remove(k).remove(k + "_ts").remove(k + "_r"); }
+            e.putStringSet("keys", all).apply();
+        } catch (Throwable t) { AppLog.e("OfflineQueue.retry", t); }
+        return sent;
+    }
+
+    /** 在途台账可观测状态（自检页 / 诊断 / YU盾 报告） */
+    public synchronized String status(Context c) {
+        try {
+            SharedPreferences sp = p(c);
+            java.util.Set<String> all = sp.getStringSet("keys", new java.util.HashSet<String>());
+            int n = all == null ? 0 : all.size();
+            long oldest = Long.MAX_VALUE; int maxR = 0;
+            if (all != null) for (String k : all) {
+                long ts = sp.getLong(k + "_ts", 0);
+                if (ts > 0 && ts < oldest) oldest = ts;
+                maxR = Math.max(maxR, sp.getInt(k + "_r", 0));
+            }
+            return "消息在途台账 · 待 ACK " + n + " 条 · 最多补投 " + maxR + " 次"
+                    + (oldest == Long.MAX_VALUE ? "" : " · 最早 " + (System.currentTimeMillis() - oldest) / 1000 + "s 前");
+        } catch (Throwable t) { return "消息在途台账 · 不可读"; }
     }
 
     public synchronized int size(Context c) {

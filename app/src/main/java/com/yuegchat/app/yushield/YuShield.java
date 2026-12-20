@@ -30,7 +30,7 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.49";
+    public static final String VERSION = "YUS/1.0.50";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
@@ -82,9 +82,16 @@ public final class YuShield {
                 anomalyHit = true;
                 s += YuShieldPolicy.W_TAMPER;
             }
-            if (findings.contains("test-keys") || findings.contains("debuggable")
-                    || findings.contains("调试器") || findings.contains("ADB")) {
-                out.add(new YuShieldReport.Item("调试/开发态环境", findings,
+            // 1.0.50：ADB 开启 / test-keys / 无障碍 / 多用户只是「环境提示」，
+            // 不能判成设备环境异常；只有调试器已连接、当前包 debuggable 才是注入态。
+            // 旧版把 ADB 当异常，导致「注意 · 17/100」却显示「设备环境异常」自相矛盾。
+            if (findings.contains("test-keys") || findings.contains("ADB")) {
+                out.add(new YuShieldReport.Item("调试/开发态环境提示", findings,
+                        YuShieldPolicy.W_NOTICE, false));
+                s += YuShieldPolicy.W_NOTICE;
+            }
+            if (findings.contains("调试器") || findings.contains("debuggable")) {
+                out.add(new YuShieldReport.Item("调试注入态（调试器/debuggable）", findings,
                         YuShieldPolicy.W_DEBUG, true));
                 anomalyHit = true;
                 s += YuShieldPolicy.W_DEBUG;
@@ -112,6 +119,21 @@ public final class YuShield {
                 s += YuShieldPolicy.W_NOTICE;
                 runtimeHit = true;
             }
+            // 1.0.50「两个系统结合」：YU盾 报告显式携带 YEC 加密内核与可靠投递状态，
+            // 让「跑在什么环境」与「链路是否健康」在同一份报告里可对照（不计分）。
+            try {
+                out.add(new YuShieldReport.Item("YEC 加密内核联动",
+                        "就绪=" + YecRuntime.get().ready() + " · "
+                        + YecRuntime.get().installDetail()
+                        + " · 主密钥=" + YecKeyVault.available()
+                        + " · 失败组件=" + YecRuntime.get().failedComponents(),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
+            try {
+                out.add(new YuShieldReport.Item("YEC 可靠投递联动",
+                        com.yuegchat.app.yec.MessageReliability.status(c),
+                        YuShieldPolicy.W_BACKEND, false));
+            } catch (Throwable ignored) {}
             // 后端接口预留（不计分，仅可观测）
             out.add(new YuShieldReport.Item("后端接口预留",
                     YecBackend.status() + " · " + YecBackend.NOT_ENABLED,
@@ -127,10 +149,12 @@ public final class YuShield {
         if (rootHit && level < YuShieldPolicy.LEVEL_HIGH) level = YuShieldPolicy.LEVEL_HIGH;
         envAnomaly = anomalyHit; runtimeNotice = runtimeHit;
         rootDetected = rootHit; rootDetail = rootWhy;
-        items.clear(); items.addAll(out);
+        synchronized (items) { items.clear(); items.addAll(out); }
         scannedAt = System.currentTimeMillis(); scanCount++;
         try {
-            lastReport = YuShieldReport.text(score, level, items,
+            List<YuShieldReport.Item> snap;
+            synchronized (items) { snap = new ArrayList<YuShieldReport.Item>(items); }
+            lastReport = YuShieldReport.text(score, level, snap,
                     "就绪=" + YecRuntime.get().ready() + " · " + YecRuntime.get().installDetail()
                     + " · 主密钥=" + YecKeyVault.available()
                     + (rootDetected ? " · 高危环境 root" : " · 环境正常"));
@@ -142,8 +166,12 @@ public final class YuShield {
     public long scannedAt() { return scannedAt; }
     public long scanCount() { return scanCount; }
     public String report() { return lastReport; }
-    public String json() { return YuShieldReport.json(score, level, items); }
-    public int itemCount() { return items.size(); }
+    public String json() {
+        List<YuShieldReport.Item> snap;
+        synchronized (items) { snap = new ArrayList<YuShieldReport.Item>(items); }
+        return YuShieldReport.json(score, level, snap);
+    }
+    public int itemCount() { synchronized (items) { return items.size(); } }
     public boolean abnormal() { return envAnomaly || level >= YuShieldPolicy.LEVEL_HIGH; }
     public boolean runtimeNotice() { return runtimeNotice; }
     /** 1.0.49：是否检出 root 环境（控制台红色高危显示） */
@@ -155,7 +183,9 @@ public final class YuShield {
         return "YU盾 " + VERSION + " · " + YuShieldPolicy.levelName(level)
                 + " · 风险分 " + score + "/100 · 命中 " + itemCount()
                 + " 项 · 扫描 " + scanCount + " 次"
-                + (rootDetected ? " · 高危环境 root" : (abnormal() ? " · 设备环境异常" : ""))
+                // 1.0.50：状态后缀与 levelName 保持一致，不再「注意」却写「设备环境异常」
+                + (rootDetected ? " · 高危环境 root"
+                        : (envAnomaly ? " · " + YuShieldPolicy.levelName(level) : ""))
                 + (runtimeNotice ? " · 运行时状态提示（非环境异常）" : "");
     }
 
@@ -173,16 +203,34 @@ public final class YuShield {
         } catch (Throwable ignored) {}
     }
 
+    /**
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.50"，org.json 会把 '/' 写成 "\/"，
+     * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
+     * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
+     * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，
+     * 不读运行态 json()/status()/items()，彻底免疫环境、竞态与序列化差异。
+     */
     public static boolean selfTest() {
-        YuShield y = get();
-        // 1.0.49：绝不能把版本号字面量写进 selfTest —— 每次升版自检必然失败，
-        // 还会经 productionCheck 连锁污染「生产轻量自检 / YEC 全栈自检」等一批展示项。
-        return y.json().contains(VERSION)
-                && y.status().contains("YU盾")
-                && YuShieldPolicy.levelOf(100) == YuShieldPolicy.LEVEL_HIGH
-                && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_ABNORMAL).contains("设备环境异常")
-                && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_HIGH).contains("高危环境 root")
-                && YuShieldPolicy.levelOf(100) == YuShieldPolicy.LEVEL_HIGH
-                && YuShieldReport.json(0, 0, new ArrayList<YuShieldReport.Item>()).contains("YU盾");
+        try {
+            String js = YuShieldReport.json(0, 0, new ArrayList<YuShieldReport.Item>());
+            org.json.JSONObject o = new org.json.JSONObject(js);
+            return VERSION.equals(o.optString("version", ""))
+                    && "YU盾".equals(o.optString("system", ""))
+                    && YuShieldPolicy.levelOf(100) == YuShieldPolicy.LEVEL_HIGH
+                    && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_ABNORMAL).contains("设备环境异常")
+                    && YuShieldPolicy.levelName(YuShieldPolicy.LEVEL_HIGH).contains("高危环境 root")
+                    && YuShieldPolicy.levelOf(0) == YuShieldPolicy.LEVEL_SAFE;
+        } catch (Throwable t) { return false; }
     }
+
+    /** 1.0.50：报告版本字段一致性（供自检页/控制台用，避免字符串 contains 误判） */
+    public boolean versionConsistent() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json());
+            return VERSION.equals(o.optString("version", ""))
+                    && "YU盾".equals(o.optString("system", ""))
+                    && lastReport.contains("YU盾");
+        } catch (Throwable t) { return false; }
+    }
+
 }
