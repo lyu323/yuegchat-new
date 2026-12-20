@@ -69,7 +69,7 @@ public final class VoipManager {
         final String[] f = VoipSignaling.parse(payload);
         if (f == null) return;
         final String type = f[0], cid = f[1], extra = f.length > 4 ? f[4] : "";
-        String ctx = c == null ? null : c.getApplicationContext();
+        Context ctx = c == null ? null : c.getApplicationContext();
         if (ctx == null) ctx = App.app();
         final Context app = ctx;
         synchronized (this) {
