@@ -6,54 +6,54 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
  Downloading crates ...
   Downloaded jni-sys-macros v0.4.1
   Downloaded jni-sys v0.3.1
-  Downloaded proc-macro2 v1.0.107
   Downloaded jni-sys v0.4.1
   Downloaded quote v1.0.47
+  Downloaded proc-macro2 v1.0.107
   Downloaded unicode-ident v1.0.27
   Downloaded syn v2.0.119
    Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
    Compiling jni-sys v0.3.1
    Compiling syn v2.0.119
    Compiling jni-sys-macros v0.4.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 8.98s
+    Finished `release` profile [optimized] target(s) in 11.17s
      Running unittests src/lib.rs (target/release/build/yuegchat-core/9d6354c6d32416b4/out/yuegchat_core-9d6354c6d32416b4)
 
 running 32 tests
 test crypto::tests::hex_roundtrip ... ok
+test crypto::tests::hkdf_stable ... ok
 test cache::tests::eviction_order ... ok
 test cache::tests::overwrite_keeps_capacity ... ok
-test crypto::tests::hkdf_stable ... ok
 test crypto::tests::hmac_vector ... ok
 test crypto::tests::pbkdf2_vector ... ok
+test crypto::tests::sha256_vectors ... ok
 test index::tests::index_ranks ... ok
-test index::tests::score_orders ... ok
 test metrics::tests::empty_is_zero ... ok
-test metrics::tests::ring_wraps_at_64 ... ok
 test metrics::tests::window_rate_and_latency ... ok
 test ratchet::tests::chain_is_one_way_and_deterministic ... ok
-test ratchet::tests::fixed_vectors ... ok
 test ratchet::tests::group_epoch_changes_key ... ok
+test ratchet::tests::fixed_vectors ... ok
 test ratchet::tests::skipped_keys_are_one_shot ... ok
-test route::tests::no_false_positive ... ok
 test route::tests::aliases_consistent ... ok
+test route::tests::no_false_positive ... ok
 test route::tests::profile_labels_all_mapped ... ok
-test seal::tests::ratchet_is_stable_and_changes ... ok
 test seal::tests::canonical_is_symmetric ... ok
+test seal::tests::ratchet_is_stable_and_changes ... ok
 test seal::tests::rejects_replay_and_old_timestamp ... ok
-test crypto::tests::sha256_vectors ... ok
 test seal::tests::ring_wraps ... ok
-test tests::metrics_ewma_smoothing ... ok
-test tests::protocol_variants ... ok
 test tests::core_self_check_all_pass ... ok
 test tests::dedupe_is_sticky ... ok
+test tests::protocol_variants ... ok
+test tests::metrics_ewma_smoothing ... ok
 test tests::readable_codes_roundtrip ... ok
-test x25519::tests::rfc7748_scalar_mult_vectors ... ok
-test x25519::tests::extra_vectors ... ok
 test x25519::tests::iterative_step_and_bad_inputs ... ok
+test index::tests::score_orders ... ok
+test metrics::tests::ring_wraps_at_64 ... ok
+test x25519::tests::extra_vectors ... ok
+test x25519::tests::rfc7748_scalar_mult_vectors ... ok
 test x25519::tests::rfc7748_alice_bob_agreement ... ok
 
 test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -69,34 +69,34 @@ info: downloading 4 components
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 5.34s
+    Finished `release` profile [optimized] target(s) in 6.18s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.35s
+    Finished `release` profile [optimized] target(s) in 1.49s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 0.79s
+    Finished `release` profile [optimized] target(s) in 1.15s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 0.92s
+    Finished `release` profile [optimized] target(s) in 1.22s
 ../../app/src/main/jniLibs/arm64-v8a/:
 total 440
--rwxr-xr-x 1 runner runner 446960 Dec 20 05:11 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 446960 Dec 20 06:41 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/armeabi-v7a/:
 total 316
--rwxr-xr-x 1 runner runner 322796 Dec 20 05:11 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 322796 Dec 20 06:41 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86/:
 total 500
--rwxr-xr-x 1 runner runner 511320 Dec 20 05:11 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 511320 Dec 20 06:41 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86_64/:
 total 480
--rwxr-xr-x 1 runner runner 490104 Dec 20 05:11 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 490104 Dec 20 06:41 libyuegchat_core.so
 == 后端 Rust 单文件编译检查（含内嵌网站） ==
 backend/server.rs 编译通过
 == 后端网站与接口自检 ==
@@ -173,9 +173,9 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseShaders
 > Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseArtProfile
-> Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
@@ -191,15 +191,23 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:mergeExtDexRelease
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/yec/Yec.java:181: error: incompatible types: long cannot be converted to byte[]
-        java.security.SecureRandom fr = new java.security.SecureRandom(seed);
-                                                                       ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/yec/YecGuard.java:46: error: reference to e is ambiguous
+            AppLog.e("YecGuard 检测到强制退出路径：" + where, null);
+                  ^
+  both method e(String,Throwable) in AppLog and method e(String,String) in AppLog match
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/yec/YecIm.java:84: error: reference to e is ambiguous
+            try { com.yuegchat.app.core.AppLog.e("YecIm.outbound 明文被强制加密策略拒绝", null); }
+                                              ^
+  both method e(String,Throwable) in AppLog and method e(String,String) in AppLog match
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/yec/YecRuntime.java:60: error: reference to e is ambiguous
+                if (!ok) try { com.yuegchat.app.core.AppLog.e("YEC 生产轻量自检未通过", null); }
+                                                           ^
+  both method e(String,Throwable) in AppLog and method e(String,String) in AppLog match
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
-1 error
+3 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -243,34 +251,6 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:199)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:264)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:255)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:249)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:109)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:200)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler error output for details.
@@ -421,37 +401,9 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
-	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
-	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
-	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
-	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:199)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:264)
-	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
-	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
-	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
-	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
-	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:255)
-	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:249)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:109)
-	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
-	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
-	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:200)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 54s
+BUILD FAILED in 1m 14s
 29 actionable tasks: 29 executed
