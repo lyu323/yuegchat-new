@@ -49,6 +49,12 @@ public final class YecTransfer {
             Collections.synchronizedSet(new java.util.HashSet<String>());
     private static final Set<String> PUSHING =
             Collections.synchronizedSet(new java.util.HashSet<String>());
+    /** 1.0.45：账号 → 可达 HTTP 地址（内存 + 持久化），由收/发链路自动学习。
+     *  旧版只认 remote_host 与 peer 公告，真机上两者都没有时，接收侧永远拿不到
+     *  地址，媒体元数据卡片停在「文件在发送方设备本机留存」，表现为「看不了」。 */
+    private static final Map<String, String> ENDPOINTS =
+            java.util.Collections.synchronizedMap(new LinkedHashMap<String, String>());
+    private static volatile android.content.SharedPreferences endpointPrefs;
 
     private static volatile long pushed = 0, pulled = 0, failed = 0, chunks = 0;
     private static volatile String lastStatus = "空闲";
