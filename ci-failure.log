@@ -4,12 +4,12 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
      Locking 7 packages to highest compatible versions
       Adding jni-sys v0.3.1 (available: v0.4.1)
  Downloading crates ...
-  Downloaded proc-macro2 v1.0.107
-  Downloaded jni-sys-macros v0.4.1
   Downloaded jni-sys v0.3.1
+  Downloaded jni-sys-macros v0.4.1
+  Downloaded quote v1.0.47
   Downloaded unicode-ident v1.0.27
   Downloaded jni-sys v0.4.1
-  Downloaded quote v1.0.47
+  Downloaded proc-macro2 v1.0.107
   Downloaded syn v2.0.119
    Compiling proc-macro2 v1.0.107
    Compiling quote v1.0.47
@@ -19,40 +19,40 @@ cargo 1.100.1 (3acc79c0c 2026-11-05)
    Compiling jni-sys-macros v0.4.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 17.55s
+    Finished `release` profile [optimized] target(s) in 16.93s
      Running unittests src/lib.rs (target/release/build/yuegchat-core/9d6354c6d32416b4/out/yuegchat_core-9d6354c6d32416b4)
 
 running 32 tests
+test crypto::tests::hex_roundtrip ... ok
 test cache::tests::eviction_order ... ok
 test cache::tests::overwrite_keeps_capacity ... ok
-test crypto::tests::hex_roundtrip ... ok
-test crypto::tests::hkdf_stable ... ok
 test crypto::tests::hmac_vector ... ok
+test crypto::tests::pbkdf2_vector ... ok
+test crypto::tests::hkdf_stable ... ok
+test crypto::tests::sha256_vectors ... ok
 test index::tests::index_ranks ... ok
 test index::tests::score_orders ... ok
 test metrics::tests::empty_is_zero ... ok
-test metrics::tests::ring_wraps_at_64 ... ok
 test metrics::tests::window_rate_and_latency ... ok
 test ratchet::tests::chain_is_one_way_and_deterministic ... ok
+test metrics::tests::ring_wraps_at_64 ... ok
 test ratchet::tests::fixed_vectors ... ok
 test ratchet::tests::group_epoch_changes_key ... ok
 test ratchet::tests::skipped_keys_are_one_shot ... ok
 test route::tests::aliases_consistent ... ok
 test route::tests::no_false_positive ... ok
-test route::tests::profile_labels_all_mapped ... ok
 test seal::tests::canonical_is_symmetric ... ok
-test seal::tests::rejects_replay_and_old_timestamp ... ok
 test seal::tests::ratchet_is_stable_and_changes ... ok
-test crypto::tests::pbkdf2_vector ... ok
+test route::tests::profile_labels_all_mapped ... ok
+test seal::tests::rejects_replay_and_old_timestamp ... ok
 test seal::tests::ring_wraps ... ok
-test crypto::tests::sha256_vectors ... ok
-test tests::dedupe_is_sticky ... ok
-test tests::metrics_ewma_smoothing ... ok
-test tests::readable_codes_roundtrip ... ok
 test tests::core_self_check_all_pass ... ok
+test tests::metrics_ewma_smoothing ... ok
+test tests::dedupe_is_sticky ... ok
 test tests::protocol_variants ... ok
-test x25519::tests::extra_vectors ... ok
+test tests::readable_codes_roundtrip ... ok
 test x25519::tests::iterative_step_and_bad_inputs ... ok
+test x25519::tests::extra_vectors ... ok
 test x25519::tests::rfc7748_scalar_mult_vectors ... ok
 test x25519::tests::rfc7748_alice_bob_agreement ... ok
 
@@ -69,34 +69,34 @@ info: downloading 4 components
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 12.62s
+    Finished `release` profile [optimized] target(s) in 5.69s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.71s
+    Finished `release` profile [optimized] target(s) in 1.48s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.32s
+    Finished `release` profile [optimized] target(s) in 1.18s
    Compiling jni-sys v0.3.1
    Compiling jni-sys v0.4.1
    Compiling yuegchat-core v1.0.0 (/home/runner/work/yuegchat-new/yuegchat-new/rust/yuegchat-core)
-    Finished `release` profile [optimized] target(s) in 1.17s
+    Finished `release` profile [optimized] target(s) in 1.35s
 ../../app/src/main/jniLibs/arm64-v8a/:
 total 440
--rwxr-xr-x 1 runner runner 446960 Dec 20 01:45 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 446960 Dec 20 02:25 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/armeabi-v7a/:
 total 316
--rwxr-xr-x 1 runner runner 322796 Dec 20 01:45 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 322796 Dec 20 02:25 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86/:
 total 500
--rwxr-xr-x 1 runner runner 511320 Dec 20 01:45 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 511320 Dec 20 02:25 libyuegchat_core.so
 
 ../../app/src/main/jniLibs/x86_64/:
 total 480
--rwxr-xr-x 1 runner runner 490104 Dec 20 01:45 libyuegchat_core.so
+-rwxr-xr-x 1 runner runner 490104 Dec 20 02:25 libyuegchat_core.so
 == 后端 Rust 单文件编译检查（含内嵌网站） ==
 backend/server.rs 编译通过
 == 后端网站与接口自检 ==
@@ -161,11 +161,11 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libyuegchat_core.so.
 
-> Task :app:extractReleaseNativeSymbolTables
 > Task :app:generateReleaseResValues
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables
 > Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:generateReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
@@ -173,7 +173,6 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseArtProfile
 > Task :app:mergeReleaseShaders
 > Task :app:compileReleaseShaders NO-SOURCE
@@ -181,26 +180,32 @@ Unable to strip the following libraries, packaging them as they are: libyuegchat
 > Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
 > Task :app:processReleaseJavaRes NO-SOURCE
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseJavaResource
 > Task :app:collectReleaseDependencies
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
-> Task :app:mergeReleaseJavaResource
 > Task :app:mergeExtDexRelease
 
 > Task :app:compileReleaseJavaWithJavac
-/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/ui/QRCenterActivity.java:209: error: cannot find symbol
-            if (pr != null) ab = ProfileStore.avatarBitmap(pr.avatarPath, av * 2);
-                                                             ^
-  symbol:   variable avatarPath
-  location: variable pr of type Profile
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/voip/VoipManager.java:72: error: incompatible types: bad type in conditional expression
+        String ctx = c == null ? null : c.getApplicationContext();
+                                                               ^
+    Context cannot be converted to String
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/voip/VoipManager.java:73: error: incompatible types: Application cannot be converted to String
+        if (ctx == null) ctx = App.app();
+                                      ^
+/home/runner/work/yuegchat-new/yuegchat-new/app/src/main/java/com/yuegchat/app/voip/VoipManager.java:74: error: incompatible types: String cannot be converted to Context
+        final Context app = ctx;
+                            ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
-1 error
+3 errors
 
 > Task :app:compileReleaseJavaWithJavac FAILED
 
@@ -398,5 +403,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 1m 6s
+BUILD FAILED in 1m 9s
 29 actionable tasks: 29 executed
