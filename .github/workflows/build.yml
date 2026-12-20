@@ -84,7 +84,10 @@ jobs:
           sos=[n for n in names if n.startswith('lib/') and n.endswith('libyuegchat_core.so')]
           assert len(sos)==4, 'Rust .so ABI 缺失: %s'%sos
           print('Rust .so',sos)
-          assert 'res/xml/yec_media_paths.xml' in names, 'YEC 媒体 FileProvider 路径配置缺失'
+          # AAPT 会把 res/xml 编译成短名，按内容找 FileProvider 路径配置
+          paths_ok = any('yec_media'.encode('utf-16le') in z.read(n) or b'yec_media' in z.read(n)
+                         for n in names if n.startswith('res/') and n.endswith('.xml'))
+          assert paths_ok, 'YEC 媒体 FileProvider 路径配置缺失'
           mf = z.read('AndroidManifest.xml')
           auth = 'com.yuegchat.app.yecmedia'
           assert auth.encode() in mf or auth.encode('utf-16le') in mf, 'FileProvider authority 缺失'
