@@ -264,7 +264,7 @@ public final class YuShield {
         } catch (Throwable ignored) {}
     }
 
-    public int score() { return score; }    public int score() { return score; }
+    public int score() { return score; }
     public int level() { return level; }
     public long scannedAt() { return scannedAt; }
     public long scanCount() { return scanCount; }
