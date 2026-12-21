@@ -476,6 +476,11 @@ jobs:
                     '退出防护统一治理（X100 闪退继续加固）'.encode(),
                     'YEC 退出防护 · 回前台'.encode(),
                     'setPreviewCallbackWithBuffer'.encode(),
+                    # 1.0.57 两系统检测规则版本联动
+                    'devshare-rules/2'.encode(), 'dbguard/1.0.57-critical'.encode(),
+                    'YEC × YU盾 检测规则联动'.encode(), '结论可能偏保守'.encode(),
+                    '两系统检测规则版本联动与对端结论核对'.encode(),
+                    '1.0.57 两系统检测规则版本联动'.encode(),
                     'root 管理器黄色预警（装了管理器 ≠ 已 root）'.encode(),
                     '退出防护与主线程 IO 收敛（周期性卡顿修复）'.encode(),
                     '重复异常落盘节流 5s'.encode(), 'scanCached'.encode(),

@@ -178,6 +178,14 @@ public final class YuShield {
                         com.yuegchat.app.yec.YecRootProbe.result().rooted));
             } catch (Throwable ignored) {}
             try {
+                // 1.0.57：两系统检测规则版本联动 —— 对端规则落后时结论可能偏保守
+                int stale = com.yuegchat.app.yec.YecDeviceShare.staleRuleCount(c);
+                out.add(new YuShieldReport.Item("YEC × YU盾 检测规则联动",
+                        com.yuegchat.app.yec.YecDeviceShare.ruleStatus(c)
+                        + (stale > 0 ? " · 建议对方升级后重新共享环境结论" : " · 两端口径一致"),
+                        YuShieldPolicy.W_BACKEND, stale > 0));
+            } catch (Throwable ignored) {}
+            try {
                 int risky = com.yuegchat.app.yec.YecDeviceShare.riskyCount(c);
                 out.add(new YuShieldReport.Item("对端设备环境共享联动",
                         com.yuegchat.app.yec.YecDeviceShare.status()

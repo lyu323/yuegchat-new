@@ -308,6 +308,12 @@ public final class YecDbGuard {
         } catch (Throwable ignored) {}
     }
 
+    /** 1.0.57：校验口径版本，随环境共享报文给对端核对 */
+    public static String ruleSignature() {
+        return "dbguard/1.0.57-critical(" + (TABLES.length + STORES.length
+                - VOLATILE.length) + ")";
+    }
+
     public static String lastAction(Context c) {
         try { return p(c).getString(K_LAST_ACTION, ""); } catch (Throwable t) { return ""; }
     }
@@ -548,6 +554,7 @@ public final class YecDbGuard {
                 && status().contains("追溯历史")
                 && REASON_USER.equals("用户确认重基线")
                 && isVolatile("db.table.messages") && !isVolatile("db.table.users")
+                && ruleSignature().contains("1.0.57-critical")
                 && VOLATILE.length >= 10
                 && "missing".equals(fileDigest(new File("/definitely/not/here")));
     }

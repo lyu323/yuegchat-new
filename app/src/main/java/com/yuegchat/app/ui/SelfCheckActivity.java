@@ -410,6 +410,13 @@ public class SelfCheckActivity extends BaseActivity {
                     "逆地理地点名/地址 · 自绘地图缩略图 · YECLAIM1 领取回执不落气泡 · "
                     + com.yuegchat.app.yec.YecClaimReceipt.status());
         }});
+        safe("yec-157-rules", new Runnable() { @Override public void run() {
+            check("两系统检测规则版本联动与对端结论核对",
+                    com.yuegchat.app.yec.YecRootProbe.selfTest()
+                    && com.yuegchat.app.yec.YecDeviceShare.selfTest(),
+                    com.yuegchat.app.yec.YecDeviceShare.ruleStatus(SelfCheckActivity.this)
+                    + " · 对端规则较旧时提示「结论可能偏保守」，不静默采信");
+        }});
         safe("yec-157-exit", new Runnable() { @Override public void run() {
             check("退出防护统一治理（X100 闪退继续加固）",
                     com.yuegchat.app.core.YecExitGuard.selfTest()

@@ -694,6 +694,14 @@ ok("1.0.57 位置卡片与领取回执闭环",
    and 'mapThumb' in ca57 and 'withAddress' in lo53
    and 'YecClaimReceipt.apply' in read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
    and '1.0.57 位置卡片与领取回执闭环' in yec_main)
+ok("1.0.57 两系统检测规则版本联动",
+   'devshare-rules/2' in ds55 and '"rs"' in ds55 and '"cb"' in ds55
+   and 'ruleStale' in ds55 and 'staleRuleCount' in ds55
+   and 'ruleStatus' in ds55 and '结论可能偏保守' in ds55
+   and 'dbguard/1.0.57-critical' in dg55 and 'ruleSignature' in dg55
+   and 'YEC × YU盾 检测规则联动' in ys52
+   and '两系统检测规则版本联动与对端结论核对' in sc49
+   and '1.0.57 两系统检测规则版本联动' in yec_main)
 ok("1.0.57 两系统契约与版本齐备",
    'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52
    and '1.0.57-ui' in sc49 and 'installed >= 21' in rt)

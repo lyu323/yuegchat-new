@@ -591,6 +591,16 @@ public final class Yec {
                             com.yuegchat.app.yushield.YuShield.VERSION)
                     && Yec.VERSION.equals("YEC/1.0.57");
         }});
+        ok(r, "1.0.57 两系统检测规则版本联动", new Check() { @Override public boolean run() {
+            return YecRootProbe.SIGNATURE.contains("1.0.57")
+                    && com.yuegchat.app.yec.YecDeviceShare.RULE_SCHEMA
+                            .contains("devshare-rules/2")
+                    && com.yuegchat.app.yec.YecDeviceShare.ruleStatus(null)
+                            .contains("检测规则联动")
+                    && com.yuegchat.app.yec.YecDbGuard.ruleSignature()
+                            .contains("dbguard/1.0.57-critical")
+                    && com.yuegchat.app.yushield.YuShieldPolicy.W_BACKEND >= 0;
+        }});
         ok(r, "1.0.57 音频降噪与音量/增益契约", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipAudioEngine.selfTest()
                     && com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STRONG
