@@ -35,7 +35,7 @@ public final class YecRootProbe {
     /** 强证据达到该分值才允许判「已 root」；低于阈值一律只给黄色预警 */
     public static final int STRONG_MIN = 40;
     /** 1.0.57：检测规则版本（随检测能力升级，随环境共享报文一起给对端） */
-    public static final String SIGNATURE = "root-probe/1.0.57";
+    public static final String SIGNATURE = "root-probe/1.0.58";
     /** 1.0.57：组合证据阈值 —— 多管理器 + 越狱模式特征 + 调试态达到即判 LKM 越狱已激活 */
     public static final int COMBO_MIN = 60;
     public static int comboThreshold() { return COMBO_MIN; }
@@ -116,7 +116,8 @@ public final class YecRootProbe {
             List<PackageInfo> ps = pm.getInstalledPackages(0);
             String[] keys = {"kernelsu", "ksunext", "ksu", "sukisu", "resukisu",
                     "magisk", "apatch", "supicker", "superuser", "supersu",
-                    "zygisk", "lsposed", "shamiko", "riru", "suhide", "df.root"};
+                    "zygisk", "lsposed", "shamiko", "riru", "suhide", "df.root",
+                    "dirtyfrag", "resukisu", "baka", "kowsu", "kernelsu.next"};
             int hits = 0;
             for (PackageInfo pi : ps) {
                 String n = pi.packageName == null ? "" : pi.packageName.toLowerCase(Locale.US);
@@ -187,7 +188,8 @@ public final class YecRootProbe {
                     String low = cmd == null ? "" : cmd.toLowerCase(Locale.US);
                     if (low.contains("ksud") || low.contains("magiskd")
                             || low.contains("kernelsu") || low.contains("apd")
-                            || low.contains("dirtyfrag")) {
+                            || low.contains("dirtyfrag") || low.contains("dfroot")
+                            || low.contains("splicehelper")) {
                         add(ev, "root 守护进程 " + low.replace('\0', ' ').trim());
                         strong += 35; n++;
                     }
@@ -195,6 +197,13 @@ public final class YecRootProbe {
                 }
             }
         } catch (Throwable ignored) {}
+        // 1.0.58：内核/驱动面深度探测（DFRoot / DirtyFrag / CVE-2026-43284 / KSU-LKM）
+        // 只在 IO 线程随本 probe 一起跑；结论同时给 YU盾 报告与对端环境共享
+        try {
+            YecKernelProbe.scan(c);
+            strong += YecKernelProbe.strongBoost(ev);
+        } catch (Throwable ignored) {}
+
         int score = strong + warnScore;
         if (score > 100) score = 100;
         // 1.0.57 组合证据：真机 KernelSU「工作中[越狱模式] LKM」往往不暴露 kallsyms
@@ -219,7 +228,8 @@ public final class YecRootProbe {
         try {
             com.yuegchat.app.core.AppLog.d("YecRootProbe " + SIGNATURE + " 命中 " + ev.size()
                     + " 项 · 强证据 " + strong + " / 分 " + score
-                    + " / 组合 " + combo + " · " + levelName(level));
+                    + " / 组合 " + combo + " · " + levelName(level)
+                + " · " + YecKernelProbe.status());
         } catch (Throwable ignored) {}
         // 1.0.56：结论变化先用缓存重算 YU盾 报告（不触发 rescan，杜绝递归），
         // 再发版本号刷新页面；避免「分级已更新但报告仍显示上一轮红色高危」
@@ -377,6 +387,7 @@ public final class YecRootProbe {
                 + " · 命中 " + r.evidence.size() + " 项 / 分 " + r.score
                 + " / 强证据 " + r.strong + " / 组合 " + r.combo
                 + " · 规则 " + SIGNATURE
+                + " · " + YecKernelProbe.SIGNATURE
                 + " · 结论 " + levelName(r.level)
                 + (r.at > 0L && !r.evidence.isEmpty() ? " · " + r.detail() : "");
     }
@@ -387,7 +398,8 @@ public final class YecRootProbe {
                 && LV_NONE == 0 && LV_WARN == 1 && LV_HIGH == 2 && STRONG_MIN > 0
                 && levelName(LV_WARN).contains("设备环境可能有 root 环境")
                 && levelName(LV_HIGH).equals("高危环境 root")
-                && SIGNATURE.contains("1.0.57") && COMBO_MIN > STRONG_MIN
+                && SIGNATURE.contains("1.0.58") && COMBO_MIN > STRONG_MIN
+                && com.yuegchat.app.yec.YecKernelProbe.selfTest()
                 && comboThreshold() == COMBO_MIN
                 && new Result(false, LV_WARN, 12, 0, 0,
                         new ArrayList<String>(), 1L).detail().isEmpty()

@@ -111,9 +111,9 @@ public class PaymentCodeActivity extends BaseActivity {
                         UiKit.dp(this, 6), UiKit.dp(this, 6));
                 qrBox.addView(qrImage);
             }
-            qrImage.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(qrImage, bmp);
         } catch (Throwable t) {
-            if (qrImage != null) qrImage.setImageBitmap(null);
+            if (qrImage != null) com.yuegchat.app.core.BitmapGuard.set(qrImage, null);
         }
     }
 

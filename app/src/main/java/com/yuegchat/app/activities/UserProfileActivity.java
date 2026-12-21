@@ -340,7 +340,7 @@ public class UserProfileActivity extends BaseActivity {
         if (this.avatarView != null) {
             // 显示尺寸只有 100dp，256px 足够且在低端机上解码快得多
             android.graphics.Bitmap bmp = com.yuegchat.app.utils.ProfileStore.avatarBitmap(p.avatar, 256);
-            this.avatarView.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(this.avatarView, bmp);
             // avatarBitmap 走 LruCache，这里绝不 recycle（否则会污染全局缓存）
             lastAvatar = bmp;
         }

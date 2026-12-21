@@ -171,8 +171,8 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
             ProfileStore.Profile pr = ProfileStore.get(this, peer);
             if (pr != null) ab = ProfileStore.avatarBitmap(pr.avatar, av * 2);
         } catch (Throwable ignored) {}
-        if (ab != null) avatar.setImageBitmap(ab);
-        else avatar.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+        if (ab != null) com.yuegchat.app.core.BitmapGuard.set(avatar, ab);
+        else avatar.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                 getResources(), Icons.bitmap(Icons.PROFILE, UiKit.accent(this), av)));
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
         avatar.setBackground(UiKit.stroke(UiKit.accent(this), 2, 48, this));

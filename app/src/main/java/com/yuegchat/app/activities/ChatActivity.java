@@ -754,7 +754,7 @@ public class ChatActivity extends BaseActivity {
                     .mapThumb(this, ci.extra, dp(206), dp(104));
             if (thumb != null) {
                 ImageView iv = new ImageView(this);
-                iv.setImageBitmap(thumb);
+                com.yuegchat.app.core.BitmapGuard.set(iv, thumb);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 GradientDrawable tb = new GradientDrawable();
                 tb.setCornerRadius(dp(10));
@@ -875,7 +875,7 @@ public class ChatActivity extends BaseActivity {
                     info.path, dp(180));
             if (bmp != null) {
                 ImageView iv = new ImageView(this);
-                iv.setImageBitmap(bmp);
+                com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iv.setBackground(UiKit.round(UiKit.C_1C2333, 12, this));
                 card.addView(iv, new LinearLayout.LayoutParams(dp(180), dp(180)));

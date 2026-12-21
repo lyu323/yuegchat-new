@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.57-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.58-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -382,6 +382,23 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-158-bitmap", new Runnable() { @Override public void run() {
+            check("位图生命周期守卫（X100 逐帧绘制崩溃根治）",
+                    com.yuegchat.app.core.BitmapGuard.selfTest()
+                    && com.yuegchat.app.core.MainLooperGuard.selfTest(),
+                    "SafeBitmapDrawable 全量挂载 · draw 前校验 isRecycled · 回前台视图树体检 · "
+                    + "绘制异常自动摘坏图断重绘链 · " + com.yuegchat.app.core.BitmapGuard.status()
+                    + " · " + com.yuegchat.app.core.YecExitGuard.status());
+        }});
+        safe("yec-158-kernel", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecRootProbe.rescan(SelfCheckActivity.this);
+            check("内核驱动面检测（DFRoot/DirtyFrag/LKM 越狱）",
+                    com.yuegchat.app.yec.YecKernelProbe.selfTest(),
+                    com.yuegchat.app.yec.YecKernelProbe.status()
+                    + " · 覆盖 /proc/modules、kallsyms、sysfs 模块、/dev/df、"
+                    + "XFRM/IPsec、splicehelper 桥接链、libksud.so 注入、SELinux permissive · "
+                    + "瞬时 root 明确标注重启即消失");
         }});
         safe("yec-157-audio", new Runnable() { @Override public void run() {
             check("音频降噪与音量调节（嘈杂/太大听不清修复）",

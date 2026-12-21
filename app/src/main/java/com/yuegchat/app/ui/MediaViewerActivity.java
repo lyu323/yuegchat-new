@@ -60,7 +60,7 @@ public class MediaViewerActivity extends BaseActivity {
             Bitmap bmp = decodeSampled(f, getResources().getDisplayMetrics().widthPixels);
             if (bmp != null) {
                 ImageView iv = new ImageView(this);
-                iv.setImageBitmap(bmp);
+                com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
                 iv.setAdjustViewBounds(true);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 box.addView(iv, new LinearLayout.LayoutParams(-1, -2));

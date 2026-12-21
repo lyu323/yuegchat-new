@@ -167,7 +167,7 @@ public class AddFriendActivity extends BaseActivity {
         String accountId = SessionManager.getInstance(this).getAccountId();
         Bitmap generateQRCode = QRCodeGenerator.generateQRCode("YUEGCHAT_ADD:" + accountId, (int) (getResources().getDisplayMetrics().widthPixels * 0.5d));
         ImageView imageView = new ImageView(this);
-        imageView.setImageBitmap(generateQRCode);
+        com.yuegchat.app.core.BitmapGuard.set(imageView, generateQRCode);
         linearLayout.addView(imageView);
         TextView textView = new TextView(this);
         textView.setText("账号: " + accountId);

@@ -130,7 +130,7 @@ public final class IconStamp {
         int dp = (int) (sp * 1.05f);
         if (dp < 16) dp = 16; if (dp > 30) dp = 30;
         int px = UiKit.dp(a, dp);
-        Drawable d = new BitmapDrawable(a.getResources(), Icons.bitmap(icon, color, px));
+        Drawable d = com.yuegchat.app.core.BitmapGuard.drawable(a.getResources(), Icons.bitmap(icon, color, px));
         d.setBounds(0, 0, px, px);
         try {
             DONE.put(tv, rest);   // 先登记处理后的文本，setText 触发的布局回调不会二次 stamp

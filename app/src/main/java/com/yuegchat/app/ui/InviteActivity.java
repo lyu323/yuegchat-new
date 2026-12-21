@@ -49,7 +49,7 @@ public class InviteActivity extends BaseActivity {
             int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
             Bitmap bmp = QRCodeGenerator.generateQRCode(link, size);
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
             iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
             iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
             qr.addView(iv);

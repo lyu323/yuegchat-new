@@ -150,7 +150,8 @@ public final class MainLooperGuard {
                         "MainLooperGuard.java", 1)});
         return DUP_LOG_MS >= 1000L && lifecycleCrash(fake)
                 && !signature(new IllegalStateException("selfTest")).isEmpty()
-                && DUP_LOG_MS == 5000L;   // 纯常量契约，不读设备状态
+                && DUP_LOG_MS == 5000L
+                && com.yuegchat.app.core.BitmapGuard.selfTest();
     }
 
     public static boolean installed() { return installed; }
@@ -171,11 +172,22 @@ public final class MainLooperGuard {
             try { AppLog.e("MainLooperGuard", t); } catch (Throwable ignored) {}
         }
 
-        // 1.0.34：恢复判断统一收口到 YecGuard（只在前台且允许恢复时回主页）。
-        // 旧版用 foreground()==null 判定，会把「App 在后台」误判成「需要恢复」，
-        // 从 Application 用 NEW_TASK 把 App 自己拉回前台，看着像莫名跳变。
-        try { com.yuegchat.app.yec.YecGuard.get().recoverIfForeground(c, t); }
-        catch (Throwable ignored) {}
+        // 1.0.58：位图绘制崩溃自愈 —— 日志里同一个 bitmap 地址会随每帧 VSYNC
+        // 连抛多次（main-looper / yec-guard 同秒各记一遍），旧版只节流日志却不清
+        // 坏 drawable，绘制链一直崩到系统杀进程 = X100「莫名其妙退出」。
+        // 现在识别到 recycled bitmap 立刻 heal() 遍历视图树摘掉坏图，
+        // 且**不触发页面恢复/重建**（绘制异常不需要重建，反而会制造更多绘制）。
+        boolean bitmapCrash = com.yuegchat.app.core.BitmapGuard.isRecycledBitmap(t);
+        if (bitmapCrash) {
+            try { com.yuegchat.app.core.BitmapGuard.heal(); } catch (Throwable ignored) {}
+            try { com.yuegchat.app.core.YecExitGuard.noteBitmapHeal(); } catch (Throwable ignored) {}
+        } else {
+            // 1.0.34：恢复判断统一收口到 YecGuard（只在前台且允许恢复时回主页）。
+            // 旧版用 foreground()==null 判定，会把「App 在后台」误判成「需要恢复」，
+            // 从 Application 用 NEW_TASK 把 App 自己拉回前台，看着像莫名跳变。
+            try { com.yuegchat.app.yec.YecGuard.get().recoverIfForeground(c, t); }
+            catch (Throwable ignored) {}
+        }
         if (!same && now - lastToastAt > 3000L && c != null) {
             lastToastAt = now;
             final String msg = "已拦截界面异常，页面保持可用：" + CrashLog.shortCause(t);

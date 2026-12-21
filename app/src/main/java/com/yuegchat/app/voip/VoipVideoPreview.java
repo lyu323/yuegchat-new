@@ -80,7 +80,7 @@ public final class VoipVideoPreview {
             // 1.0.55：先摘掉旧 drawable 再挂新的；绝不 recycle 旧位图（交给 GC），
             // 避免绘制线程正在用旧帧时对象被回收触发 Canvas 崩溃。
             remote.setImageDrawable(null);
-            remote.setImageBitmap(b);
+            com.yuegchat.app.core.BitmapGuard.set(remote, b);
             waiting.setVisibility(android.view.View.GONE);
             hint.setText("对端画面 · AES-256-GCM 逐帧认证 · UDP 直连");
         } catch (Throwable ignored) {}

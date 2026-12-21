@@ -360,6 +360,11 @@ public final class YecDeviceEnv {
         return risk;
     }
     public String deviceFingerprint() { return fingerprint; }
+    /** 1.0.58：内核/驱动面结论（供 YU盾 与对端共享） */
+    public String kernelDetail() { return YecKernelProbe.status(); }
+    public int kernelLevel() { return YecKernelProbe.report().level; }
+    public boolean kernelEphemeral() { return YecKernelProbe.report().ephemeral; }
+
     public int findingCount() { return findings.size(); }
     /** 1.0.47：设备是否检出 root（含临时 root / 管理应用 / 挂载痕迹） */
     public boolean rooted() {
@@ -410,6 +415,7 @@ public final class YecDeviceEnv {
                 + " · " + riskLabel()
                 + (rooted() ? " · 高危环境 root"
                         : (rootWarn() ? " · 黄色预警（设备环境可能有 root 环境）" : ""))
+                + " · " + YecKernelProbe.report().levelName()
                 + " · 命中 " + findings.size() + " 项"
                 + (scannedOk ? "" : " · 扫描未完成");
     }

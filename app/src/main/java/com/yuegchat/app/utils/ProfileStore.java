@@ -65,7 +65,7 @@ public final class ProfileStore {
         if (bmp != null) {
             android.widget.ImageView iv = new android.widget.ImageView(c);
             iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            iv.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
             v = iv;
         } else {
             android.view.View def = new android.view.View(c);

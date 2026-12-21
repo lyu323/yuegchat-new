@@ -148,8 +148,8 @@ public class EditProfileActivity extends BaseActivity {
 
     private void showAvatar() {
         Bitmap b = ProfileStore.avatarBitmap(avatarPath, 512);
-        if (b != null) avatarPreview.setImageBitmap(b);
-        else avatarPreview.setImageBitmap(null);
+        if (b != null) com.yuegchat.app.core.BitmapGuard.set(avatarPreview, b);
+        else com.yuegchat.app.core.BitmapGuard.set(avatarPreview, null);
     }
 
     private void doSave() {

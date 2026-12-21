@@ -31,7 +31,7 @@ public final class YecDeviceShare {
 
     public static final String PREFIX = "YECD1:";
     /** 1.0.57：规则字段版本（两系统检测能力升级后随环境结论一起给对端） */
-    public static final String RULE_SCHEMA = "devshare-rules/2";
+    public static final String RULE_SCHEMA = "devshare-rules/3";
     private static final String PREF = "yec_device_share";
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final long SYNC_INTERVAL_MS = 3 * 60 * 1000L;
@@ -40,22 +40,25 @@ public final class YecDeviceShare {
     public static final class Peer {
         public final String account, label, model, sdk, sys, db, fp, mode;
         /** 1.0.57：对端 root 探测规则版本与组合证据阈值（可核对结论口径） */
-        public final String rule;
-        public final int combo;
+        public final String rule, kernelRule;
+        public final int combo, kernelLevel;
+        public final boolean kernelEphemeral;
         public final int level, score;
         public final boolean rooted, abnormal, fpChanged, warn;
         public final long at, recvAt;
         Peer(String a, String l, String m, String s, String sy, String d, String f, String mo,
-             String ru, int cb, int lv, int sc, boolean r, boolean ab, boolean fc,
-             boolean w, long t, long rt) {
+             String ru, String kru, int kl, boolean ke, int cb, int lv, int sc,
+             boolean r, boolean ab, boolean fc, boolean w, long t, long rt) {
             account = a; label = l; model = m; sdk = s; sys = sy; db = d; fp = f; mode = mo;
-            rule = ru; combo = cb;
+            rule = ru; kernelRule = kru; kernelLevel = kl;
+            kernelEphemeral = ke; combo = cb;
             level = lv; score = sc; rooted = r; abnormal = ab; fpChanged = fc;
             warn = w; at = t; recvAt = rt;
         }
         /** 对端检测规则是否落后于本机（结论可能偏保守，需提示核对） */
         public boolean ruleStale() {
-            return rule.isEmpty() || !rule.equals(YecRootProbe.SIGNATURE);
+            return (rule.isEmpty() || !rule.equals(YecRootProbe.SIGNATURE))
+                    || (kernelRule.isEmpty() || !kernelRule.equals(YecKernelProbe.SIGNATURE));
         }
         /** 0 安全 / 1 黄色预警·注意 / 2 异常 / 3 高危 */
         public int risk() { return rooted ? 3 : (abnormal ? Math.max(2, level)
@@ -89,6 +92,9 @@ public final class YecDeviceShare {
              .put("rs", YecRootProbe.SIGNATURE)
              .put("cb", YecRootProbe.comboThreshold())
              .put("dg", YecDbGuard.ruleSignature())
+             .put("kr", YecKernelProbe.report().level)
+             .put("ke", YecKernelProbe.report().ephemeral)
+             .put("krs", YecKernelProbe.SIGNATURE)
              .put("rsch", RULE_SCHEMA)
              .put("fp", com.yuegchat.app.yec.YecCipher.accountFingerprint(
                      YecKeyVault.master(c), me))
@@ -276,7 +282,8 @@ public final class YecDeviceShare {
                     o.optString("model", ""), o.optString("sdk", ""),
                     o.optString("sys", ""), o.optString("db", ""), o.optString("fp", ""),
                     o.optString("mode", ""), o.optString("rs", ""),
-                    o.optInt("cb", 0), o.optInt("lvl", 0), o.optInt("score", 0),
+                    o.optString("krs", ""), o.optInt("kr", 0),
+                    o.optBoolean("ke", false), o.optInt("cb", 0), o.optInt("lvl", 0), o.optInt("score", 0),
                     o.optBoolean("root", false), o.optBoolean("abn", false),
                     o.optBoolean("fpChanged", false), o.optBoolean("warn", false),
                     o.optLong("at", 0L), o.optLong("recvAt", 0L));
@@ -294,20 +301,24 @@ public final class YecDeviceShare {
                 ? "\n对方检测规则 " + (p.rule.isEmpty() ? "未提供" : p.rule)
                         + " 待更新，环境结论可能偏保守"
                 : "";
+        String kernelTip = p.kernelLevel >= 2
+                ? "\n对方内核驱动面异常" + (p.kernelEphemeral ? "（瞬时 root · 重启即消失）" : "")
+                        + "，建议避免在通话/转账中处理敏感内容"
+                : "";
         if (p.rooted) return "⚠ 高危：对方设备处于 root 环境，聊天注意\n"
                 + "转账、通话、文件建议在可信设备进行 · " + dev
-                + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip;
+                + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip + kernelTip;
         if (p.abnormal || p.risk() >= 2 || p.fpChanged)
             return "⚠ 对方设备环境有风险，聊天注意\n" + p.label + " · " + dev
                     + (p.fpChanged ? " · 环境指纹变化" : "")
-                    + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip;
+                    + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip + kernelTip;
         // 1.0.56：对端只检出 root 管理器 → 黄色预警，不再误报红色高危
         if (p.warn || p.risk() == 1)
             return "⚡ 黄色预警：设备环境可能有 root 环境（仅检出 root 管理应用/残留痕迹）\n"
                     + p.label + " · " + dev
-                    + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip;
+                    + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip + kernelTip;
         return "对方设备环境正常 · " + dev
-                + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip;
+                + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "") + ruleTip + kernelTip;
     }
 
     /** 配色沿用 YU盾 等级色（高危红 / 异常橙 / 安全青） */
@@ -360,6 +371,7 @@ public final class YecDeviceShare {
         return "YEC × YU盾 检测规则联动 · 本机 " + YecRootProbe.SIGNATURE
                 + " / 组合阈值 " + YecRootProbe.comboThreshold()
                 + " / " + YecDbGuard.ruleSignature()
+                + " · 内核面 " + YecKernelProbe.SIGNATURE
                 + " · 字段版本 " + RULE_SCHEMA
                 + " · 已知对端 " + known + " / 规则待更新 " + stale;
     }
@@ -413,7 +425,8 @@ public final class YecDeviceShare {
                 && !hmac("other-key", "payload").equals(hmac("unit-key", "payload"))
                 && YecCipher.accountFingerprint("k", "a").length() > 0
                 && status().contains("对端设备环境")
-                && RULE_SCHEMA.contains("devshare-rules/2")
+                && RULE_SCHEMA.contains("devshare-rules/3")
+                && YecKernelProbe.selfTest()
                 && ruleStatus(null).contains("检测规则联动")
                 && com.yuegchat.app.yushield.YuShieldPolicy.warnColor() != 0
                 && com.yuegchat.app.yushield.YuShieldPolicy.WARN_LABEL.contains("可能有 root 环境");
@@ -425,6 +438,7 @@ public final class YecDeviceShare {
                 + " · 检测规则 " + com.yuegchat.app.yec.YecRootProbe.SIGNATURE
                 + " / " + RULE_SCHEMA
                 + " / " + com.yuegchat.app.yec.YecDbGuard.ruleSignature()
+                + " / " + com.yuegchat.app.yec.YecKernelProbe.SIGNATURE
                 + " · 不落聊天气泡、不发通知、不上传";
     }
 }

@@ -829,7 +829,7 @@ public class HomeActivity extends BaseActivity {
     private LinearLayout makeCyberTab(String icon, String label, final int i, LinearLayout parent) {
         LinearLayout tab = (LinearLayout) XmlUi.tab(this);
         ImageView iv = XmlUi.v(tab, R.id.tab_icon);
-        iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+        iv.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                 getResources(), Icons.bitmap(icon, UiKit.C_868FB8, UiKit.dp(this, 22))));
         TextView tv = XmlUi.v(tab, R.id.tab_label);
         tv.setText(label);
@@ -887,7 +887,7 @@ public class HomeActivity extends BaseActivity {
             int accent = UiKit.accent(this);
             int tint = z ? accent : UiKit.C_868FB8;
             if (iconView instanceof ImageView && tabIcons != null) {
-                ((ImageView) iconView).setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                ((ImageView) iconView).setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                         getResources(), Icons.bitmap(tabIcons[i2], tint, UiKit.dp(this, 22))));
             } else if (iconView instanceof TextView) {
                 ((TextView) iconView).setTextColor(tint);

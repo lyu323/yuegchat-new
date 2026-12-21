@@ -207,8 +207,8 @@ public class QRCenterActivity extends BaseActivity {
             ProfileStore.Profile pr = ProfileStore.get(this, account);
             if (pr != null) ab = ProfileStore.avatarBitmap(pr.avatar, av * 2);
         } catch (Throwable ignored) {}
-        if (ab != null) avatar.setImageBitmap(ab);
-        else avatar.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(),
+        if (ab != null) com.yuegchat.app.core.BitmapGuard.set(avatar, ab);
+        else avatar.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(getResources(),
                 Icons.bitmap(Icons.PROFILE, 0xFF2A3550, av)));
         GradientDrawable ring = UiKit.stroke(STYLE_FRAME[qrStyle], 2, 23, this);
         avatar.setBackground(ring);
@@ -395,7 +395,7 @@ public class QRCenterActivity extends BaseActivity {
                 try {
                     CharSequence ic = l.getContentDescription();
                     ((ImageView) l.getChildAt(0)).setImageDrawable(
-                            new android.graphics.drawable.BitmapDrawable(getResources(),
+                            com.yuegchat.app.core.BitmapGuard.drawable(getResources(),
                                     Icons.bitmap(ic == null ? Icons.QR : ic.toString(),
                                             frame, UiKit.dp(this, 22))));
                 } catch (Throwable ignored) {}
@@ -519,7 +519,7 @@ public class QRCenterActivity extends BaseActivity {
                     : "⚠ 内容过长或过密，建议缩短后重试");
             verifyView.setTextColor(ok ? UiKit.SUCCESS : UiKit.DANGER);
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             qrSlot.addView(iv, new LinearLayout.LayoutParams(size, size));
         } catch (Throwable t) {

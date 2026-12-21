@@ -250,7 +250,7 @@ public final class Icons {
     public static ImageView view(Context c, String name, int sizeDp, int color) {
         ImageView iv = new ImageView(c);
         int px = UiKit.dp(c, sizeDp);
-        iv.setImageDrawable(new BitmapDrawable(c.getResources(), bitmap(name, color, px)));
+        iv.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(c.getResources(), bitmap(name, color, px)));
         iv.setLayoutParams(new LinearLayout.LayoutParams(px, px));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         return iv;

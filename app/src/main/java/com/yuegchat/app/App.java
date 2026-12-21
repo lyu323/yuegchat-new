@@ -33,6 +33,8 @@ public class App extends Application {
         try { installCrashHandler(); } catch (Throwable ignored) {}
         // 1.0.22：主线程 Looper 守卫，点击/刷新回调抛异常不再导致进程被杀
         try { com.yuegchat.app.core.MainLooperGuard.install(this); } catch (Throwable ignored) {}
+        // 1.0.58：位图生命周期守卫最早就位（Install 无 IO，仅初始化计数器）
+        try { com.yuegchat.app.core.BitmapGuard.selfTest(); } catch (Throwable ignored) {}
         try { createNotificationChannel(); } catch (Throwable ignored) {}
         try { com.yuegchat.app.ui.UiKit.prefs(this); } catch (Throwable ignored) {}
         // 账号身份是页面依赖的必需项，保留同步但每个入口独立 try，失败不阻断启动
@@ -81,6 +83,9 @@ public class App extends Application {
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
+                // 1.0.58：回前台位图体检，挂树前先清掉已回收的 drawable
+                try { com.yuegchat.app.core.BitmapGuard.sanitizeAsync(a); }
+                catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.YecExitGuard.onActivityResumed(App.this, a); }
                 catch (Throwable ignored) {}
                 try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}

@@ -560,7 +560,7 @@ public final class UiKit {
         LinearLayout l = (LinearLayout) XmlUi.empty(c);
         ImageView iv = XmlUi.v(l, R.id.empty_icon);
         if (icon != null && Icons.has(icon))
-            iv.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+            iv.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                     c.getResources(), Icons.bitmap(icon, TEXT_FAINT, dp(c, 34))));
         else { iv.setVisibility(View.GONE); }
         TextView t = XmlUi.v(l, R.id.empty_title); t.setText(title);
@@ -573,7 +573,7 @@ public final class UiKit {
         LinearLayout h = (LinearLayout) XmlUi.header(c);
         LinearLayout backBox = XmlUi.v(h, R.id.header_back);
         ImageView bi = XmlUi.v(h, R.id.header_back_icon);
-        bi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+        bi.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                 c.getResources(), Icons.bitmap(Icons.BACK, accent(c), dp(c, 16))));
         TextView t = XmlUi.v(h, R.id.header_title); t.setText(title);
         TextView sd = XmlUi.v(h, R.id.header_sub);
@@ -581,7 +581,7 @@ public final class UiKit {
         ImageView hi = XmlUi.v(h, R.id.header_icon);
         String ic = Icons.of(title);
         if (!Icons.TOOLBOX.equals(ic))
-            hi.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+            hi.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                     c.getResources(), Icons.bitmap(ic, accent(c), dp(c, 22))));
         else hi.setVisibility(View.GONE);
         if (back != null) { backBox.setOnClickListener(back); press(backBox); }

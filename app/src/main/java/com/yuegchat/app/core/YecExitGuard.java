@@ -24,7 +24,7 @@ public final class YecExitGuard {
 
     private static final String PREF = "yec_exit_guard_v1";
     private static final String K_TRIM = "trim", K_TRIM_AT = "trim_at",
-            K_PAGE = "page", K_RESUME = "resume", K_REARM = "rearm", K_BG = "bg";
+            K_PAGE = "page", K_RESUME = "resume", K_REARM = "rearm", K_BG = "bg", K_BHEAL = "bheal";
     /** 与 MainLooperGuard 的重复落盘节流同口径 */
     public static final long REARM_THROTTLE_MS = 400L;
 
@@ -32,6 +32,8 @@ public final class YecExitGuard {
     private static volatile String lastPage = "", lastTrim = "无";
     private static volatile long lastTrimAt = 0L, foregroundSince = 0L;
     private static volatile int resumeCount = 0, rearmCount = 0, backgroundCount = 0;
+    /** 1.0.58：位图绘制崩溃自愈次数（X100 闪退治理可观测） */
+    private static volatile int bitmapHeals = 0;
 
     private YecExitGuard() {}
 
@@ -45,6 +47,7 @@ public final class YecExitGuard {
             lastTrimAt = sp.getLong(K_TRIM_AT, 0L);
             lastPage = sp.getString(K_PAGE, "");
             resumeCount = sp.getInt(K_RESUME, 0);
+            bitmapHeals = sp.getInt(K_BHEAL, 0);
             rearmCount = sp.getInt(K_REARM, 0);
             backgroundCount = sp.getInt(K_BG, 0);
         } catch (Throwable ignored) {}
@@ -98,9 +101,13 @@ public final class YecExitGuard {
                     .getSharedPreferences(PREF, Context.MODE_PRIVATE);
             sp.edit().putString(K_TRIM, lastTrim).putLong(K_TRIM_AT, lastTrimAt)
                     .putString(K_PAGE, lastPage).putInt(K_RESUME, resumeCount)
-                    .putInt(K_REARM, rearmCount).putInt(K_BG, backgroundCount).apply();
+                    .putInt(K_REARM, rearmCount).putInt(K_BG, backgroundCount)
+                    .putInt(K_BHEAL, bitmapHeals).apply();
         } catch (Throwable ignored) {}
     }
+
+    /** 1.0.58：绘制崩溃自愈计数（MainLooperGuard 调用） */
+    public static void noteBitmapHeal() { bitmapHeals++; }
 
     public static String lastPage() { return lastPage; }
     public static String lastTrim() { return lastTrim; }
@@ -113,6 +120,8 @@ public final class YecExitGuard {
                 + " · 回收压力 " + lastTrim
                 + (lastTrimAt > 0L ? "（" + new java.text.SimpleDateFormat("MM-dd HH:mm",
                         java.util.Locale.getDefault()).format(new java.util.Date(lastTrimAt)) + "）" : "")
+                + " · 位图自愈 " + bitmapHeals + " 次"
+                + " · " + com.yuegchat.app.core.BitmapGuard.status()
                 + " · 主线程守卫 " + (MainLooperGuard.installed() ? "已安装" : "未安装");
     }
 
@@ -121,6 +130,7 @@ public final class YecExitGuard {
         return REARM_THROTTLE_MS >= 400L
                 && trimName(15).contains("即将被回收")
                 && trimName(80).contains("内存告急")
-                && status().contains("退出防护");
+                && status().contains("退出防护")
+                && com.yuegchat.app.core.BitmapGuard.selfTest();
     }
 }

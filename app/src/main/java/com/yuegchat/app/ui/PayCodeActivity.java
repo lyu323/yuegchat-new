@@ -136,7 +136,7 @@ public class PayCodeActivity extends BaseActivity {
                 qrImage.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
                 qrBox.addView(qrImage);
             }
-            qrImage.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(qrImage, bmp);
         } catch (Throwable t) {
             if (qrBox != null) {
                 qrBox.removeAllViews(); qrImage = null;

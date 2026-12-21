@@ -91,7 +91,7 @@ ok("乱序窗口测试独立 epoch", "winEpoch" in yec)
 ok("生产轻量自检", "productionCheck" in rt and "productionResult" in rt)
 ok("点击立即解冻", "UNFREEZE_TAP_MS" in disp and "moved" in disp)
 ok("路由自检判据与 Nav 表一致", "== com.yuegchat.app.ui.WalletActivity.class" in selfcheck)
-ok("自检页版本一致", "1.0.57-ui" in selfcheck and "Yec.VERSION" in selfcheck)
+ok("自检页版本一致", "1.0.58-ui" in selfcheck and "Yec.VERSION" in selfcheck)
 ok("自检项阈值与报告数一致", "r.pass >= 49" in selfcheck)
 
 # 6) 1.0.41 静态主题 / 退出 / 聊天输入
@@ -217,7 +217,7 @@ ok("SAS 绑定交换公钥指纹", "YecCipher.fingerprint(pkMe)" in kx
    and "YecCipher.fingerprint(pkPeer)" in kx)
 ok("组件/自检/版本同步", '"/21 组件' in rt and "installed >= 21" in rt
    and "YecKeyVault" in rt and "r.pass >= 49" in selfcheck
-   and "YEC/1.0.57" in yec_main)
+   and "YEC/1.0.58" in yec_main)
 ok("CI 拦截硬编码与直接杀进程", "YEC-DEVICE-MASTER" in read(
         os.path.join(ROOT, ".github", "workflows", "build.yml"))
    and "Process.killProcess(" not in strip_comments(java_all)
@@ -278,7 +278,7 @@ ok("主叫端麦克风权限与音频诊断", "ensureAudioPermission" in va2
    and "retryAudio" in vm2 and "audioDiag" in vm2
    and "麦克风权限未授予" in vm2 and "focus" in va)
 ok("组件/自检/版本同步(1.0.53)", '"/21 组件' in rt and "installed >= 21" in rt
-   and "YecProfileCard" in rt and "1.0.57-ui" in sc and "YEC/1.0.57" in yec_main)
+   and "YecProfileCard" in rt and "1.0.58-ui" in sc and "YEC/1.0.58" in yec_main)
 
 # 11) 1.0.47：后端接口预留 / YU盾 / 收付款码 / 头像 / 连续扫码 / 音质
 be = read(os.path.join(YEC, "YecBackend.java"))
@@ -292,7 +292,7 @@ ok("后端接口预留在 YEC 且未启用", "interface YecBackendApi" in bea
    and "implements YecBackendApi" in be and "return false" in be
    and 'init("YecBackend"' in rt and "YecBackend.selfTest" in yec_main
    and "YEC 后端接口预留（暂未启用）" in sc)
-ok("YU盾 系统落地", 'VERSION = "YUS/1.0.57"' in ysh and "高危环境 root" in ysp
+ok("YU盾 系统落地", 'VERSION = "YUS/1.0.58"' in ysh and "高危环境 root" in ysp
    and 'init("YuShield"' in rt and "installed >= 21" in rt
    and "YU盾 防护系统（设备异常/Root 显示）" in sc
    and "YuShieldActivity" in read(os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml")))
@@ -307,7 +307,7 @@ ok("头像双向同步与扫码连续识别", "YECV1R:" in pc and "answerTo" in 
 ok("VoIP 音质链路", "AcousticEchoCanceler" in vao and "JITTER_TARGET" in vao
    and "plcFrames" in vao and "enhance" in vao and "REORDER_WINDOW" in vao)
 ok("组件/自检/版本同步(1.0.53)", '"/21 组件' in rt and "installed >= 21" in rt
-   and "YuShield" in rt and "1.0.57-ui" in sc and "YEC/1.0.57" in yec_main)
+   and "YuShield" in rt and "1.0.58-ui" in sc and "YEC/1.0.58" in yec_main)
 
 # 12) 1.0.48：通话收尾/蓝牙路由/头像统一/就绪可观测/YU盾 状态分离
 vm3 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipManager.java"))
@@ -372,7 +372,7 @@ rl50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "net", "MessageReceiptL
 dh50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
 app50 = read(os.path.join(JAVA, "com", "yuegchat", "app", "App.java"))
 ok("报告版本转义误判修复", 'optString("version"' in ys50 and "versionConsistent" in ys50
-   and "Yec.VERSION" in sc49 and "YUS/1.0.57" in ys50)
+   and "Yec.VERSION" in sc49 and "YUS/1.0.58" in ys50)
 ok("ACK 驱动消息在途台账", "confirm" in oq50 and "retry" in oq50
    and "OfflineQueue.get().enqueue" in th50 and "OfflineQueue.get().confirm" in th50
    and "MessageReliability.retry" in th50)
@@ -451,7 +451,7 @@ ok("聊天信息页功能闭环", 'askNote' in ci52 and 'noteOf' in ci52
    and 'countMedia' in ci52 and 'P_COMPLAINT' in ci52 and 'tintRow' in ci52
    and '备注' in ci52 and 'YecUiContract.status' in ci52)
 ok("1.0.52 YU盾 报告联动 UI 契约", 'YEC UI 契约联动' in ys52
-   and 'YecUiContract.status' in ys52 and 'YUS/1.0.57' in ys52)
+   and 'YecUiContract.status' in ys52 and 'YUS/1.0.58' in ys52)
 ok("1.0.52 自检契约齐备", '1.0.52 自检幂等与跨调用状态隔离' in yec_main
    and '1.0.52 YEC UI 契约与状态色语义' in yec_main
    and '1.0.52 媒体网格全功能与真 VoIP 通话' in yec_main
@@ -520,7 +520,7 @@ ok("1.0.53 两系统契约与自检齐备", '1.0.53 YEC 全局显示名与备注
    and 'YEC 全局显示名与备注闭环' in sc49
    and '会话内红包/转账/拍摄/转发契约' in sc49
    and 'YEC 1.0.53 会话能力联动' in ys52
-   and 'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52)
+   and 'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52)
 
 # 18) 1.0.54：真实视频面 / 对端环境共享 / 本地库校验 / 高版本兼容
 ve54 = read(os.path.join(JAVA, "com", "yuegchat", "app", "voip", "VoipVideoEngine.java"))
@@ -576,8 +576,8 @@ ok("1.0.54 两系统契约与自检齐备", '1.0.54 加密视频面与形态分�
    and '对端设备环境共享与 root 高危提醒' in sc49
    and '本地 SQL 与其它本地库完整性校验' in sc49
    and 'Android 15+/17 平台兼容与退出原因诊断' in sc49
-   and 'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52
-   and '1.0.57-ui' in sc49)
+   and 'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52
+   and '1.0.58-ui' in sc49)
 
 # 19) 1.0.55：崩溃修复 / 自动共享 / 深度 root 探测 / 复原拦截 / 心跳
 rp55 = read(os.path.join(YEC, "YecRootProbe.java"))
@@ -625,8 +625,8 @@ ok("1.0.55 本地库复原/拦截/追溯历史",
    and '本地库复原/拦截/追溯历史' in sc49
    and '1.0.55 本地库复原拦截与追溯' in yec_main)
 ok("1.0.55 两系统契约与版本齐备",
-   'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52
-   and '1.0.57-ui' in sc49 and 'installed >= 21' in rt
+   'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52
+   and '1.0.58-ui' in sc49 and 'installed >= 21' in rt
    and '"/21 组件' in rt and '21 组件全量就绪与失败名单' in sc49)
 
 # 20) 1.0.56：黄色预警分级 / 退出防护 / 两系统契约
@@ -653,8 +653,8 @@ ok("1.0.56 自检异常修复与退出防护",
    and 'while (n < b.length' in dg55
    and '退出防护与主线程 IO 收敛' in sc49)
 ok("1.0.56 两系统契约与版本齐备",
-   'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52
-   and '1.0.57-ui' in sc49 and 'installed >= 21' in rt
+   'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52
+   and '1.0.58-ui' in sc49 and 'installed >= 21' in rt
    and '"/21 组件' in rt and 'warnCount' in ds55)
 
 # 21) 1.0.57：自检异常修复 / 组合证据检测 / 音频降噪 / 领取回执 / 沉浸式通话
@@ -670,7 +670,7 @@ ok("1.0.57 自检异常与退出防护治理",
    and 'lastValidExit' in pc54 and '厂商未提供退出原因' in pc54
    and '1.0.56 退出防护与主线程 IO 收敛' in yec_main)
 ok("1.0.57 组合证据越狱模式检测与规则版本",
-   'root-probe/1.0.57' in rp55 and 'COMBO_MIN' in rp55
+   'root-probe/1.0.58' in rp55 and 'COMBO_MIN' in rp55
    and 'comboHigh' in rp55 and 'scanMountJailbreak' in rp55
    and 'debugHints' in rp55 and 'SIGNATURE' in ds55
    and '1.0.57 组合证据越狱模式检测与规则版本' in yec_main)
@@ -695,7 +695,7 @@ ok("1.0.57 位置卡片与领取回执闭环",
    and 'YecClaimReceipt.apply' in read(os.path.join(JAVA, "com", "yuegchat", "app", "data", "DataHub.java"))
    and '1.0.57 位置卡片与领取回执闭环' in yec_main)
 ok("1.0.57 两系统检测规则版本联动",
-   'devshare-rules/2' in ds55 and '"rs"' in ds55 and '"cb"' in ds55
+   'devshare-rules/3' in ds55 and '"rs"' in ds55 and '"cb"' in ds55
    and 'ruleStale' in ds55 and 'staleRuleCount' in ds55
    and 'ruleStatus' in ds55 and '结论可能偏保守' in ds55
    and 'dbguard/1.0.57-critical' in dg55 and 'ruleSignature' in dg55
@@ -703,8 +703,34 @@ ok("1.0.57 两系统检测规则版本联动",
    and '两系统检测规则版本联动与对端结论核对' in sc49
    and '1.0.57 两系统检测规则版本联动' in yec_main)
 ok("1.0.57 两系统契约与版本齐备",
-   'YEC/1.0.57' in yec_main and 'YUS/1.0.57' in ys52
-   and '1.0.57-ui' in sc49 and 'installed >= 21' in rt)
+   'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52
+   and '1.0.58-ui' in sc49 and 'installed >= 21' in rt)
+
+# 22) 1.0.58：位图生命周期守卫 / 内核驱动面检测
+bg58 = read(os.path.join(JAVA, "com", "yuegchat", "app", "core", "BitmapGuard.java"))
+kp58 = read(os.path.join(YEC, "YecKernelProbe.java"))
+ok("1.0.58 位图生命周期守卫与绘制崩溃自愈",
+   'class BitmapGuard' in bg58 and 'SafeBitmapDrawable' in bg58
+   and 'isRecycledBitmap' in bg58 and 'sanitize' in bg58 and 'heal()' in bg58
+   and 'BitmapGuard.drawable(' in read(os.path.join(JAVA, "com", "yuegchat", "app", "ui", "UiKit.java"))
+   and 'BitmapGuard.set(' in ca53
+   and 'BitmapGuard.heal()' in lg56 and 'noteBitmapHeal' in eg57
+   and 'BitmapGuard.sanitizeAsync(a)' in read(os.path.join(JAVA, "com", "yuegchat", "app", "App.java"))
+   and '1.0.58 位图生命周期守卫与绘制崩溃自愈' in yec_main
+   and '位图生命周期守卫（X100 逐帧绘制崩溃根治）' in sc49)
+ok("1.0.58 内核驱动面检测与瞬时 root 识别",
+   'kernel-probe/1.0.58' in kp58 and 'dfroot' in kp58 and 'df.root' in kp58
+   and '/dev/df' in kp58 and 'xfrm_stat' in kp58 and 'splicehelper' in kp58
+   and 'libksud.so' in kp58 and 'strongBoost' in kp58
+   and 'YecKernelProbe.scan(c)' in rp55 and 'YecKernelProbe.strongBoost' in rp55
+   and '内核驱动面检测（DFRoot/DirtyFrag/LKM）' in ys52
+   and '"kr"' in ds55 and '"ke"' in ds55 and '"krs"' in ds55
+   and '1.0.58 内核驱动面检测与瞬时 root 识别' in yec_main
+   and '内核驱动面检测（DFRoot/DirtyFrag/LKM 越狱）' in sc49)
+ok("1.0.58 两系统契约与版本齐备",
+   'YEC/1.0.58' in yec_main and 'YUS/1.0.58' in ys52
+   and '1.0.58-ui' in sc49 and 'devshare-rules/3' in ds55
+   and 'root-probe/1.0.58' in rp55 and 'installed >= 21' in rt)
 
 print("\n== YEC 静态审计 ==")
 print("检查 %d 项 · 失败 %d" % (total[0], len(fails)))

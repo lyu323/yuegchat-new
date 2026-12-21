@@ -180,7 +180,7 @@ public class GroupCenterActivity extends BaseActivity {
             int size = (int) (getResources().getDisplayMetrics().widthPixels * 0.62);
             android.graphics.Bitmap bmp = com.yuegchat.app.utils.QRCodeGenerator.generateQRCode(link, size);
             android.widget.ImageView iv = new android.widget.ImageView(this);
-            iv.setImageBitmap(bmp);
+            com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
             iv.setBackground(UiKit.round(UiKit.C_FFFFFF, 12, this));
             iv.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6), UiKit.dp(this, 6));
             LinearLayout l = new LinearLayout(this);

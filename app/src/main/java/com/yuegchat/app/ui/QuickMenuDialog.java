@@ -70,14 +70,14 @@ public final class QuickMenuDialog {
                         .inflate(R.layout.view_quick_menu_item, null);
                 ImageView ic = XmlUi.v(row, R.id.menu_icon);
                 try {
-                    ic.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                    ic.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                             a.getResources(), Icons.bitmap(icons[i], ink, dp24)));
                 } catch (Throwable ignored) {}
                 ((TextView) XmlUi.v(row, R.id.menu_title)).setText(labels[i]);
                 if (i < subs.length) ((TextView) XmlUi.v(row, R.id.menu_sub)).setText(subs[i]);
                 ImageView chev = XmlUi.v(row, R.id.menu_chevron);
                 try {
-                    chev.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
+                    chev.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(
                             a.getResources(), Icons.bitmap(Icons.CHEVRON, ink, dp14)));
                 } catch (Throwable ignored) {}
                 try { UiKit.press(row); } catch (Throwable ignored) {}

@@ -54,7 +54,7 @@ public class QRLoginActivity extends BaseActivity {
         String accountId = SessionManager.getInstance(this).getAccountId();
         Bitmap generateQRCode = QRCodeGenerator.generateQRCode("YUEGCHAT:" + accountId + ":" + System.currentTimeMillis(), (int) (getResources().getDisplayMetrics().widthPixels * 0.7d));
         ImageView imageView = new ImageView(this);
-        imageView.setImageBitmap(generateQRCode);
+        com.yuegchat.app.core.BitmapGuard.set(imageView, generateQRCode);
         linearLayout.addView(imageView);
         TextView textView3 = new TextView(this);
         textView3.setText("账号: " + accountId);

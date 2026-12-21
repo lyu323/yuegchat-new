@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.57";
+    public static final String VERSION = "YEC/1.0.58";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -589,17 +589,33 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && YecDisplayName.status().contains(
                             com.yuegchat.app.yushield.YuShield.VERSION)
-                    && Yec.VERSION.equals("YEC/1.0.57");
+                    && Yec.VERSION.equals("YEC/1.0.58");
         }});
         ok(r, "1.0.57 两系统检测规则版本联动", new Check() { @Override public boolean run() {
             return YecRootProbe.SIGNATURE.contains("1.0.57")
                     && com.yuegchat.app.yec.YecDeviceShare.RULE_SCHEMA
-                            .contains("devshare-rules/2")
+                            .contains("devshare-rules/3")
                     && com.yuegchat.app.yec.YecDeviceShare.ruleStatus(null)
                             .contains("检测规则联动")
                     && com.yuegchat.app.yec.YecDbGuard.ruleSignature()
                             .contains("dbguard/1.0.57-critical")
                     && com.yuegchat.app.yushield.YuShieldPolicy.W_BACKEND >= 0;
+        }});
+        ok(r, "1.0.58 位图生命周期守卫与绘制崩溃自愈", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.core.BitmapGuard.selfTest()
+                    && com.yuegchat.app.core.MainLooperGuard.selfTest()
+                    && com.yuegchat.app.core.YecExitGuard.selfTest()
+                    && com.yuegchat.app.core.BitmapGuard.isRecycledBitmap(
+                            new RuntimeException("Canvas: trying to use a recycled bitmap"));
+        }});
+        ok(r, "1.0.58 内核驱动面检测与瞬时 root 识别", new Check() { @Override public boolean run() {
+            return YecKernelProbe.selfTest()
+                    && YecKernelProbe.ROOT_STRONG_BOOST > 0
+                    && YecRootProbe.SIGNATURE.contains("1.0.58")
+                    && com.yuegchat.app.yec.YecDeviceShare.RULE_SCHEMA
+                            .contains("devshare-rules/3")
+                    && com.yuegchat.app.yec.YecDeviceShare.ruleStatus(null)
+                            .contains("内核面");
         }});
         ok(r, "1.0.57 音频降噪与音量/增益契约", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipAudioEngine.selfTest()
@@ -699,7 +715,7 @@ public final class Yec {
             return com.yuegchat.app.core.YecPlatformCompat.selfTest()
                     && com.yuegchat.app.core.YecPlatformCompat.soAligned()
                     && com.yuegchat.app.core.YecPlatformCompat.status().contains("上次退出")
-                    && Yec.VERSION.equals("YEC/1.0.57");
+                    && Yec.VERSION.equals("YEC/1.0.58");
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

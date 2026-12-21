@@ -115,7 +115,7 @@ public class CollectionActivity extends BaseActivity {
                     Bitmap bmp = decodeThumb(path, 220);
                     if (bmp != null) {
                         ImageView iv = new ImageView(this);
-                        iv.setImageBitmap(bmp);
+                        com.yuegchat.app.core.BitmapGuard.set(iv, bmp);
                         int sz = UiKit.dp(this, 110);
                         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sz, sz);
                         lp.bottomMargin = UiKit.dp(this, 8);

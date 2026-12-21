@@ -127,7 +127,7 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         topRight.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView mine = topText("我的");
         mine.setCompoundDrawablesWithIntrinsicBounds(null,
-                new android.graphics.drawable.BitmapDrawable(getResources(),
+                com.yuegchat.app.core.BitmapGuard.drawable(getResources(),
                         Icons.bitmap(Icons.QR, 0xFFFFFFFF, dp(20))), null, null);
         mine.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -153,7 +153,7 @@ public class CameraScanActivity extends BaseActivity implements SurfaceHolder.Ca
         torchBox.setOrientation(LinearLayout.VERTICAL);
         torchBox.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView torchIcon = new ImageView(this);
-        torchIcon.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(),
+        torchIcon.setImageDrawable(com.yuegchat.app.core.BitmapGuard.drawable(getResources(),
                 Icons.bitmap(Icons.EFFECT, 0xFFFFFFFF, dp(26))));
         torchBox.addView(torchIcon);
         torchLabel = UiKit.text(this, "轻触照亮", 13, 0xFFFFFFFF);
