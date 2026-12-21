@@ -38,7 +38,7 @@ import com.yuegchat.app.core.RustCore;
  */
 public final class Yec {
 
-    public static final String VERSION = "YEC/1.0.56";
+    public static final String VERSION = "YEC/1.0.57";
 
     /** RFC 5869 HKDF-SHA256 与本工程 info 拼接的固定测试向量（与实现独立算出） */
     public static final String KAT_DERIVE =
@@ -589,7 +589,31 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShield.selfTest()
                     && YecDisplayName.status().contains(
                             com.yuegchat.app.yushield.YuShield.VERSION)
-                    && Yec.VERSION.equals("YEC/1.0.56");
+                    && Yec.VERSION.equals("YEC/1.0.57");
+        }});
+        ok(r, "1.0.57 音频降噪与音量/增益契约", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.voip.VoipAudioEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STRONG
+                            > com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STANDARD
+                    && com.yuegchat.app.voip.VoipAudioEngine.volumeLabel(
+                            com.yuegchat.app.voip.VoipAudioEngine.VOLUME_DEFAULT).contains("%");
+        }});
+        ok(r, "1.0.57 位置卡片与领取回执闭环", new Check() { @Override public boolean run() {
+            return com.yuegchat.app.yec.YecLocation.selfTestStatic()
+                    && com.yuegchat.app.yec.YecClaimReceipt.selfTest()
+                    && com.yuegchat.app.yec.YecChatCard.selfTest()
+                    && com.yuegchat.app.net.TransportHub.isControlForTest(
+                            com.yuegchat.app.yec.YecClaimReceipt.PREFIX + "abc")
+                    && com.yuegchat.app.utils.MessageCodec.controlPlaceholder(
+                            com.yuegchat.app.yec.YecClaimReceipt.PREFIX + "abc")
+                            .equals("[领取回执]");
+        }});
+        ok(r, "1.0.57 组合证据越狱模式检测与规则版本", new Check() { @Override public boolean run() {
+            return YecRootProbe.SIGNATURE.contains("1.0.57")
+                    && YecRootProbe.comboThreshold() > 0
+                    && com.yuegchat.app.yushield.YuShieldPolicy.levelName(
+                            com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH)
+                            .contains("root");
         }});
         ok(r, "1.0.56 root 管理器黄色预警与强证据分级", new Check() { @Override public boolean run() {
             return YecRootProbe.selfTest()
@@ -599,13 +623,13 @@ public final class Yec {
                     && com.yuegchat.app.yushield.YuShieldPolicy.W_WARN > 0
                     && com.yuegchat.app.yushield.YuShieldPolicy.WARN_LABEL.contains("黄色预警")
                     && YecDeviceShare.selfTest()
-                    && YecDeviceShare.status().contains("黄色预警");
+                    && YecDeviceShare.status().contains("黄色预警")
+                    && com.yuegchat.app.yec.YecRootProbe.SIGNATURE.contains("1.0.57");
         }});
         ok(r, "1.0.56 退出防护与主线程 IO 收敛", new Check() { @Override public boolean run() {
             return com.yuegchat.app.core.MainLooperGuard.selfTest()
-                    && com.yuegchat.app.core.YecPlatformCompat.selfTest()
-                    && com.yuegchat.app.voip.VoipVideoEngine.selfTest()
-                    && com.yuegchat.app.yec.YecDbGuard.selfTest()
+                    && com.yuegchat.app.core.YecExitGuard.selfTest()
+                    && com.yuegchat.app.voip.VoipAudioEngine.selfTest()
                     && com.yuegchat.app.yec.YecDeviceShare.autoEnabled();
         }});
         ok(r, "1.0.55 视频帧位图安全与通话心跳", new Check() { @Override public boolean run() {
@@ -665,7 +689,7 @@ public final class Yec {
             return com.yuegchat.app.core.YecPlatformCompat.selfTest()
                     && com.yuegchat.app.core.YecPlatformCompat.soAligned()
                     && com.yuegchat.app.core.YecPlatformCompat.status().contains("上次退出")
-                    && Yec.VERSION.equals("YEC/1.0.56");
+                    && Yec.VERSION.equals("YEC/1.0.57");
         }});
         ok(r, "1.0.49 软件 NLMS 回声消除与收付款码方向", new Check() { @Override public boolean run() {
             return com.yuegchat.app.voip.VoipManager.get().audio().status()

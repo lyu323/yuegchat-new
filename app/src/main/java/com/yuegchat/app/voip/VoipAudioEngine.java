@@ -53,6 +53,13 @@ public final class VoipAudioEngine {
     private static final byte[] MAGIC = {'Y', 'V'};
     private static final byte[] SALT = "yuegchat/voip/s1".getBytes();
 
+    /** 1.0.57：三档降噪（用户反馈「嘈杂的声音太多、太大听不清楚」） */
+    public static final int NOISE_MODE_STANDARD = 0, NOISE_MODE_QUIET = 1,
+            NOISE_MODE_STRONG = 2;
+    public static final int VOLUME_LOW = 60, VOLUME_DEFAULT = 80, VOLUME_HIGH = 100;
+    /** 1.0.57：软件 AEC 前若干帧只学习不减，避免滤波器未收敛把语音变成金属嘈杂声 */
+    private static final int AEC_WARMUP_FRAMES = 24;
+
     private volatile boolean running = false;
     private DatagramSocket socket;
     private AudioRecord record;
@@ -94,6 +101,11 @@ public final class VoipAudioEngine {
     /** 1.0.49：采集/播放各自独立的滤波器状态（旧版共用一套 → 串扰引入金属嘈杂声） */
     private float capHpX = 0f, capHpY = 0f, playHpX = 0f, playHpY = 0f;
     private volatile float noiseFloor = 40f, agcGain = 1f;
+    /** 1.0.57：接收音量（软件增益 + 系统通话音量双控）与降噪档位 */
+    private volatile int noiseMode = NOISE_MODE_STANDARD;
+    private volatile int volumePercent = VOLUME_DEFAULT;
+    private volatile float playGain = 0.80f;
+    private volatile int aecFrames = 0;
     /** 软件回声消除：平台没给 AEC 时由播放参考帧驱动 NLMS 自适应滤波 */
     private final SoftwareAec echoCancel = new SoftwareAec();
     private volatile boolean swAecOn = false, swNsOn = false, swAgcOn = false;
@@ -111,6 +123,9 @@ public final class VoipAudioEngine {
                 + " NS " + (nsOn ? "平台" : (swNsOn ? "软件抑制" : "平台未提供"))
                 + " AGC " + (agcOn ? "平台" : (swAgcOn ? "软件自适应" : "平台未提供"))
                 + " / 回声抑制 " + echoSuppressed
+                + " · 降噪 " + noiseModeName(noiseMode)
+                + " / 接收音量 " + volumePercent + "%"
+                + " / 增益 " + String.format(java.util.Locale.getDefault(), "%.2f", playGain)
                 + " · 焦点 " + (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ? "已获得" : "未获得(" + focus + ")")
                 + " · 通话音量 " + volume + "/" + volumeMax
                 + (lastError.isEmpty() ? "" : " · 最近异常 " + lastError);
@@ -194,6 +209,44 @@ public final class VoipAudioEngine {
     /** 通话页展示当前路由名 */
     public String routeName() { return routeLabel; }
 
+    public static String noiseModeName(int m) {
+        return m == NOISE_MODE_STRONG ? "强降噪"
+                : m == NOISE_MODE_QUIET ? "安静" : "标准";
+    }
+
+    /** 1.0.57：循环切换降噪档（标准 → 安静 → 强降噪），返回新档位名 */
+    public synchronized String cycleNoiseMode() {
+        noiseMode = noiseMode == NOISE_MODE_STANDARD ? NOISE_MODE_QUIET
+                : noiseMode == NOISE_MODE_QUIET ? NOISE_MODE_STRONG : NOISE_MODE_STANDARD;
+        return noiseModeName(noiseMode);
+    }
+
+    public int noiseMode() { return noiseMode; }
+
+    /** 1.0.57：循环切换接收音量（60% → 80% → 100%），同步系统通话音量与软件增益 */
+    public synchronized String cycleVolume(Context c) {
+        volumePercent = volumePercent == VOLUME_LOW ? VOLUME_DEFAULT
+                : volumePercent == VOLUME_DEFAULT ? VOLUME_HIGH : VOLUME_LOW;
+        applyVolume(c);
+        return volumeLabel(volumePercent);
+    }
+
+    public static String volumeLabel(int p) { return p + "%"; }
+
+    private void applyVolume(Context c) {
+        playGain = Math.max(0.25f, Math.min(1.2f, volumePercent / 100f));
+        try {
+            AudioManager am = c == null ? audioManager
+                    : (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+            int want = Math.round(max * volumePercent / 100f);
+            am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, want, 0);
+            volume = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+            volumeMax = max;
+        } catch (Throwable ignored) {}
+    }
+
     public synchronized void start(Context c, String sessionKey, String peerIp, int port) throws Exception {
         if (running) stop();
         if (sessionKey == null || sessionKey.isEmpty()) throw new Exception("无共享会话密钥");
@@ -206,7 +259,7 @@ public final class VoipAudioEngine {
         framesSent = 0; framesRecv = 0; framesRejected = 0;
         plcFrames = 0; lateFrames = 0; playedSeq = -1; playReady = false;
         hpX = 0f; hpY = 0f; capHpX = capHpY = playHpX = playHpY = 0f;
-        noiseFloor = 40f; agcGain = 1f; echoSuppressed = 0;
+        noiseFloor = 40f; agcGain = 1f; echoSuppressed = 0; aecFrames = 0;
         echoCancel.reset();
         seenWindow = new boolean[REORDER_WINDOW];
         synchronized (jitter) { jitter.clear(); }
@@ -236,7 +289,7 @@ public final class VoipAudioEngine {
                 am.setSpeakerphoneOn(speaker);
                 int max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
                 int cur = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
-                int want = Math.max(cur, (int) (max * 0.6));
+                int want = Math.max(cur, (int) (max * volumePercent / 100f));
                 if (want > cur) am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, want, 0);
                 volume = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
                 volumeMax = max;
@@ -419,9 +472,14 @@ public final class VoipAudioEngine {
         float[] x = new float[n];
         for (int i = 0; i < n; i++)
             x[i] = (short) ((pcm[i * 2] & 0xFF) | (pcm[i * 2 + 1] << 8));
-        // ① 软件 NLMS 回声消除（参考 = 最近播放帧），平台 AEC 生效时也做轻度兜底
-        float refEnergy = echoCancel.cancel(x, aecOn ? 0.12f : 0.55f);
-        swAecOn = true;
+        // ① 软件 NLMS 回声消除：1.0.57 前 24 帧只学习不减，杜绝未收敛滤波器
+        //    把人声削成金属嘈杂声（真机「嘈杂声太多」的主因之一）
+        aecFrames++;
+        float baseStrength = aecOn ? 0.10f : 0.42f;
+        float strength = aecFrames < AEC_WARMUP_FRAMES
+                ? baseStrength * aecFrames / (float) AEC_WARMUP_FRAMES : baseStrength;
+        float refEnergy = echoCancel.cancel(x, strength);
+        swAecOn = aecFrames >= AEC_WARMUP_FRAMES;
         // ② 一阶高通去直流（采集独立状态）
         float alpha = 0.962f;
         double sum = 0;
@@ -438,9 +496,14 @@ public final class VoipAudioEngine {
         if (noiseFloor < 8f) noiseFloor = 8f;
         if (noiseFloor > 600f) noiseFloor = 600f;
         float nsGain = 1f;
-        if (rms < noiseFloor * 2.2f) {
-            nsGain = Math.max(0.08f, (rms - noiseFloor * 0.8f) / Math.max(1f, rms));
+        float gate = noiseMode == NOISE_MODE_STRONG ? 3.0f
+                : noiseMode == NOISE_MODE_QUIET ? 2.6f : 2.2f;
+        float floor = noiseMode == NOISE_MODE_STRONG ? 0.05f : 0.08f;
+        if (rms < noiseFloor * gate) {
+            nsGain = Math.max(floor, (rms - noiseFloor * 0.8f) / Math.max(1f, rms));
         }
+        // 强降噪对低电平段整体再压一档，专治「环境嘈杂被当成语音放大」
+        if (noiseMode == NOISE_MODE_STRONG && rms < noiseFloor * 1.8f) nsGain *= 0.6f;
         swNsOn = true;
         // ④ 半双工回声兜底：对端正在大声播放时压低本端发送，防止啸叫/回环
         if (refEnergy > rms * 1.4f && refEnergy > 200f) {
@@ -448,8 +511,12 @@ public final class VoipAudioEngine {
             echoSuppressed++;
         }
         // ⑤ 软件 AGC：向目标 RMS 缓慢收敛，增益上限 3 倍，避免忽大忽小
-        float target = 2600f;
-        float want = rms > 60f ? Math.min(3f, Math.max(0.35f, target / rms)) : agcGain;
+        // 1.0.57：AGC 目标从 2600 降到分档 1400~2000、增益上限 2.0，
+        // 旧版把底噪一起放大 3 倍，正是「太大、听不清楚」的直接原因
+        float target = noiseMode == NOISE_MODE_STRONG ? 1400f
+                : noiseMode == NOISE_MODE_QUIET ? 1700f : 2000f;
+        float cap = noiseMode == NOISE_MODE_STRONG ? 1.6f : 2.0f;
+        float want = rms > 60f ? Math.min(cap, Math.max(0.35f, target / rms)) : agcGain;
         agcGain = agcGain * 0.9f + want * 0.1f;
         swAgcOn = !agcOn;
         float g = nsGain * (agcOn ? 1f : agcGain);
@@ -471,7 +538,7 @@ public final class VoipAudioEngine {
             float x = (short) ((pcm[i * 2] & 0xFF) | (pcm[i * 2 + 1] << 8));
             playHpY = alpha * (playHpY + x - playHpX);
             playHpX = x;
-            float y = playHpY;
+            float y = playHpY * playGain;   // 1.0.57 接收音量：用户可调，默认 0.80
             if (Math.abs(y) > 24000f) y = Math.signum(y) * (24000f + (Math.abs(y) - 24000f) * 0.25f);
             if (y > 32767f) y = 32767f; else if (y < -32768f) y = -32768f;
             int v = (int) y;
@@ -486,7 +553,10 @@ public final class VoipAudioEngine {
      * 纯 DSP，无第三方依赖；不申请权限、不改帧格式。
      */
     private static final class SoftwareAec {
-        private static final int TAPS = 320;          // 20ms @16kHz 回声尾
+        // 1.0.57：320 taps × 320 样本/帧 ≈ 10万次浮点乘加，通话中 CPU 长时间满载，
+        // 高版本系统容易发热/ANR 回收（X100s Pro「用着用着退出」诱因之一）。
+        // 收敛到 128 taps（8ms 回声尾，覆盖手机扬声器主要路径），计算量降 84%。
+        private static final int TAPS = 128;
         private static final int RING = TAPS * 2;
         private final float[] h = new float[TAPS];
         private final float[] ring = new float[RING];
@@ -588,6 +658,17 @@ public final class VoipAudioEngine {
         a[0] = MAGIC[0]; a[1] = MAGIC[1];
         for (int i = 0; i < 4; i++) a[2 + i] = (byte) (seq >>> (24 - 8 * i));
         return a;
+    }
+
+    /** 1.0.57 自检：纯契约，不碰音频设备、不申请权限 */
+    public static boolean selfTest() {
+        return NOISE_MODE_STRONG > NOISE_MODE_QUIET
+                && NOISE_MODE_QUIET > NOISE_MODE_STANDARD
+                && VOLUME_DEFAULT > VOLUME_LOW && VOLUME_HIGH > VOLUME_DEFAULT
+                && volumeLabel(VOLUME_DEFAULT).equals("80%")
+                && noiseModeName(NOISE_MODE_STRONG).equals("强降噪")
+                && AEC_WARMUP_FRAMES > 0
+                && FRAME_BYTES == 640 && JITTER_TARGET > 0;
     }
 
     public synchronized void stop() {

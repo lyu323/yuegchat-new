@@ -134,10 +134,23 @@ public final class MainLooperGuard {
         } catch (Throwable ignored) {}
     }
 
-    /** 自检：纯契约，不依赖是否已安装、不做 IO */
+    /**
+     * 1.0.57 修复：旧版用 !lifecycleCrash(new RuntimeException()) 做契约检查，
+     * 但异常堆栈是从「当前调用链」生成的 —— 在 Activity.onCreate 里跑自检时堆栈
+     * 必然含 ActivityThread.performLaunchActivity，lifecycleCrash() 返回 true，
+     * selfTest() 就恒为 false：自检页「退出防护」卡片异常 + YEC 85/87 红字根因。
+     * 改为纯常量/合成堆栈断言，与调用位置完全无关。
+     */
     public static boolean selfTest() {
-        return DUP_LOG_MS >= 1000L && !lifecycleCrash(new RuntimeException("selfTest"))
-                && !signature(new IllegalStateException("selfTest")).isEmpty();
+        Throwable fake = new RuntimeException("selfTest");
+        fake.setStackTrace(new StackTraceElement[]{
+                new StackTraceElement("android.app.ActivityThread", "performLaunchActivity",
+                        "ActivityThread.java", 1),
+                new StackTraceElement("com.yuegchat.app.core.MainLooperGuard", "selfTest",
+                        "MainLooperGuard.java", 1)});
+        return DUP_LOG_MS >= 1000L && lifecycleCrash(fake)
+                && !signature(new IllegalStateException("selfTest")).isEmpty()
+                && DUP_LOG_MS == 5000L;   // 纯常量契约，不读设备状态
     }
 
     public static boolean installed() { return installed; }

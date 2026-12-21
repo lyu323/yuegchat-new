@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -18,15 +19,21 @@ import com.yuegchat.app.ui.UiKit;
 import com.yuegchat.app.utils.ProfileStore;
 
 /**
- * 加密语音 / 视频通话界面（1.0.53 形态分离）：来电 / 去电 / 通话中三态，
+ * 加密语音 / 视频通话界面（1.0.53 形态分离，1.0.57 微信/QQ 式沉浸式重做）：
+ *
+ *  · 视频态：对端画面铺满全屏，本机小窗右下角，顶部悬浮姓名/状态/时长，
+ *    底部半透明悬浮圆按钮（静音 / 降噪 / 音量 / 摄像头 / 挂断），无滚动说明卡片
+ *  · 语音态：居中头像 + 姓名 + 状态 + 时长 + 可展开诊断，底部同款圆按钮
+ *  · 降噪三档与接收音量三档直接挂在 VoipAudioEngine，用户可当场调「太吵/太大」
+ *
  * 状态全部来自 VoipManager，Activity 只渲染，不持有呼叫生命周期。
  */
 public class VoipCallActivity extends BaseActivity implements VoipManager.Listener {
 
     private static final int REQ_AUDIO = 8801, REQ_CAMERA = 8802;
     private TextView stateText, timerText, nameText, audioText;
-    private LinearLayout incomingRow, activeRow, videoRow;
-    private LinearLayout muteBtn, speakerBtn;
+    private LinearLayout incomingRow, activeRow;
+    private LinearLayout muteBtn, speakerBtn, noiseBtn, volumeBtn, cameraBtn;
     private VoipVideoPreview preview;
     private String peer = "";
     private boolean autoFinishing = false, video = false, diagExpanded = false;
@@ -44,70 +51,121 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         if (peer == null || peer.isEmpty()) peer = VoipManager.get().peer();
         VoipManager mgr = VoipManager.get();
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(UiKit.BG);
+        setContentView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        // 1.0.53：形态由 INVITE/ACCEPT 的 extra 第 4 段决定，主叫与被叫一致
+        video = getIntent().getBooleanExtra("video", VoipManager.get().isVideoCall());
+        if (video) buildVideoUi(root); else buildVoiceUi(root);
+
+        mgr.setListener(this);
+        render(mgr.state(), mgr.info());
+        if (video && mgr.state() == VoipManager.ACTIVE) ensureCameraThenPreview();
+        // 1.0.46：主叫端此前从不申请麦克风权限（只有被叫点「接听」时才申请），
+        // 通话接通后 AudioRecord 静默返回负值 → 双方都没有声音。现在进页即申请。
+        ensureAudioPermission();
+    }
+
+    /** 1.0.57：视频通话沉浸式 —— 对端全屏大画面 + 悬浮信息条与操作栏 */
+    private void buildVideoUi(FrameLayout root) {
+        preview = new VoipVideoPreview(this, -1);
+        preview.setFullscreen(true);
+        root.addView(preview.view(), new FrameLayout.LayoutParams(-1, -1));
+        try {
+            preview.holder().addCallback(new android.view.SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(android.view.SurfaceHolder h) {
+                    ensureCameraThenPreview();
+                }
+                @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int hh) {}
+                @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {}
+            });
+        } catch (Throwable ignored) {}
+
+        FrameLayout overlay = new FrameLayout(this);
+        root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+
+        // 顶部：标题 / 联系人 / 状态 / 时长，半透明渐变底不挡画面
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setBackgroundColor(0x660A0E17);
+        top.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 34), UiKit.dp(this, 18), UiKit.dp(this, 12));
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2);
+        tp.gravity = Gravity.TOP;
+        TextView title = UiKit.text(this, "加密视频通话", 12,
+                com.yuegchat.app.yec.YecUiContract.VIDEO);
+        top.addView(title);
+        nameText = UiKit.text(this, displayName(), 19, UiKit.C_FFFFFF);
+        nameText.setTypeface(Typeface.DEFAULT_BOLD);
+        nameText.setSingleLine(true);
+        nameText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        top.addView(nameText);
+        stateText = UiKit.text(this, "", 12, UiKit.SUCCESS);
+        top.addView(stateText);
+        timerText = UiKit.text(this, "", 14, UiKit.accent(this));
+        top.addView(timerText);
+        // 摄像头控制与诊断收进顶部小按钮，不再占一大行
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.addView(smallBtn("切换摄像头", com.yuegchat.app.yec.YecUiContract.VIDEO,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (preview == null) return;
+                UiKit.toast(VoipCallActivity.this, preview.switchCamera());
+            }
+        }), half());
+        tools.addView(smallBtn("关闭/重开画面", com.yuegchat.app.yec.YecUiContract.MORE,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleLocalVideo(); }
+        }), half());
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = UiKit.dp(this, 8);
+        top.addView(tools, tlp);
+        audioText = diagText();
+        top.addView(audioText);
+        overlay.addView(top, tp);
+
+        // 来电：拒绝 / 接听（悬浮于画面之上）
+        incomingRow = actionBar();
+        incomingRow.addView(roundBtn(Icons.CLOSE, "拒绝", 0xFFFF3C4D,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                VoipManager.get().reject(VoipCallActivity.this); UiKit.back(VoipCallActivity.this);
+            }
+        }));
+        incomingRow.addView(roundBtn(Icons.PHONE, "接听", UiKit.SUCCESS,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { ensureAudioThenAccept(); }
+        }));
+        FrameLayout.LayoutParams ilp = bottomBarParams();
+        overlay.addView(incomingRow, ilp);
+
+        // 通话中操作栏
+        activeRow = actionBar();
+        bindAudioButtons(true);
+        FrameLayout.LayoutParams alp = bottomBarParams();
+        overlay.addView(activeRow, alp);
+    }
+
+    /** 1.0.57：语音通话精简页（不再堆一大段说明卡） */
+    private void buildVoiceUi(FrameLayout root) {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(UiKit.BG);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         int p = UiKit.dp(this, 20);
-        box.setPadding(p, UiKit.dp(this, 40), p, UiKit.dp(this, 36));
+        box.setPadding(p, UiKit.dp(this, 56), p, UiKit.dp(this, 30));
         sv.addView(box, new ScrollView.LayoutParams(-1, -2));
-        setContentView(sv);
+        root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
 
-        // 1.0.53：形态由 INVITE/ACCEPT 的 extra 第 4 段决定，主叫与被叫一致
-        video = getIntent().getBooleanExtra("video", VoipManager.get().isVideoCall());
-        TextView title = UiKit.text(this, video ? "加密视频通话" : "加密语音通话",
-                15, video ? com.yuegchat.app.yec.YecUiContract.VIDEO
-                          : com.yuegchat.app.yec.YecUiContract.VOICE);
-        title.setPadding(0, 0, 0, UiKit.dp(this, 18));
+        TextView title = UiKit.text(this, "加密语音通话", 13,
+                com.yuegchat.app.yec.YecUiContract.VOICE);
+        title.setPadding(0, 0, 0, UiKit.dp(this, 24));
         box.addView(title);
-        // 1.0.53：视频通话有独立画面区与摄像头控制；语音通话完全不碰相机
-        if (video) {
-            preview = new VoipVideoPreview(this, UiKit.dp(this, 190));
-            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
-            vp.bottomMargin = UiKit.dp(this, 14);
-            box.addView(preview.view(), vp);
-            // 1.0.54：Surface 就绪即把画面区交给视频面；来电先本机预览，接通自动挂网络
-            try {
-                preview.holder().addCallback(new android.view.SurfaceHolder.Callback() {
-                    @Override public void surfaceCreated(android.view.SurfaceHolder h) {
-                        ensureCameraThenPreview();
-                    }
-                    @Override public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int hh) {}
-                    @Override public void surfaceDestroyed(android.view.SurfaceHolder h) {}
-                });
-            } catch (Throwable ignored) {}
-            videoRow = new LinearLayout(this);
-            videoRow.setOrientation(LinearLayout.HORIZONTAL);
-            videoRow.addView(smallBtn("切换摄像头", com.yuegchat.app.yec.YecUiContract.VIDEO,
-                    new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (preview == null) return;
-                    String f = preview.switchCamera();
-                    UiKit.toast(VoipCallActivity.this, f);
-                }
-            }), half());
-            videoRow.addView(smallBtn("关闭/重开画面", com.yuegchat.app.yec.YecUiContract.MORE,
-                    new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (preview == null) return;
-                    VoipVideoEngine ve = VoipManager.get().video();
-                    if (ve.isEnabled()) {
-                        ve.setEnabled(false);
-                        preview.setLocalVisible(false);
-                        preview.setHint("本机画面已关闭 · 加密音频与对端画面继续");
-                    } else {
-                        ve.setEnabled(true);
-                        preview.setLocalVisible(true);
-                        ensureCameraThenPreview();
-                    }
-                }
-            }), half());
-            box.addView(videoRow);
-        }
 
         ImageView avatar = new ImageView(this);
-        int av = UiKit.dp(this, 92);
+        int av = UiKit.dp(this, 96);
         android.graphics.Bitmap ab = null;
         try {
             ProfileStore.Profile pr = ProfileStore.get(this, peer);
@@ -117,13 +175,10 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         else avatar.setImageDrawable(new android.graphics.drawable.BitmapDrawable(
                 getResources(), Icons.bitmap(Icons.PROFILE, UiKit.accent(this), av)));
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        avatar.setBackground(UiKit.stroke(UiKit.accent(this), 2, 46, this));
+        avatar.setBackground(UiKit.stroke(UiKit.accent(this), 2, 48, this));
         box.addView(avatar, new LinearLayout.LayoutParams(av, av));
 
-        // 1.0.53：备注名全局生效，通话页与会话列表/资料弹窗同源
-        nameText = UiKit.text(this,
-                com.yuegchat.app.yec.YecDisplayName.of(this, peer,
-                        ProfileStore.displayName(this, peer)), 20, UiKit.TEXT);
+        nameText = UiKit.text(this, displayName(), 21, UiKit.TEXT);
         nameText.setTypeface(Typeface.DEFAULT_BOLD);
         nameText.setSingleLine(true);
         nameText.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -135,125 +190,177 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         stateText.setGravity(Gravity.CENTER_HORIZONTAL);
         stateText.setPadding(0, UiKit.dp(this, 12), 0, 0);
         box.addView(stateText);
-
         timerText = UiKit.text(this, "", 15, UiKit.accent(this));
         timerText.setGravity(Gravity.CENTER_HORIZONTAL);
         timerText.setPadding(0, UiKit.dp(this, 8), 0, 0);
         box.addView(timerText);
-
-        // 1.0.45：音频收发诊断，没声音时可直接看出卡在采集/发送/接收/解密哪一段
-        // 1.0.53：诊断默认一行摘要，点击才展开全文（图一刷屏的一大坨重复文本）
-        audioText = UiKit.text(this, "音频诊断：等待启动 · 点击展开", 10, UiKit.TEXT_SUB);
-        audioText.setGravity(Gravity.CENTER_HORIZONTAL);
-        audioText.setPadding(0, UiKit.dp(this, 8), 0, 0);
-        audioText.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                diagExpanded = !diagExpanded; renderDiag();
-            }
-        });
+        audioText = diagText();
         box.addView(audioText);
 
         LinearLayout note = UiKit.card(this);
         note.addView(UiKit.text(this,
-                "端到端加密 · AES-256-GCM 逐帧认证\n"
-              + "复用会话密钥，经 HKDF 派生通话密钥；乱序/回放/篡改帧直接丢弃\n"
-              + "音频走局域网 UDP 直连，跨网络需先建立可达地址", 11, UiKit.TEXT_SUB));
+                "端到端加密 · AES-256-GCM 逐帧认证 · 复用会话密钥经 HKDF 派生通话密钥\n"
+              + "降噪/音量可在下方按钮实时调节 · UDP 直连，跨网络需先建立可达地址",
+                11, UiKit.TEXT_SUB));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
-        nlp.topMargin = UiKit.dp(this, 28);
+        nlp.topMargin = UiKit.dp(this, 24);
         box.addView(note, nlp);
 
-        // 来电：拒绝 / 接听
-        incomingRow = new LinearLayout(this);
-        incomingRow.setOrientation(LinearLayout.HORIZONTAL);
+        incomingRow = actionBar();
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
-        ilp.topMargin = UiKit.dp(this, 34);
-        incomingRow.addView(circleBtn(Icons.CLOSE, "拒绝", 0xFFFF3C4D, new View.OnClickListener() {
-            @Override public void onClick(View v) { VoipManager.get().reject(VoipCallActivity.this); UiKit.back(VoipCallActivity.this); }
-        }), half());
-        incomingRow.addView(circleBtn(Icons.PHONE, "接听", UiKit.SUCCESS, new View.OnClickListener() {
+        ilp.topMargin = UiKit.dp(this, 28);
+        incomingRow.addView(roundBtn(Icons.CLOSE, "拒绝", 0xFFFF3C4D,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                VoipManager.get().reject(VoipCallActivity.this); UiKit.back(VoipCallActivity.this);
+            }
+        }));
+        incomingRow.addView(roundBtn(Icons.PHONE, "接听", UiKit.SUCCESS,
+                new View.OnClickListener() {
             @Override public void onClick(View v) { ensureAudioThenAccept(); }
-        }), half());
+        }));
         box.addView(incomingRow, ilp);
 
-        // 去电/通话中：静音 / 免提 / 挂断
-        activeRow = new LinearLayout(this);
-        activeRow.setOrientation(LinearLayout.HORIZONTAL);
+        activeRow = actionBar();
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-        alp.topMargin = UiKit.dp(this, 34);
-        speakerBtn = circleBtn(Icons.GLOBE, "音频输出", UiKit.accent(this), new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                VoipAudioEngine a = VoipManager.get().audio();
-                String route = a.cycleAudioRoute(VoipCallActivity.this);
-                setBtnLabel(speakerBtn, route);
-                UiKit.toast(VoipCallActivity.this, "已切换到：" + route);
-                render(VoipManager.get().state(), VoipManager.get().info());
-            }
+        alp.topMargin = UiKit.dp(this, 28);
+        bindAudioButtons(false);
+        box.addView(activeRow, alp);
+    }
+
+    private String displayName() {
+        try {
+            return com.yuegchat.app.yec.YecDisplayName.of(this, peer,
+                    ProfileStore.displayName(this, peer));
+        } catch (Throwable t) { return peer == null ? "" : peer; }
+    }
+
+    private TextView diagText() {
+        TextView t = UiKit.text(this, "音视频诊断：等待启动 · 点击展开", 10, UiKit.TEXT_SUB);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(0, UiKit.dp(this, 8), 0, 0);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { diagExpanded = !diagExpanded; renderDiag(); }
         });
-        muteBtn = circleBtn("🔇", "静音", UiKit.accent(this), new View.OnClickListener() {
+        return t;
+    }
+
+    /** 1.0.57：五个圆形操作按钮，微信/QQ 通话页同款 */
+    private void bindAudioButtons(boolean isVideo) {
+        final VoipAudioEngine a = VoipManager.get().audio();
+        muteBtn = roundBtn("🔇", "静音", UiKit.accent(this), new View.OnClickListener() {
             @Override public void onClick(View v) {
-                VoipAudioEngine a = VoipManager.get().audio();
                 a.setMuted(!a.isMuted());
                 setBtnLabel(muteBtn, a.isMuted() ? "取消静音" : "静音");
                 setBtnIcon(muteBtn, a.isMuted() ? "🎙" : "🔇");
                 UiKit.toast(VoipCallActivity.this, a.isMuted() ? "已静音" : "已恢复麦克风");
             }
         });
-        activeRow.addView(muteBtn, third());
-        activeRow.addView(speakerBtn, third());
-        activeRow.addView(circleBtn(Icons.PHONE, "挂断", 0xFFFF3C4D, new View.OnClickListener() {
-            @Override public void onClick(View v) { VoipManager.get().hangup(VoipCallActivity.this); UiKit.back(VoipCallActivity.this); }
-        }), third());
-        box.addView(activeRow, alp);
-
-        mgr.setListener(this);
-        render(mgr.state(), mgr.info());
-        if (video && mgr.state() == VoipManager.ACTIVE) ensureCameraThenPreview();
-        // 1.0.46：主叫端此前从不申请麦克风权限（只有被叫点「接听」时才申请），
-        // 通话接通后 AudioRecord 静默返回负值 → 双方都没有声音。现在进页即申请。
-        ensureAudioPermission();
+        noiseBtn = roundBtn("🌫", "降噪·标准", UiKit.accent(this), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String mode = a.cycleNoiseMode();
+                setBtnLabel(noiseBtn, "降噪·" + mode);
+                UiKit.toast(VoipCallActivity.this, "已切换：" + mode + "（嘈杂环境建议强降噪）");
+                renderDiag();
+            }
+        });
+        volumeBtn = roundBtn("🔉", "音量 80%", UiKit.accent(this), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String lab = a.cycleVolume(VoipCallActivity.this);
+                setBtnLabel(volumeBtn, "音量 " + lab);
+                UiKit.toast(VoipCallActivity.this, "接收音量：" + lab);
+                renderDiag();
+            }
+        });
+        speakerBtn = roundBtn(Icons.GLOBE, "音频输出", UiKit.accent(this), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String route = a.cycleAudioRoute(VoipCallActivity.this);
+                setBtnLabel(speakerBtn, route.length() > 7 ? route.substring(0, 7) : route);
+                UiKit.toast(VoipCallActivity.this, "已切换到：" + route);
+                render(VoipManager.get().state(), VoipManager.get().info());
+            }
+        });
+        cameraBtn = isVideo
+                ? roundBtn("📷", "画面开关", com.yuegchat.app.yec.YecUiContract.VIDEO,
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { toggleLocalVideo(); }
+                    })
+                : speakerBtn;
+        activeRow.addView(muteBtn, equal());
+        activeRow.addView(noiseBtn, equal());
+        activeRow.addView(volumeBtn, equal());
+        activeRow.addView(cameraBtn, equal());
+        activeRow.addView(roundBtn(Icons.PHONE, "挂断", 0xFFFF3C4D, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                VoipManager.get().hangup(VoipCallActivity.this); UiKit.back(VoipCallActivity.this);
+            }
+        }), equal());
     }
 
-    private void ensureAudioPermission() {
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+    private void toggleLocalVideo() {
+        if (preview == null) return;
+        VoipVideoEngine ve = VoipManager.get().video();
+        if (ve.isEnabled()) {
+            ve.setEnabled(false);
+            preview.setLocalVisible(false);
+            preview.setHint("本机画面已关闭 · 加密音频与对端画面继续");
         } else {
-            VoipManager.get().retryAudio(this);
+            ve.setEnabled(true);
+            preview.setLocalVisible(true);
+            ensureCameraThenPreview();
         }
     }
 
-    private LinearLayout.LayoutParams half() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.leftMargin = UiKit.dp(this, 8); lp.rightMargin = UiKit.dp(this, 8);
+    private LinearLayout actionBar() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER);
+        l.setBackgroundColor(0xCC0A0E17);
+        l.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 14), UiKit.dp(this, 10), UiKit.dp(this, 14));
+        return l;
+    }
+
+    private FrameLayout.LayoutParams bottomBarParams() {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2);
+        lp.gravity = Gravity.BOTTOM;
         return lp;
     }
 
-    private LinearLayout.LayoutParams third() {
+    private LinearLayout.LayoutParams half() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
         lp.leftMargin = UiKit.dp(this, 4); lp.rightMargin = UiKit.dp(this, 4);
         return lp;
     }
 
-    private LinearLayout circleBtn(String icon, String label, int color, View.OnClickListener click) {
+    private LinearLayout.LayoutParams equal() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.leftMargin = UiKit.dp(this, 2); lp.rightMargin = UiKit.dp(this, 2);
+        return lp;
+    }
+
+    /** 圆形图标按钮：纯公开 View API，无第三方依赖 */
+    private LinearLayout roundBtn(String icon, String label, int color, View.OnClickListener click) {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER_HORIZONTAL);
-        l.setBackground(UiKit.round(UiKit.CARD, 18, this));
-        l.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 14), UiKit.dp(this, 8), UiKit.dp(this, 12));
+        l.setGravity(Gravity.CENTER);
+        int sz = UiKit.dp(this, 60);
+        l.setLayoutParams(new LinearLayout.LayoutParams(sz, -2));
+        l.setBackground(UiKit.round(0xFF1C2333, 30, this));
+        l.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 10), UiKit.dp(this, 4), UiKit.dp(this, 8));
         if (Icons.has(icon)) {
-            ImageView iv = Icons.view(this, icon, 24, color);
+            ImageView iv = Icons.view(this, icon, 22, color);
             iv.setTag("icon");
             l.addView(iv);
         } else {
-            TextView ei = UiKit.text(this, icon, 22, color);
+            TextView ei = UiKit.text(this, icon, 20, color);
             ei.setGravity(Gravity.CENTER);
             ei.setTag("icon");
             l.addView(ei);
         }
-        TextView t = UiKit.text(this, label, 12, UiKit.TEXT_SUB);
+        TextView t = UiKit.text(this, label, 10, UiKit.TEXT_SUB);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
-        t.setPadding(0, UiKit.dp(this, 8), 0, 0);
+        t.setSingleLine(true);
+        t.setPadding(0, UiKit.dp(this, 5), 0, 0);
         l.addView(t);
         l.setOnClickListener(click);
         UiKit.press(l);
@@ -276,12 +383,22 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER);
-        l.setBackground(UiKit.round(UiKit.CARD, 14, this));
-        l.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 10), UiKit.dp(this, 8), UiKit.dp(this, 10));
-        l.addView(UiKit.text(this, label, 12, color));
+        l.setBackground(UiKit.round(0xAA1C2333, 14, this));
+        l.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 9), UiKit.dp(this, 8), UiKit.dp(this, 9));
+        l.addView(UiKit.text(this, label, 11, color));
         l.setOnClickListener(click);
         UiKit.press(l);
         return l;
+    }
+
+    private void ensureAudioPermission() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+        } else {
+            VoipManager.get().retryAudio(this);
+        }
     }
 
     private void ensureCameraThenPreview() {
@@ -310,7 +427,7 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
             String vd = video ? "\n" + VoipManager.get().video().status() : "";
             if (diagExpanded) audioText.setText("音视频诊断（点击收起）：\n" + d + "\n" + st + vd);
             else {
-                String brief = st.length() > 46 ? st.substring(0, 46) + "…" : st;
+                String brief = st.length() > 60 ? st.substring(0, 60) + "…" : st;
                 audioText.setText("音视频诊断：" + brief + " · 点击展开");
             }
         } catch (Throwable ignored) {}
@@ -342,7 +459,6 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                     UiKit.back(this);
                 }
             } else {
-                // 去电/通话中授权完成：立刻重试拉起音频，不再等下次呼叫
                 if (granted) { VoipManager.get().retryAudio(this); UiKit.toast(this, "麦克风已授权，正在恢复音频"); }
                 else UiKit.toast(this, "麦克风权限被拒绝，通话将没有声音");
             }
@@ -365,7 +481,6 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                 : UiKit.TEXT_SUB);
         if (state == VoipManager.ACTIVE) timerText.setText(fmt(0));
         else timerText.setText("");
-        if (state == VoipManager.IDLE) timerText.setText("");
     }
 
     private String fmt(long sec) {
@@ -383,9 +498,7 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
                         if (!isFinishing()) UiKit.back(VoipCallActivity.this);
                     }
                 }, 900L);
-            } catch (Throwable ignored) {
-                UiKit.back(VoipCallActivity.this);
-            }
+            } catch (Throwable ignored) { UiKit.back(VoipCallActivity.this); }
         }
     }
     @Override public void onTick(long seconds) {
@@ -396,7 +509,6 @@ public class VoipCallActivity extends BaseActivity implements VoipManager.Listen
     @Override protected void onResume() {
         super.onResume();
         VoipManager.get().setListener(this);
-        // 1.0.35：状态渲染也走帧预算合帧，避免恢复时叠加一帧重绘
         com.yuegchat.app.yec.YecDispatcher.get().schedule("voip-render",
                 com.yuegchat.app.yec.YecDispatcher.CRITICAL,
                 new Runnable() { @Override public void run() {

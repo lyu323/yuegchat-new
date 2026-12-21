@@ -34,16 +34,23 @@ public final class YecRootProbe {
     public static final int LV_NONE = 0, LV_WARN = 1, LV_HIGH = 2;
     /** 强证据达到该分值才允许判「已 root」；低于阈值一律只给黄色预警 */
     public static final int STRONG_MIN = 40;
+    /** 1.0.57：检测规则版本（随检测能力升级，随环境共享报文一起给对端） */
+    public static final String SIGNATURE = "root-probe/1.0.57";
+    /** 1.0.57：组合证据阈值 —— 多管理器 + 越狱模式特征 + 调试态达到即判 LKM 越狱已激活 */
+    public static final int COMBO_MIN = 60;
+    public static int comboThreshold() { return COMBO_MIN; }
 
     public static final class Result {
         public final boolean rooted;
         public final int level;
         public final int score;
         public final int strong;
+        /** 1.0.57：组合证据分（多方案管理器 + 越狱特征 + 调试态） */
+        public final int combo;
         public final List<String> evidence = new ArrayList<String>();
         public final long at;
-        Result(boolean r, int lv, int s, int st, List<String> e, long t) {
-            rooted = r; level = lv; score = s; strong = st;
+        Result(boolean r, int lv, int s, int st, int cb, List<String> e, long t) {
+            rooted = r; level = lv; score = s; strong = st; combo = cb;
             evidence.addAll(e); at = t;
         }
         public String detail() {
@@ -60,7 +67,7 @@ public final class YecRootProbe {
     public static YecRootProbe get() { return I; }
 
     private volatile Result last =
-            new Result(false, LV_NONE, 0, 0, new ArrayList<String>(), 0L);
+            new Result(false, LV_NONE, 0, 0, 0, new ArrayList<String>(), 0L);
     private volatile boolean started = false;
 
     private YecRootProbe() {}
@@ -101,6 +108,7 @@ public final class YecRootProbe {
         List<String> ev = new ArrayList<String>();
         int strong = 0, warnScore = 0;
         boolean manager = false;
+        int managerCount = 0, jailbreak = 0, combo = 0;
         // ① 包可见性恢复后的 root 管理器 / 配套工具（QUERY_ALL_PACKAGES）
         //    1.0.56：只算**黄色预警**，安装管理器不代表设备已提权
         try {
@@ -115,12 +123,12 @@ public final class YecRootProbe {
                 for (String k : keys) {
                     if (n.contains(k)) {
                         if (add(ev, "root 管理应用 " + pi.packageName + "（仅预警）")) {
-                            warnScore += 8; hits++;
+                            warnScore += 8; hits++; managerCount++;
                         }
                         manager = true; break;
                     }
                 }
-                if (hits >= 3) break;
+                if (hits >= 6) break;
             }
         } catch (Throwable ignored) {}
         // ② 内核符号表：LKM 模式（越狱模式）加载的模块符号会进 kallsyms，
@@ -161,8 +169,13 @@ public final class YecRootProbe {
         for (String p : dev) {
             try { if (new File(p).exists()) {
                 if (add(ev, "root 设备/路径 " + p)) strong += 20;
+                // 1.0.57：debug_ramdisk / 模块目录是 KernelSU-LKM 越狱模式的典型挂载点
+                if (p.contains("debug_ramdisk") || p.contains("/data/adb/modules")
+                        || p.contains("ksud") || p.contains("ksu")) jailbreak++;
             } } catch (Throwable ignored) {}
         }
+        // 1.0.57 新信号：挂载表越狱模式特征（/proc/self/mounts 与 mountinfo 双读）
+        strong += scanMountJailbreak(ev);
         // ⑧ 进程列表（Android 会隐藏部分，命中即强信号）
         try {
             File[] procs = new File("/proc").listFiles();
@@ -184,16 +197,29 @@ public final class YecRootProbe {
         } catch (Throwable ignored) {}
         int score = strong + warnScore;
         if (score > 100) score = 100;
-        // 分级核心：只有「已提权/已注入」强证据达到阈值才允许红色高危；
-        // 仅管理器包名、残留路径或强证据不足 → 黄色预警「设备环境可能有 root 环境」
-        int level = strong >= STRONG_MIN ? LV_HIGH
+        // 1.0.57 组合证据：真机 KernelSU「工作中[越狱模式] LKM」往往不暴露 kallsyms
+        // 模块符号，但会同时留下「多个不同 root 方案管理器 + debug_ramdisk/ksud 挂载 +
+        // 调试态提示」。单看每一项都只是弱信号，组合起来足以判定越狱模式已激活。
+        // 分级仍守住用户上一轮的要求：**只装一个管理器、无组合证据 → 只给黄色预警**。
+        combo = Math.min(100, managerCount * 18 + jailbreak * 14
+                + (strong > 0 ? 12 : 0) + (warnScore > 0 ? 6 : 0)
+                + (debugHints(c) ? 6 : 0));
+        boolean comboHigh = managerCount >= 2 && (jailbreak > 0 || strong >= 20)
+                && combo >= COMBO_MIN;
+        if (comboHigh) {
+            ev.add("LKM/越狱模式组合证据（" + managerCount + " 套管理器 / "
+                    + jailbreak + " 处越狱特征 / 组合 " + combo + " 分）");
+        }
+        // 分级核心：强证据达标 或 组合证据达标 → 红色高危；否则只黄色预警
+        int level = (strong >= STRONG_MIN || comboHigh) ? LV_HIGH
                 : (manager || warnScore > 0 || strong > 0 ? LV_WARN : LV_NONE);
         boolean rooted = level == LV_HIGH;
-        last = new Result(rooted, level, score, strong, ev, System.currentTimeMillis());
+        last = new Result(rooted, level, score, strong, combo, ev,
+                System.currentTimeMillis());
         try {
-            com.yuegchat.app.core.AppLog.d("YecRootProbe 命中 " + ev.size()
+            com.yuegchat.app.core.AppLog.d("YecRootProbe " + SIGNATURE + " 命中 " + ev.size()
                     + " 项 · 强证据 " + strong + " / 分 " + score
-                    + " · " + levelName(level));
+                    + " / 组合 " + combo + " · " + levelName(level));
         } catch (Throwable ignored) {}
         // 1.0.56：结论变化先用缓存重算 YU盾 报告（不触发 rescan，杜绝递归），
         // 再发版本号刷新页面；避免「分级已更新但报告仍显示上一轮红色高危」
@@ -204,12 +230,50 @@ public final class YecRootProbe {
         return last;
     }
 
+    /** 1.0.57：挂载表中的越狱模式特征（KernelSU-LKM/Magisk 的 debug_ramdisk 挂载） */
+    private static int scanMountJailbreak(List<String> ev) {
+        int hits = 0, weight = 0;
+        String[] files = {"/proc/self/mounts", "/proc/self/mountinfo"};
+        String[] keys = {"debug_ramdisk", "magisk", "worker", "ksu", "sukisu", "apatch"};
+        for (String f : files) {
+            java.io.BufferedReader r = null;
+            try {
+                java.io.File x = new java.io.File(f);
+                if (!x.exists() || !x.canRead()) continue;
+                r = new java.io.BufferedReader(new java.io.FileReader(x), 8192);
+                String l;
+                while ((l = r.readLine()) != null && hits < 4) {
+                    String low = l.toLowerCase(java.util.Locale.US);
+                    for (String k : keys) if (low.contains(k)) {
+                        if (add(ev, "越狱模式挂载 " + k + "（" + f + "）")) { hits++; weight += 12; }
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally { if (r != null) try { r.close(); } catch (Throwable ignored) {} }
+        }
+        return weight;
+    }
+
+    /** 1.0.57：调试/开发态组合提示（只读 Settings，不执行任何命令） */
+    private static boolean debugHints(Context c) {
+        try {
+            if (android.provider.Settings.Global.getInt(c.getContentResolver(),
+                    android.provider.Settings.Global.ADB_ENABLED, 0) != 0) return true;
+            String tags = android.os.Build.TAGS;
+            if (tags != null && tags.contains("test-keys")) return true;
+            if (android.provider.Settings.Secure.getInt(c.getContentResolver(),
+                    android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 0) return true;
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
     /** 把结论喂给 YecDeviceEnv（同包，复用其 mark/风险等级口径） */
     static int applyTo(YecDeviceEnv env) {
         Result r = I.last;
         if (r.at <= 0L) return 0;
         if (r.level == LV_HIGH) {
-            env.markRootProbe(r.detail(), r.score);
+            env.markRootProbe(r.detail(), r.score, r.combo);
             return YecDeviceEnv.RISK_HIGH;
         }
         if (r.level == LV_WARN) {
@@ -311,7 +375,8 @@ public final class YecRootProbe {
         Result r = I.last;
         return "YEC 深度 root 探测 · " + (r.at <= 0L ? "探测中" : "已完成")
                 + " · 命中 " + r.evidence.size() + " 项 / 分 " + r.score
-                + " / 强证据 " + r.strong
+                + " / 强证据 " + r.strong + " / 组合 " + r.combo
+                + " · 规则 " + SIGNATURE
                 + " · 结论 " + levelName(r.level)
                 + (r.at > 0L && !r.evidence.isEmpty() ? " · " + r.detail() : "");
     }
@@ -322,7 +387,9 @@ public final class YecRootProbe {
                 && LV_NONE == 0 && LV_WARN == 1 && LV_HIGH == 2 && STRONG_MIN > 0
                 && levelName(LV_WARN).contains("设备环境可能有 root 环境")
                 && levelName(LV_HIGH).equals("高危环境 root")
-                && new Result(false, LV_WARN, 12, 0,
+                && SIGNATURE.contains("1.0.57") && COMBO_MIN > STRONG_MIN
+                && comboThreshold() == COMBO_MIN
+                && new Result(false, LV_WARN, 12, 0, 0,
                         new ArrayList<String>(), 1L).detail().isEmpty()
                 && YecDeviceEnv.RISK_HIGH == 2;
     }

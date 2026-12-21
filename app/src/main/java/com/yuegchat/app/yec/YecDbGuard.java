@@ -63,6 +63,46 @@ public final class YecDbGuard {
             "yec_transfer_ledger_v1", "yueg_offline_queue", "yec_msg_receipt_v1",
             "yec_keyvault_v1", "yuegchat_chat_info", "yec_media_index_v1"};
 
+    /**
+     * 1.0.57：本机**合法高频写入**作用域。
+     * 旧版把这些和 users/friends/钱包账本一起当「篡改判据」，而消息表、ACK 台账、
+     * 离线队列、媒体索引的写入并不全经过 YecStore.commit 重基线，于是每次校验都
+     * 报「本地库校验不符」并触发 restoreFromSnapshot() 把聊天记录回滚到旧快照
+     * （图 6/7 红字异常 + 状态错乱根因）。这类差异一律自动登记基线、不判违规、不复原。
+     */
+    private static final String[] VOLATILE = {
+            "db.file", "db.table.messages", "db.table.group_messages",
+            "db.table.message_meta", "db.table.message_status",
+            "db.table.file_records", "db.table.wallet_bills",
+            "sp.yec_transfer_ledger_v1", "sp.yueg_offline_queue",
+            "sp.yec_msg_receipt_v1", "sp.yec_media_index_v1",
+            "sp.yuegchat_chat_info", "media.index"};
+
+    private static boolean isVolatile(String scope) {
+        for (String v : VOLATILE) if (v.equals(scope)) return true;
+        return false;
+    }
+
+    /** 收集「非高频」差异作用域；空表示差异全由本机合法写入产生 */
+    private static String criticalDiff(String base, String now) {
+        try {
+            JSONObject a = new JSONObject(base), b = new JSONObject(now);
+            List<String> names = new ArrayList<String>();
+            java.util.Iterator<String> it = b.keys();
+            while (it.hasNext()) names.add(it.next());
+            Collections.sort(names);
+            StringBuilder d = new StringBuilder();
+            int n = 0;
+            for (String k : names) {
+                if (a.optString(k, "").equals(b.optString(k, "")) || isVolatile(k)) continue;
+                if (d.length() > 0) d.append("、");
+                d.append(k);
+                if (++n >= 4) { d.append(" 等"); break; }
+            }
+            return d.toString();
+        } catch (Throwable t) { return "作用域解析失败"; }
+    }
+
     private static volatile boolean initialized = false;
     private static volatile String verdict = "未启用";
     private static volatile long violations = 0L;
@@ -129,7 +169,9 @@ public final class YecDbGuard {
             Context app = c.getApplicationContext();
             // 1.0.55「拦截」：异常态下绝不把被篡改后的状态签成新的合法基线，
             // 只有可信快照复原或用户显式确认才允许重建
-            if (violated(app) && !REASON_USER.equals(reason) && !REASON_RESTORE.equals(reason)) {
+            if (violated(app) && !REASON_USER.equals(reason)
+                    && !REASON_RESTORE.equals(reason)
+                    && !"本机合法写入".equals(reason)) {
                 try { com.yuegchat.app.core.AppLog.e("YecDbGuard",
                         "异常态重基线已拦截：" + reason); } catch (Throwable ignored) {}
                 return;
@@ -146,7 +188,8 @@ public final class YecDbGuard {
                 out.write(sig.getBytes(UTF8)); out.close();
             } catch (Throwable ignored) {}
             verdict = "校验通过（" + reason + "）";
-            if (!"YecStore 写入".equals(reason)) saveSnapshot(app);
+            if (!"YecStore 写入".equals(reason) && !"本机合法写入".equals(reason))
+                saveSnapshot(app);
         } catch (Throwable t) {
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard.rebaseline", t); }
             catch (Throwable ignored) {}
@@ -185,7 +228,18 @@ public final class YecDbGuard {
                 return verdict;
             }
             String diff = diffScopes(base, now);
-            verdict = markViolation(app, "本地库校验不符：" + diff, diff);
+            // 1.0.57：只有「关键作用域」差异才可能是外部篡改；高频业务写入
+            // 自动重基线并给中性结论，绝不回滚聊天记录、绝不写异常红字。
+            String critical = criticalDiff(base, now);
+            if (critical.isEmpty()) {
+                rebaseline(app, "本机合法写入");
+                verdict = "本机合法写入已登记 · " + TABLES.length + " 表 / "
+                        + STORES.length + " 份本地存储";
+                try { sp.edit().putBoolean(K_VIOLATION, false).putString(K_DETAIL, "").apply(); }
+                catch (Throwable ignored) {}
+                return verdict;
+            }
+            verdict = markViolation(app, "本地库校验不符：" + diff, critical);
             return verdict;
         } catch (Throwable t) {
             try { com.yuegchat.app.core.AppLog.e("YecDbGuard.verify", t); }
@@ -211,6 +265,7 @@ public final class YecDbGuard {
             catch (Throwable ignored) {}
             String action = "已拦截：异常态禁止重基线";
             if (!diff.isEmpty()) {
+                // 1.0.57：diff 已是「关键作用域」列表，避免高频写入触发误复原
                 int rows = restoreFromSnapshot(c);
                 action = rows >= 0
                         ? "已从可信快照复原 " + rows + " 行（" + diff + "）"
@@ -492,6 +547,8 @@ public final class YecDbGuard {
                 && status().contains("可信快照立即复原")
                 && status().contains("追溯历史")
                 && REASON_USER.equals("用户确认重基线")
+                && isVolatile("db.table.messages") && !isVolatile("db.table.users")
+                && VOLATILE.length >= 10
                 && "missing".equals(fileDigest(new File("/definitely/not/here")));
     }
 }

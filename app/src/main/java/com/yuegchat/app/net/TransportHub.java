@@ -227,6 +227,15 @@ public final class TransportHub {
                     } catch (Throwable ignored) {}
                     return;
                 }
+                // 1.0.57：红包/转账领取回执 —— 内部控制报文，不落气泡
+                if (e.payload != null && e.payload.startsWith(
+                        com.yuegchat.app.yec.YecClaimReceipt.PREFIX)) {
+                    try { com.yuegchat.app.yec.YecClaimReceipt.apply(ctx, e.from, e.payload); }
+                    catch (Throwable ignored) {}
+                    try { com.yuegchat.app.yec.MessageReliability.sendAck(
+                            ctx, e.msgId, e.from, sourceIp); } catch (Throwable ignored) {}
+                    return;
+                }
                 // 1.0.25 微信 Sequence/ACK 水位：检测缺失区间（只做可观测，不静默补造消息）
                 long gap = com.yuegchat.app.core.ProtocolPolicy.observe(e.from, e.seq);
                 if (gap > 0) AppLog.e("ProtocolPolicy.gap", new IllegalStateException(
@@ -331,6 +340,9 @@ public final class TransportHub {
                 shown = sum.isEmpty() ? "[卡片消息]" : sum;
             } else if (text != null && text.startsWith("YECD1:")) {
                 shown = "[设备环境共享]";
+            } else if (text != null && text.startsWith(
+                    com.yuegchat.app.yec.YecClaimReceipt.PREFIX)) {
+                shown = "[领取回执]";
             } else if (text != null && (text.startsWith("YUEGPAY2:")
                     || text.startsWith("YUEGPAY:") || text.startsWith("YEC1PAY:"))) {
                 shown = "[收款码]";
@@ -352,7 +364,8 @@ public final class TransportHub {
                 || t.startsWith("YECTR1:") || t.startsWith("YECV1:") || t.startsWith("YECV1R:")
                 || t.startsWith("YECF1:") || t.startsWith("YUEGVOIP1:")
                 || t.startsWith("YEC1I:") || t.startsWith("YEC1N:")
-                || t.startsWith("YECD1:");
+                || t.startsWith("YECD1:")
+                || t.startsWith(com.yuegchat.app.yec.YecClaimReceipt.PREFIX);
     }
 
     /** 自检用：控制报文只读判据 */

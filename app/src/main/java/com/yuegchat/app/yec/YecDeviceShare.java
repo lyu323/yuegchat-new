@@ -374,7 +374,8 @@ public final class YecDeviceShare {
 
     public static String status() {
         return "YEC 对端设备环境共享 · YECD1 加密/摘要双模式 · 全自动推送（3 分钟节流）"
-                + " · YU盾 等级/root/数据库校验结论 · root 高危提醒"
+                + " · YU盾 等级/root/黄色预警/数据库校验结论 · root 高危提醒"
+                + " · 检测规则 " + com.yuegchat.app.yec.YecRootProbe.SIGNATURE
                 + " · 不落聊天气泡、不发通知、不上传";
     }
 }

@@ -29,33 +29,45 @@ public final class VoipVideoPreview {
 
     public VoipVideoPreview(Context c, int heightPx) {
         root = new FrameLayout(c);
-        root.setBackground(UiKit.round(0xFF080B14, 16, c));
+        root.setBackground(UiKit.round(0xFF080B14, 0, c));
 
         remote = new ImageView(c);
         remote.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(remote, new FrameLayout.LayoutParams(-1, heightPx));
 
-        waiting = UiKit.text(c, "等待对方画面…\n（接通后经 YEC 加密视频帧直连）", 11, UiKit.TEXT_SUB);
+        waiting = UiKit.text(c, "等待对方画面…\n（接通后经 YEC 加密视频帧直连）", 12, UiKit.TEXT_SUB);
         waiting.setGravity(Gravity.CENTER);
         root.addView(waiting, new FrameLayout.LayoutParams(-1, heightPx));
 
-        int w = UiKit.dp(c, 84), h = UiKit.dp(c, 112);
+        // 1.0.57：微信/QQ 式画中画 —— 本机小窗固定右下角（旧版在右上角，
+        // 与大画面顶部状态栏互相挤压，实机出现「画面被切成几块」的观感）
+        int w = UiKit.dp(c, 92), h = UiKit.dp(c, 122);
         local = new SurfaceView(c);
-        // 1.0.55：SurfaceView 设不透明 background 会盖住相机预览（真机小窗黑块根因）；
-        // 提到媒体叠层并去掉背景，边框交给父容器画布。
         local.setZOrderMediaOverlay(true);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
-        lp.gravity = Gravity.TOP | Gravity.END;
-        lp.rightMargin = UiKit.dp(c, 8);
-        lp.topMargin = UiKit.dp(c, 8);
+        lp.gravity = Gravity.BOTTOM | Gravity.END;
+        lp.rightMargin = UiKit.dp(c, 12);
+        lp.bottomMargin = UiKit.dp(c, 12);
         root.addView(local, lp);
 
         hint = UiKit.text(c, "视频画面 · 等待接通", 10, UiKit.C_FFFFFF);
         hint.setPadding(UiKit.dp(c, 10), UiKit.dp(c, 6), UiKit.dp(c, 10), UiKit.dp(c, 6));
         hint.setBackgroundColor(0xAA0A0E17);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2);
-        hp.gravity = Gravity.BOTTOM;
+        hp.gravity = Gravity.TOP;
         root.addView(hint, hp);
+    }
+
+    /** 1.0.57：沉浸式全屏大画面（对端画面铺满，控件悬浮其上） */
+    public void setFullscreen(boolean on) {
+        if (!on) return;
+        try {
+            FrameLayout.LayoutParams rp = (FrameLayout.LayoutParams) remote.getLayoutParams();
+            rp.height = -1; remote.setLayoutParams(rp);
+            FrameLayout.LayoutParams wp = (FrameLayout.LayoutParams) waiting.getLayoutParams();
+            wp.height = -1; waiting.setLayoutParams(wp);
+            root.setBackgroundColor(0xFF080B14);
+        } catch (Throwable ignored) {}
     }
 
     public FrameLayout view() { return root; }

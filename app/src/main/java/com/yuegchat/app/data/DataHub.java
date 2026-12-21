@@ -159,6 +159,12 @@ public final class DataHub {
             } catch (Throwable ignored) {}
             return;
         }
+        // 1.0.57：红包/转账领取回执 → 只更新卡片状态，绝不落聊天气泡/通知
+        if (text.startsWith(com.yuegchat.app.yec.YecClaimReceipt.PREFIX)) {
+            try { com.yuegchat.app.yec.YecClaimReceipt.apply(ctx, from, text); }
+            catch (Throwable ignored) {}
+            return;
+        }
         // 1.0.54：对端设备环境共享（YEC×YU盾）→ 只更新本地结论，绝不落聊天气泡
         if (text.startsWith(com.yuegchat.app.yec.YecDeviceShare.PREFIX)) {
             try { com.yuegchat.app.yec.YecDeviceShare.apply(ctx, from, text); }

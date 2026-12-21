@@ -272,18 +272,42 @@ public class ChatActivity extends BaseActivity {
             } catch (Throwable t) { UiKit.toast(this, "定位权限申请失败"); }
             return;
         }
+        // 1.0.57：定位 + 逆地理编码是可能的网络阻塞操作，一律投 IO 线程；
+        // 主线程只负责发卡片与刷新，避免「发位置」卡顿甚至被系统判 ANR
         try {
-            com.yuegchat.app.yec.YecLocation.Fix fix =
-                    com.yuegchat.app.yec.YecLocation.current(this);
-            String body = com.yuegchat.app.yec.YecChatCard.encode(
-                    com.yuegchat.app.yec.YecChatCard.T_LOCATION, "位置",
-                    fix.label, fix.geo, 0L);
-            if (body.isEmpty()) { UiKit.toast(this, "位置信息生成失败"); return; }
-            long r = com.yuegchat.app.yec.YecSend.submit(this, friendId, body);
-            UiKit.toast(this, r < 0 ? "位置发送失败（本机加密不可用）"
-                    : (fix.gps ? "已发送当前位置（GPS）" : "已发送近场地址（非 GPS 回退）"));
-            lastMsgSignature = ""; loadMessages();
-            com.yuegchat.app.yec.YecUiContract.noteAction("location");
+            com.yuegchat.app.core.AppExecutors.io(new Runnable() {
+                @Override public void run() {
+                    try {
+                        com.yuegchat.app.yec.YecLocation.Fix fix =
+                                com.yuegchat.app.yec.YecLocation
+                                        .withAddress(ChatActivity.this,
+                                                com.yuegchat.app.yec.YecLocation
+                                                        .current(ChatActivity.this));
+                        String title = fix.place.isEmpty() ? "当前位置" : fix.place;
+                        String sub = (fix.addr.isEmpty() ? "" : fix.addr + " · ") + fix.label;
+                        final String body = com.yuegchat.app.yec.YecChatCard.encode(
+                                com.yuegchat.app.yec.YecChatCard.T_LOCATION,
+                                title, sub, fix.geo, 0L);
+                        com.yuegchat.app.core.AppExecutors.main(new Runnable() {
+                            @Override public void run() {
+                                try {
+                                    if (body.isEmpty()) { UiKit.toast(ChatActivity.this, "位置信息生成失败"); return; }
+                                    long r = com.yuegchat.app.yec.YecSend.submit(
+                                            ChatActivity.this, friendId, body);
+                                    UiKit.toast(ChatActivity.this,
+                                            r < 0 ? "位置发送失败（本机加密不可用）" : "已发送当前位置");
+                                    lastMsgSignature = ""; loadMessages();
+                                    com.yuegchat.app.yec.YecUiContract.noteAction("location");
+                                } catch (Throwable t) { UiKit.toast(ChatActivity.this, "位置发送失败"); }
+                            }
+                        });
+                    } catch (Throwable t) {
+                        com.yuegchat.app.core.AppExecutors.main(new Runnable() {
+                            @Override public void run() { UiKit.toast(ChatActivity.this, "位置发送失败"); }
+                        });
+                    }
+                }
+            });
         } catch (Throwable t) { UiKit.toast(this, "位置发送失败"); }
     }
 
@@ -683,64 +707,121 @@ public class ChatActivity extends BaseActivity {
     }
 
     /**
-     * 1.0.53：微信/QQ 式会话卡片（红包 / 转账 / 位置 / 收款码）。
+     * 1.0.57：微信/QQ 式会话卡片（红包 / 转账 / 位置 / 收款码）。
+     * 位置卡带自绘地图缩略图 + 地点名 + 详细地址；红包/转账卡显示
+     * 「等待对方领取」/「对方已领取」，收款方点开即回 YECLAIM1 领取回执。
      * 金额/坐标/祝福语都来自 YecChatCard 的 canonical 校验结果，不渲染 base64。
      */
     private void addChatCard(boolean mine, final com.yuegchat.app.yec.YecChatCard.Info ci,
                              long ts, final long rowId, boolean recalled) {
+        final boolean isLoc = com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type);
+        final boolean isMoney = com.yuegchat.app.yec.YecChatCard.T_REDPACK.equals(ci.type)
+                || com.yuegchat.app.yec.YecChatCard.T_TRANSFER.equals(ci.type);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(0);
         row.setGravity(mine ? GravityCompat.END : GravityCompat.START);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.bottomMargin = dp(8);
+        rlp.bottomMargin = dp(10);
         row.setLayoutParams(rlp);
         if (!mine) {
-            View av = makeAvatar(dp(32), friendId);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+            View av = makeAvatar(dp(34), friendId);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
             lp.rightMargin = dp(8); lp.gravity = 48;
             row.addView(av, lp);
         }
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(1);
         int c = com.yuegchat.app.yec.YecChatCard.colorOf(ci.type);
-        GradientDrawable bg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{c, com.yuegchat.app.ui.UiKit.C_7C4DFF});
-        bg.setCornerRadius(dp(14));
+        GradientDrawable bg = isLoc
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{0xFF1B2637, 0xFF101827})
+                : new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{c, com.yuegchat.app.ui.UiKit.C_7C4DFF});
+        bg.setCornerRadius(dp(16));
+        if (isLoc) bg.setStroke(1, 0x3344E5FF);
         card.setBackground(bg);
-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
+        card.setPadding(dp(12), dp(12), dp(12), dp(10));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                (int) (getResources().getDisplayMetrics().widthPixels * 0.66d), -2);
+        card.setLayoutParams(clp);
+
+        // 1.0.57：位置卡顶部地图缩略图（QQ/微信同款视觉，无第三方地图 SDK）
+        if (isLoc) {
+            android.graphics.Bitmap thumb = com.yuegchat.app.yec.YecChatCard
+                    .mapThumb(this, ci.extra, dp(206), dp(104));
+            if (thumb != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(thumb);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                GradientDrawable tb = new GradientDrawable();
+                tb.setCornerRadius(dp(10));
+                iv.setBackground(tb);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, dp(104));
+                tlp.bottomMargin = dp(8);
+                card.addView(iv, tlp);
+            }
+        }
+
         String icon = com.yuegchat.app.yec.YecChatCard.T_REDPACK.equals(ci.type) ? "🧧 "
                 : com.yuegchat.app.yec.YecChatCard.T_TRANSFER.equals(ci.type) ? "💸 "
-                : com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type) ? "📍 " : "🧾 ";
+                : isLoc ? "📍 " : "🧾 ";
         TextView title = UiKit.text(this, icon + ci.title, 15, com.yuegchat.app.ui.UiKit.C_FFFFFF);
         title.setTypeface(null, 1);
         com.yuegchat.app.core.IconStamp.tagNoIcon(title);
         card.addView(title);
-        String amount = (ci.fen > 0 && !com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type))
+
+        String amount = (ci.fen > 0 && !isLoc)
                 ? "¥" + com.yuegchat.app.yec.YecChatCard.yuan(ci.fen) + " · " : "";
-        TextView sub = UiKit.text(this, (amount + ci.sub).length() > 90
-                ? (amount + ci.sub).substring(0, 90) + "…" : amount + ci.sub,
+        String subText = amount + ci.sub;
+        TextView sub = UiKit.text(this, subText.length() > 96
+                ? subText.substring(0, 96) + "…" : subText,
                 11, com.yuegchat.app.ui.UiKit.C_E0FFFFFF);
+        sub.setPadding(0, dp(4), 0, 0);
         com.yuegchat.app.core.IconStamp.tagNoIcon(sub);
         card.addView(sub);
-        String tip = com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type)
-                ? (ci.extra.startsWith("geo:") ? "点击用系统地图打开" : "近场地址回退 · 非 GPS")
-                : "点击查看详情 / 到账状态";
-        TextView foot = UiKit.text(this, tip, 10, com.yuegchat.app.ui.UiKit.C_E0FFFFFF);
+
+        // 1.0.57：领取状态行（付款方/收款方同源）
+        boolean claimed = com.yuegchat.app.yec.YecClaimReceipt.claimed(this, ci.extra);
+        String tip = isLoc
+                ? (ci.extra.startsWith("geo:") ? "点击用系统地图打开 · 精度见地址行"
+                        : "近场地址回退 · 非 GPS")
+                : (claimed ? "✓ 对方已领取"
+                        : (mine ? "等待对方领取" : "点击领取 · 领取状态将同步给对方"));
+        TextView foot = UiKit.text(this, tip, 10,
+                claimed ? com.yuegchat.app.yec.YecUiContract.okColor()
+                        : com.yuegchat.app.ui.UiKit.C_E0FFFFFF);
+        foot.setPadding(0, dp(6), 0, 0);
         com.yuegchat.app.core.IconStamp.tagNoIcon(foot);
         card.addView(foot);
         TextView stamp = UiKit.text(this,
-                new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts)),
+                new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts))
+                        + (isMoney && claimed ? " · 已领取" : ""),
                 10, com.yuegchat.app.ui.UiKit.C_44FFFFFF);
+        stamp.setGravity(mine ? GravityCompat.END : GravityCompat.START);
         card.addView(stamp);
+
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 com.yuegchat.app.yec.YecUiContract.noteAction("card");
-                if (com.yuegchat.app.yec.YecChatCard.T_LOCATION.equals(ci.type)) {
+                if (isLoc) {
                     if (!com.yuegchat.app.yec.YecChatCard.openMap(ChatActivity.this, ci.extra))
                         UiKit.toast(ChatActivity.this, "近场地址回退，无 GPS 坐标可打开");
-                } else {
-                    UiKit.toast(ChatActivity.this, "本卡片为展示层，资金状态以钱包「在途台账」为准");
+                    return;
+                }
+                if (isMoney) {
+                    // 1.0.57：收款方点开 = 领取，回执同步给付款方
+                    if (!mine && !com.yuegchat.app.yec.YecClaimReceipt.claimed(
+                            ChatActivity.this, ci.extra)) {
+                        boolean ok = com.yuegchat.app.yec.YecClaimReceipt.sendClaim(
+                                ChatActivity.this, friendId, ci.type, ci.extra);
+                        UiKit.toast(ChatActivity.this, ok ? "已领取，状态已同步给对方"
+                                : "领取回执发送失败（不影响资金台账）");
+                    } else {
+                        UiKit.toast(ChatActivity.this,
+                                com.yuegchat.app.yec.YecClaimReceipt.claimed(
+                                        ChatActivity.this, ci.extra)
+                                        ? "对方已领取" : "已发出，等待对方领取");
+                    }
                     try { UiKit.go(ChatActivity.this, com.yuegchat.app.ui.WalletActivity.class); }
                     catch (Throwable ignored) {}
                 }
@@ -756,8 +837,8 @@ public class ChatActivity extends BaseActivity {
         });
         row.addView(card);
         if (mine) {
-            View av2 = makeAvatar(dp(32), currentAccount);
-            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(dp(32), dp(32));
+            View av2 = makeAvatar(dp(34), currentAccount);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(dp(34), dp(34));
             lp2.leftMargin = dp(8); lp2.gravity = 48;
             row.addView(av2, lp2);
         }

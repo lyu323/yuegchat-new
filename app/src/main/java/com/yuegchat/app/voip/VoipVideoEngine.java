@@ -3,6 +3,7 @@ package com.yuegchat.app.voip;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
+import android.graphics.Matrix;
 import android.graphics.YuvImage;
 import android.hardware.Camera;
 import android.os.Handler;
@@ -50,8 +51,8 @@ public final class VoipVideoEngine {
     private static final byte[] MAGIC = {'Y', 'F'};        // 与音频 "YV" 区分
     private static final byte[] SALT = "yuegchat/voip/video/s1".getBytes();
     private static final int REORDER_WINDOW = 64;
-    private static final int FRAME_INTERVAL_MS = 100;     // 10 fps 上限
-    private static final int JPEG_QUALITY = 45;
+    private static final int FRAME_INTERVAL_MS = 80;      // 1.0.57：12 fps 上限
+    private static final int JPEG_QUALITY = 58;           // 1.0.57：45 → 58 减少块状压缩噪声
     private static final int MAX_DATAGRAM = 60000;
     private static final int RECV_BUF = 65536;
 
@@ -61,6 +62,9 @@ public final class VoipVideoEngine {
     private int facing = Camera.CameraInfo.CAMERA_FACING_FRONT;
     private HandlerThread camThread;
     private Handler camHandler;
+    /** 1.0.57：编码独立线程，相机回调只做「交还缓冲」，不再同步压 JPEG/加密/发 UDP */
+    private HandlerThread encThread;
+    private Handler encHandler;
     private SurfaceHolder holder;
     private FrameListener listener;
     private DatagramSocket socket;
@@ -73,6 +77,10 @@ public final class VoipVideoEngine {
     private volatile boolean[] seenWindow = new boolean[REORDER_WINDOW];
     private volatile long framesSent = 0, framesRecv = 0, framesRejected = 0;
     private volatile long lastSentAt = 0L, lastFrameAt = 0L;
+    /** 1.0.57：接收侧只保留最新帧，主线程消息队列不堆积（画面撕裂/掉帧根因） */
+    private final java.util.concurrent.atomic.AtomicReference<Bitmap> pendingFrame =
+            new java.util.concurrent.atomic.AtomicReference<Bitmap>();
+    private volatile boolean framePosted = false;
     private volatile String lastError = "";
 
     /** 启动本机摄像头预览；key 为空时只开预览（来电未接听态），不碰网络 */
@@ -117,15 +125,24 @@ public final class VoipVideoEngine {
                         if (b == null) { framesRejected++; continue; }
                         framesRecv++;
                         lastFrameAt = System.currentTimeMillis();
-                        final Bitmap fb = b;
-                        final FrameListener fl = listener;
-                        if (fl != null) try {
+                        // 1.0.57：只保留最新一帧，主线程未消费前不重复 post，
+                        // 避免 12fps 解码帧在主线程排队造成画面撕裂与 GC 抖动
+                        Bitmap old = pendingFrame.getAndSet(b);
+                        if (old != null && !old.isRecycled()) try { old.recycle(); }
+                        catch (Throwable ignored) {}
+                        if (!framePosted) {
+                            framePosted = true;
                             com.yuegchat.app.core.AppExecutors.main(new Runnable() {
                                 @Override public void run() {
-                                    try { fl.onFrame(fb); } catch (Throwable ignored) {}
+                                    framePosted = false;
+                                    Bitmap fb = pendingFrame.getAndSet(null);
+                                    FrameListener fl = listener;
+                                    if (fb != null && fl != null && !fb.isRecycled()) try {
+                                        fl.onFrame(fb);
+                                    } catch (Throwable ignored) {}
                                 }
                             });
-                        } catch (Throwable ignored) {}
+                        }
                     } catch (java.net.SocketTimeoutException e) {
                         // 超时用于检查运行标志
                     } catch (Throwable t) {
@@ -151,6 +168,9 @@ public final class VoipVideoEngine {
         camThread = new HandlerThread("voip-video-camera");
         camThread.start();
         camHandler = new Handler(camThread.getLooper());
+        encThread = new HandlerThread("voip-video-encode");
+        encThread.start();
+        encHandler = new Handler(encThread.getLooper());
         final Exception[] err = new Exception[1];
         final Object lock = new Object();
         synchronized (lock) {
@@ -182,11 +202,36 @@ public final class VoipVideoEngine {
         }
         camera.setDisplayOrientation(90);
         if (h != null) try { camera.setPreviewDisplay(h); } catch (Throwable ignored) {}
-        camera.setPreviewCallback(new Camera.PreviewCallback() {
+        final Camera.Size size = pr.getPreviewSize();
+        final int rotation = cameraRotation(idx);
+        // 1.0.57：setPreviewCallbackWithBuffer + 独立编码线程。
+        // 旧版在相机回调线程里同步做 YuvImage.compressToJpeg + GCM + UDP send，
+        // 回调被长时间占住导致预览帧堆积/撕裂（真机大画面块状花屏根因）。
+        camera.setPreviewCallbackWithBuffer(new Camera.PreviewCallback() {
             @Override public void onPreviewFrame(byte[] data, Camera cam) {
-                if (running && enabled && networkOn && keySpec != null) sendNv21(data, cam);
+                if (data == null) return;
+                if (running && enabled && networkOn && keySpec != null
+                        && encHandler != null && size != null) {
+                    final long now = SystemClock.elapsedRealtime();
+                    if (now - lastSentAt >= FRAME_INTERVAL_MS) {
+                        lastSentAt = now;
+                        final byte[] copy = Arrays.copyOf(data, data.length);
+                        final Camera.Size sz = size;
+                        encHandler.post(new Runnable() {
+                            @Override public void run() {
+                                sendNv21(copy, sz, rotation);
+                            }
+                        });
+                    }
+                }
+                try { if (running && cam != null) cam.addCallbackBuffer(data); }
+                catch (Throwable ignored) {}
             }
         });
+        for (int i = 0; i < 3; i++) try {
+            camera.addCallbackBuffer(new byte[size == null ? 320 * 240 * 3 / 2
+                    : size.width * size.height * ImageFormat.getBitsPerPixel(ImageFormat.NV21) / 8]);
+        } catch (Throwable ignored) {}
         camera.startPreview();
     }
 
@@ -206,6 +251,15 @@ public final class VoipVideoEngine {
         } catch (Throwable t) { return null; }
     }
 
+    /** 1.0.57：采集图像方向（setDisplayOrientation 只影响预览，不影响 NV21 数据） */
+    private static int cameraRotation(int idx) {
+        try {
+            Camera.CameraInfo ci = new Camera.CameraInfo();
+            Camera.getCameraInfo(idx, ci);
+            return ci.orientation;
+        } catch (Throwable t) { return 90; }
+    }
+
     private static int findCamera(int facing) {
         try {
             Camera.CameraInfo ci = new Camera.CameraInfo();
@@ -217,19 +271,32 @@ public final class VoipVideoEngine {
         return -1;
     }
 
-    /** NV21 → 低码率 JPEG → AES-256-GCM 逐帧加密 → UDP（在摄像头线程，节流不阻塞 UI） */
-    private void sendNv21(byte[] nv21, Camera cam) {
-        long now = SystemClock.elapsedRealtime();
-        if (now - lastSentAt < FRAME_INTERVAL_MS) return;
-        lastSentAt = now;
+    /** NV21 → 低码率 JPEG → AES-256-GCM → UDP（编码线程，不阻塞相机回调） */
+    private void sendNv21(byte[] nv21, Camera.Size s, int rotation) {
+        if (nv21 == null || s == null) return;
         try {
-            Camera.Size s = cam.getParameters().getPreviewSize();
-            if (s == null || nv21 == null) return;
             YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, s.width, s.height, null);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             if (!yuv.compressToJpeg(new android.graphics.Rect(0, 0, s.width, s.height),
                     JPEG_QUALITY, bos)) return;
             byte[] jpeg = bos.toByteArray();
+            // 1.0.57：按摄像头安装角旋转，让对端大画面方向与本机显示一致
+            // （旧版发的是横屏 NV21 直压图，竖屏容器 CENTER_CROP 后被撕成块状）
+            if (rotation != 0) {
+                BitmapFactory.Options op = new BitmapFactory.Options();
+                op.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap raw = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, op);
+                if (raw == null) return;
+                Matrix mx = new Matrix();
+                mx.postRotate(rotation);
+                Bitmap rotated = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(),
+                        raw.getHeight(), mx, false);
+                if (rotated != raw) raw.recycle();
+                ByteArrayOutputStream bos2 = new ByteArrayOutputStream();
+                if (rotated.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, bos2))
+                    jpeg = bos2.toByteArray();
+                rotated.recycle();
+            }
             byte[] frame = sealFrame(jpeg);
             DatagramSocket ds = socket;
             if (frame != null && frame.length <= MAX_DATAGRAM && ds != null && remote != null) {
@@ -288,10 +355,9 @@ public final class VoipVideoEngine {
             op.inPurgeable = false; op.inInputShareable = false;
             op.inPreferredConfig = Bitmap.Config.RGB_565;
             Bitmap b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, op);
-            if (b == null || b.isRecycled()) return null;
-            Bitmap safe = b.copy(Bitmap.Config.RGB_565, false);
-            if (safe != b) b.recycle();
-            return safe;
+            // 1.0.57：decodeByteArray 已产出独立堆位图，不再 copy 一份（每帧省一次
+            // 全尺寸内存拷贝 + GC），配合接收侧「只留最新帧」杜绝堆积
+            return (b == null || b.isRecycled()) ? null : b;
         } catch (Throwable t) { return null; }
     }
 
@@ -308,6 +374,7 @@ public final class VoipVideoEngine {
                 ? "前置摄像头" : "后置摄像头";
         try {
             if (camera != null) {
+                camera.setPreviewCallbackWithBuffer(null);
                 camera.setPreviewCallback(null);
                 camera.stopPreview(); camera.release();
             }
@@ -377,13 +444,17 @@ public final class VoipVideoEngine {
     public synchronized void stop() {
         running = false; enabled = false; networkOn = false;
         try { if (camera != null) {
+            camera.setPreviewCallbackWithBuffer(null);
             camera.setPreviewCallback(null); camera.stopPreview(); camera.release();
         } } catch (Throwable ignored) {}
         camera = null;
         try { if (socket != null) socket.close(); } catch (Throwable ignored) {}
         socket = null;
         if (camThread != null) try { camThread.quitSafely(); } catch (Throwable ignored) {}
-        camThread = null; camHandler = null;
+        if (encThread != null) try { encThread.quitSafely(); } catch (Throwable ignored) {}
+        camThread = null; camHandler = null; encThread = null; encHandler = null;
+        Bitmap b = pendingFrame.getAndSet(null);
+        if (b != null && !b.isRecycled()) try { b.recycle(); } catch (Throwable ignored) {}
         keySpec = null; remote = null; listener = null;
     }
 

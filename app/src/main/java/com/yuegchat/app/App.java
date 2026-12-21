@@ -24,6 +24,8 @@ public class App extends Application {
         AppHolder.app = this;
         // 1.0.54：高版本 Android 兼容/退出原因诊断最早安装（API 30+ 系统退出记录）
         try { com.yuegchat.app.core.YecPlatformCompat.install(this); } catch (Throwable ignored) {}
+        // 1.0.57：退出防护统一治理层（前台轨迹 / 回收压力 / 守卫再武装）
+        try { com.yuegchat.app.core.YecExitGuard.install(this); } catch (Throwable ignored) {}
         // 1.0.35：YEC 全局运行态最早安装（总线/帧调度/不退出契约）
         try { com.yuegchat.app.yec.Yec.get().install(this); } catch (Throwable ignored) {}
         // 1.0.23：最早装启动守卫（看门狗 / 安全模式判定），后续初始化按「必需 → 可延迟」分级
@@ -79,6 +81,8 @@ public class App extends Application {
             @Override public void onActivityStarted(android.app.Activity a) {}
             @Override public void onActivityResumed(android.app.Activity a) {
                 foreground = a;
+                try { com.yuegchat.app.core.YecExitGuard.onActivityResumed(App.this, a); }
+                catch (Throwable ignored) {}
                 try { com.yuegchat.app.yec.YecGuard.get().markForeground(true); } catch (Throwable ignored) {}
                 // 1.0.54：Android 15+/17 回前台主动再武装主线程守卫
                 try { com.yuegchat.app.core.YecPlatformCompat.onResume(); } catch (Throwable ignored) {}
@@ -90,6 +94,8 @@ public class App extends Application {
             }
             @Override public void onActivityPaused(android.app.Activity a) {
                 if (foreground == a) foreground = null;
+                try { com.yuegchat.app.core.YecExitGuard.onActivityPaused(App.this); }
+                catch (Throwable ignored) {}
                 try { com.yuegchat.app.yec.YecGuard.get().markForeground(false); } catch (Throwable ignored) {}
                 try { com.yuegchat.app.core.UiEngine.pause(a); } catch (Throwable ignored) {}
             }
@@ -102,6 +108,18 @@ public class App extends Application {
                 try { com.yuegchat.app.core.UiEngine.detach(a); } catch (Throwable ignored) {}
             }
         });
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        try { com.yuegchat.app.core.YecExitGuard.onTrimMemory(this, level); }
+        catch (Throwable ignored) {}
+    }
+
+    @Override public void onLowMemory() {
+        super.onLowMemory();
+        try { com.yuegchat.app.core.YecExitGuard.onLowMemory(this); }
+        catch (Throwable ignored) {}
     }
 
     private void installCrashHandler() {

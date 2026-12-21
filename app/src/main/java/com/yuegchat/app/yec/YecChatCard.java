@@ -1,6 +1,12 @@
 package com.yuegchat.app.yec;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
 import android.util.Base64;
 
 import org.json.JSONObject;
@@ -96,6 +102,46 @@ public final class YecChatCard {
         return YecUiContract.MEDIA;
     }
 
+    /**
+     * 1.0.57：QQ/微信式位置卡缩略图。
+     * 无第三方地图 SDK、不联网拉瓦片，用 Canvas 自绘「网格底图 + 定位点 + 坐标」，
+     * 纯展示层，点击仍走 openMap() 用系统地图打开真实坐标。
+     */
+    public static Bitmap mapThumb(Context c, String geo, int w, int h) {
+        if (c == null || geo == null || !geo.startsWith("geo:")) return null;
+        try {
+            float d = c.getResources().getDisplayMetrics().density;
+            int W = Math.max(64, (int) (w * d)), H = Math.max(48, (int) (h * d));
+            Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565);
+            Canvas cv = new Canvas(b);
+            Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+            bg.setShader(new LinearGradient(0, 0, W, H,
+                    0xFF123047, 0xFF1B6E7A, Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, W, H, bg);
+            Paint grid = new Paint();
+            grid.setColor(0x33FFFFFF); grid.setStrokeWidth(1f);
+            int step = Math.max(18, W / 8);
+            for (int x = step; x < W; x += step) cv.drawLine(x, 0, x, H, grid);
+            for (int y = step; y < H; y += step) cv.drawLine(0, y, W, y, grid);
+            // 简易「道路」斜线，让缩略图有地图观感而不是纯色块
+            Paint road = new Paint(Paint.ANTI_ALIAS_FLAG);
+            road.setColor(0x66FFFFFF); road.setStrokeWidth(3f * d);
+            cv.drawLine(0, H * 0.72f, W, H * 0.36f, road);
+            cv.drawLine(W * 0.32f, 0, W * 0.58f, H, road);
+            Paint pin = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pin.setColor(0xFFFF3C4D);
+            cv.drawCircle(W / 2f, H / 2f - 6 * d, 7 * d, pin);
+            pin.setStyle(Paint.Style.STROKE); pin.setStrokeWidth(2f * d);
+            pin.setColor(Color.WHITE);
+            cv.drawCircle(W / 2f, H / 2f - 6 * d, 7 * d, pin);
+            Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+            txt.setColor(0xCCFFFFFF); txt.setTextSize(10 * d);
+            String q = geo.length() > 30 ? geo.substring(0, 30) : geo;
+            cv.drawText(q, 8 * d, H - 8 * d, txt);
+            return b;
+        } catch (Throwable t) { return null; }
+    }
+
     /** 位置点开用系统地图 geo:，绝不把私有路径外发 */
     public static boolean openMap(Context c, String extra) {
         try {
@@ -121,6 +167,7 @@ public final class YecChatCard {
                 && encode(T_LOCATION, "位置", "23.1,113.2", "geo:23.1,113.2", 0L)
                         .startsWith(PREFIX)
                 && colorOf(T_REDPACK) == YecUiContract.FAIL
+                && mapThumb(null, "geo:23.1,113.2", 180, 100) == null
                 && status().contains("红包/转账/位置");
     }
 

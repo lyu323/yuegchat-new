@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.56-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.57-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -382,6 +382,40 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-157-audio", new Runnable() { @Override public void run() {
+            check("音频降噪与音量调节（嘈杂/太大听不清修复）",
+                    com.yuegchat.app.voip.VoipAudioEngine.selfTest()
+                    && com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STRONG
+                            > com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STANDARD,
+                    "三档降噪（标准/安静/强降噪） · 接收音量 60/80/100% · "
+                    + "AGC 目标 1400~2000 / 增益上限 2.0 · 软件 NLMS 128 taps + 24 帧收敛预热 · "
+                    + com.yuegchat.app.voip.VoipAudioEngine.noiseModeName(
+                            com.yuegchat.app.voip.VoipAudioEngine.NOISE_MODE_STANDARD));
+        }});
+        safe("yec-157-root", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecRootProbe.rescan(SelfCheckActivity.this);
+            check("组合证据越狱模式检测与规则版本",
+                    com.yuegchat.app.yec.YecRootProbe.selfTest()
+                    && com.yuegchat.app.yec.YecRootProbe.comboThreshold() > 0,
+                    com.yuegchat.app.yec.YecRootProbe.SIGNATURE
+                    + " · 多管理器 + debug_ramdisk/ksud 挂载 + 调试态 → 越狱模式已激活 · "
+                    + com.yuegchat.app.yec.YecRootProbe.status());
+        }});
+        safe("yec-157-claim", new Runnable() { @Override public void run() {
+            check("位置卡片与对方已领取回执",
+                    com.yuegchat.app.yec.YecClaimReceipt.selfTest()
+                    && com.yuegchat.app.yec.YecLocation.selfTestStatic()
+                    && com.yuegchat.app.yec.YecChatCard.selfTest(),
+                    "逆地理地点名/地址 · 自绘地图缩略图 · YECLAIM1 领取回执不落气泡 · "
+                    + com.yuegchat.app.yec.YecClaimReceipt.status());
+        }});
+        safe("yec-157-exit", new Runnable() { @Override public void run() {
+            check("退出防护统一治理（X100 闪退继续加固）",
+                    com.yuegchat.app.core.YecExitGuard.selfTest()
+                    && com.yuegchat.app.core.MainLooperGuard.selfTest(),
+                    com.yuegchat.app.core.YecExitGuard.status()
+                    + " · " + com.yuegchat.app.core.YecPlatformCompat.status());
         }});
         safe("yec-156-warn", new Runnable() { @Override public void run() {
             com.yuegchat.app.yec.YecRootProbe.rescan(SelfCheckActivity.this);

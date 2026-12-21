@@ -56,7 +56,8 @@ public final class QRIntent {
                     || q.startsWith("YECTR1:") || q.startsWith("YECFR1:")
                     || q.startsWith("YECV1:")
                     || q.startsWith("YECF1:") || q.startsWith("YUEGVOIP1:")
-                    || q.startsWith("YECD1:")) {
+                    || q.startsWith("YECD1:")
+                    || q.startsWith(com.yuegchat.app.yec.YecClaimReceipt.PREFIX)) {
                 p.type = CONTROL; p.text = q; return p;
             }
         }

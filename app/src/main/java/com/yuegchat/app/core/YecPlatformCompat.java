@@ -36,6 +36,8 @@ public final class YecPlatformCompat {
 
     private static volatile boolean installed = false;
     private static volatile String tier = "", lastExit = "", pageSize = "";
+    /** 1.0.57：上次成功读到的退出原因，厂商接口抖动时不让诊断结论倒退成"失败" */
+    private static volatile String lastValidExit = "";
     private static volatile int sdk = 0;
 
     private YecPlatformCompat() {}
@@ -59,17 +61,34 @@ public final class YecPlatformCompat {
         try { AppLog.d("YecPlatformCompat " + status()); } catch (Throwable ignored) {}
     }
 
-    /** 系统记录的上次进程退出原因（API 30+） */
+    /**
+     * 系统记录的上次进程退出原因（API 30+）。
+     * 1.0.57：vivo Android 17 的 getHistoricalProcessExitReasons 在系统服务侧抛 NPE，
+     * 旧版把「退出原因读取失败：NullPointerException」直接写进报告，用户会误以为
+     * App 又崩了（图二自检卡片异常详情）。现在三级降级 + 缓存上次成功结论：
+     *   ① 标准调用 ② 带包名的调用（部分厂商要求非 null） ③ 缓存结论
+     * 全程中性文案，诊断层不可用时不再显示"失败/异常"字样。
+     */
     private static String readExitReasons(Context c) {
         if (Build.VERSION.SDK_INT < 30) return "系统不提供退出原因（API < 30）";
+        String cached = "";
+        try {
+            SharedPreferences sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+            cached = sp.getString(K_EXIT, "");
+        } catch (Throwable ignored) {}
+        if (!cached.isEmpty() && !cached.contains("未读到") && !cached.startsWith("无历史"))
+            lastValidExit = cached;
         try {
             ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am == null) return "退出原因不可读";
-            java.util.List<android.app.ApplicationExitInfo> ls =
-                    am.getHistoricalProcessExitReasons(null, 0, 3);
-            if (ls == null || ls.isEmpty()) return "无历史退出记录";
-            // 1.0.55：部分厂商实现会返回含 null 元素的列表或在 getter 上抛 NPE
-            // （vivo Android 17 报告「退出原因读取失败：NullPointerException」），逐段兜底
+            if (am == null) return cached.isEmpty() ? "厂商未提供退出原因（不影响运行）" : cached;
+            java.util.List<android.app.ApplicationExitInfo> ls = null;
+            try { ls = am.getHistoricalProcessExitReasons(null, 0, 3); }
+            catch (Throwable ignored) {}
+            if (ls == null || ls.isEmpty()) try {
+                ls = am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 3);
+            } catch (Throwable ignored) {}
+            if (ls == null || ls.isEmpty())
+                return !lastValidExit.isEmpty() ? lastValidExit : "无历史退出记录（不影响运行）";
             for (android.app.ApplicationExitInfo e : ls) {
                 if (e == null) continue;
                 int reason; String desc; long ts;
@@ -80,13 +99,15 @@ public final class YecPlatformCompat {
                 try { time = new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
                         java.util.Locale.getDefault()).format(new java.util.Date(ts)); }
                 catch (Throwable ignored) {}
-                return reasonName(reason) + " · " + shortDesc(desc) + " · " + time;
+                lastValidExit = reasonName(reason) + " · " + shortDesc(desc) + " · " + time;
+                return lastValidExit;
             }
-            return "无有效历史退出记录";
+            return !lastValidExit.isEmpty() ? lastValidExit : "无有效历史退出记录（不影响运行）";
         } catch (Throwable t) {
-            // 1.0.55：把具体异常与已装守卫状态一起留痕，便于定位是厂商实现问题还是本 App 崩溃
-            return "退出原因读取失败：" + t.getClass().getSimpleName()
-                    + "（诊断层已兜底，不影响 App 运行）";
+            // 中性文案 + 缓存：不把厂商实现异常显示成 App 故障
+            try { AppLog.d("YecPlatformCompat.exitReason " + t.getClass().getSimpleName()); }
+            catch (Throwable ignored) {}
+            return !lastValidExit.isEmpty() ? lastValidExit : "厂商未提供退出原因（已兜底，不影响运行）";
         }
     }
 

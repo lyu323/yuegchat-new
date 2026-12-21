@@ -63,6 +63,7 @@ public final class MessageCodec {
         if (s.startsWith("YECV1:")) return "[资料同步]";
         if (s.startsWith("YUEGVOIP1:")) return "[通话信令]";
         if (s.startsWith("YECD1:")) return "[设备环境共享]";
+        if (s.startsWith(com.yuegchat.app.yec.YecClaimReceipt.PREFIX)) return "[领取回执]";
         if (s.startsWith("YEC1I:") || s.startsWith("YEC1N:")) return "[YEC 认证报文]";
         // 1.0.53：图三那一大段 YUEGPAY2:… 是签名收款码被当普通文本落库/发出。
         // 会话里只显示可读标签，码文本身仍可在钱包「扫码/粘贴付款」里使用。
@@ -82,6 +83,8 @@ public final class MessageCodec {
         if (stored.startsWith("YECV1:")) return "[资料同步]";
         if (stored.startsWith("YUEGVOIP1:")) return "[通话信令]";
         if (stored.startsWith("YECD1:")) return "[设备环境共享]";
+        if (stored.startsWith(com.yuegchat.app.yec.YecClaimReceipt.PREFIX))
+            return "[领取回执]";
         // 1.0.53：历史明文落库的收款码也收敛成标签（不解密、不外发）
         if (stored.startsWith("YUEGPAY2:") || stored.startsWith("YUEGPAY:")
                 || stored.startsWith("YEC1PAY:")) return "[收款码]";

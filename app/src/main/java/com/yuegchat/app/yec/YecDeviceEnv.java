@@ -308,10 +308,11 @@ public final class YecDeviceEnv {
     }
 
     /** 1.0.55：深度 root 探测结论回灌（同包组件调用，统一走 mark 口径） */
-    void markRootProbe(String detail, int score) {
+    void markRootProbe(String detail, int score, int combo) {
         rooted = true; rootManager = true;
         rootDetail = detail;
-        mark("检出 root 环境（KernelSU/Magisk/APatch 类深度探测 " + score + " 分）", RISK_HIGH);
+        mark("检出 root 环境（KernelSU/Magisk/APatch 类深度探测 " + score
+                + " 分 / 组合 " + combo + "）", RISK_HIGH);
         findings.put("root 方案明细(深度探测)", detail);
         try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
     }
