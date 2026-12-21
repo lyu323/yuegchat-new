@@ -241,7 +241,7 @@ jobs:
                     '对方出示付款码'.encode(), '对方请求收款'.encode(),
                     '填写收款金额'.encode(), '确认付款'.encode(),
                     '协议内部报文'.encode(), '[转账通知]'.encode(), '[资料同步]'.encode(),
-                    '麦克风权限未授予'.encode(), '音频诊断'.encode(),
+                    '麦克风权限未授予'.encode(), '音视频诊断'.encode(),
                     '通话音量'.encode(), 'X25519 协商'.encode(),
                     'VoIP 音频密钥协商与独立端口'.encode(), '设备检测与环境检测'.encode(),
                     '转账到账与媒体接收契约'.encode(), 'canonical'.encode(),

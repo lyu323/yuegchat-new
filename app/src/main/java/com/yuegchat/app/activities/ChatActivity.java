@@ -288,6 +288,7 @@ public class ChatActivity extends BaseActivity {
                         final String body = com.yuegchat.app.yec.YecChatCard.encode(
                                 com.yuegchat.app.yec.YecChatCard.T_LOCATION,
                                 title, sub, fix.geo, 0L);
+                        final boolean gps = fix.gps;
                         com.yuegchat.app.core.AppExecutors.main(new Runnable() {
                             @Override public void run() {
                                 try {
@@ -295,7 +296,9 @@ public class ChatActivity extends BaseActivity {
                                     long r = com.yuegchat.app.yec.YecSend.submit(
                                             ChatActivity.this, friendId, body);
                                     UiKit.toast(ChatActivity.this,
-                                            r < 0 ? "位置发送失败（本机加密不可用）" : "已发送当前位置");
+                                            r < 0 ? "位置发送失败（本机加密不可用）"
+                                                    : (gps ? "已发送当前位置（GPS）"
+                                                            : "已发送近场地址（非 GPS 回退）"));
                                     lastMsgSignature = ""; loadMessages();
                                     com.yuegchat.app.yec.YecUiContract.noteAction("location");
                                 } catch (Throwable t) { UiKit.toast(ChatActivity.this, "位置发送失败"); }
