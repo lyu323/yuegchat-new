@@ -43,6 +43,9 @@ public final class YecDeviceEnv {
     private volatile boolean scanned = false, scannedOk = false;
     private volatile int risk = RISK_NONE;
     private volatile boolean rooted = false, anomaly = false, rootManager = false;
+    /** 1.0.56：仅检出 root 管理器/残留痕迹 → 黄色预警，不判已 root */
+    private volatile boolean rootWarn = false;
+    private volatile String warnDetail = "";
     /** 1.0.49：命中的 root 方案/注入痕迹明细（YU盾 高危红字与报告用） */
     private volatile String rootDetail = "";
     private volatile String fingerprint = "";
@@ -93,7 +96,7 @@ public final class YecDeviceEnv {
 
     private void detectEnvironment(Context c) {
         risk = RISK_NONE; rooted = false; anomaly = false; rootManager = false;
-        rootDetail = "";
+        rootDetail = ""; rootWarn = false; warnDetail = "";
         // 调试 / 开发态
         try { if (Debug.isDebuggerConnected()) mark("调试器已连接", RISK_NOTICE); }
         catch (Throwable ignored) {}
@@ -136,8 +139,8 @@ public final class YecDeviceEnv {
                 "/system/lib64/libksud.so", "/system/bin/ksud", "/system/bin/ksu"};
         for (String p : rootTraces) {
             try { if (new File(p).exists()) {
-                rooted = true; rootManager = true;
-                mark("发现 root 方案痕迹 " + p, RISK_HIGH); break;
+                // 1.0.56：残留目录/库文件只能说明「可能有 root 环境」，不是已提权证据
+                markWarn("发现 root 方案痕迹 " + p); break;
             } }
             catch (Throwable ignored) {}
         }
@@ -161,8 +164,8 @@ public final class YecDeviceEnv {
             PackageManager pm = c.getPackageManager();
             for (String pkg : rootPkgs) {
                 try { pm.getPackageInfo(pkg, 0);
-                    rootManager = true;
-                    mark("发现 root 管理应用 " + pkg, RISK_HIGH); }
+                    // 1.0.56：检测到 root 管理器 ≠ 设备已 root，只给黄色预警
+                    markWarn("发现 root 管理应用 " + pkg); }
                 catch (PackageManager.NameNotFoundException expected) {}
                 catch (Throwable ignored) {}
             }
@@ -210,12 +213,13 @@ public final class YecDeviceEnv {
             if ((ai.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
                 mark("当前包为 debuggable 构建", RISK_NOTICE);
         } catch (Throwable ignored) {}
-        // 1.0.55：融合 YEC 深度 root 探测（含 /proc/kallsyms、/sys/module、getprop、
-        // 包可见性恢复后的管理器扫描），命中强信号直接高危环境 root
+        // 1.0.56：融合 YEC 深度 root 探测三级结论（黄色预警 / 高危环境 root）；
+        // 仅管理器包名只回灌预警，内核符号/注入/提权强证据才回灌高危
         try { YecRootProbe.applyTo(this); } catch (Throwable ignored) {}
         if (risk >= RISK_HIGH) {
             try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
         }
+        // 1.0.56：黄色预警不算设备环境异常（装了管理器但没提权不应显示"设备环境异常"）
         // 1.0.47：设备异常结论显式化（root / test-keys / 调试注入 / 模拟器都算异常）
         anomaly = risk >= RISK_HIGH || rooted || (tags != null && tags.contains("test-keys"))
                 || Debug.isDebuggerConnected();
@@ -223,8 +227,9 @@ public final class YecDeviceEnv {
 
     /** 深度 root 探测：只读取包名字符串与自身进程只读映射，不申请权限、不提权 */
     private void detectRootDeep(Context c) {
-        java.util.List<String> hits = new java.util.ArrayList<String>();
-        // ① 已安装包名：root 管理器/配套工具（超级用户列表里的 KSU、SukiSU、自选管理器…）
+        java.util.List<String> strong = new java.util.ArrayList<String>();
+        java.util.List<String> warn = new java.util.ArrayList<String>();
+        // ① 已安装包名：root 管理器/配套工具 → 只预警（装了不等于已提权）
         try {
             PackageManager pm = c.getPackageManager();
             java.util.List<android.content.pm.PackageInfo> ps =
@@ -237,14 +242,15 @@ public final class YecDeviceEnv {
                         java.util.Locale.US);
                 for (String k : keys) {
                     if (n.contains(k)) {
-                        if (!hits.contains("root 管理应用 " + pi.packageName))
-                            hits.add("root 管理应用 " + pi.packageName);
+                        String w = "root 管理应用 " + pi.packageName;
+                        if (!warn.contains(w)) warn.add(w);
                         break;
                     }
                 }
             }
         } catch (Throwable ignored) {}
         // ② /proc/self/maps：LKM/注入型 root 常把 ksud/zygisk 映射到本进程或 zygote
+        //    —— 进程内真被注入，属于**已提权/已注入**强证据
         try {
             java.io.BufferedReader r = new java.io.BufferedReader(
                     new java.io.FileReader("/proc/self/maps"), 8192);
@@ -255,7 +261,8 @@ public final class YecDeviceEnv {
                 String low = l.toLowerCase(java.util.Locale.US);
                 for (String k : keys) {
                     if (low.contains(k)) {
-                        if (!hits.contains("进程映射注入 " + k)) hits.add("进程映射注入 " + k);
+                        String h = "进程映射注入 " + k;
+                        if (!strong.contains(h)) strong.add(h);
                         n++; break;
                     }
                 }
@@ -270,18 +277,34 @@ public final class YecDeviceEnv {
                 "/dev/su", "/system/etc/init/magisk.rc"};
         for (String p : ext) {
             try { if (new File(p).exists()) {
-                if (!hits.contains("root 方案痕迹 " + p)) hits.add("root 方案痕迹 " + p);
+                String w = "root 方案痕迹 " + p;
+                if (!warn.contains(w)) warn.add(w);
                 break;
             } } catch (Throwable ignored) {}
         }
-        if (hits.isEmpty()) return;
-        rooted = true; rootManager = true;
-        StringBuilder b = new StringBuilder();
-        for (String h : hits) { if (b.length() > 0) b.append(" / "); b.append(h); }
-        rootDetail = b.toString();
-        mark("检出 root 环境（KernelSU/Magisk/APatch 类方案）", RISK_HIGH);
-        findings.put("root 方案明细(" + hits.size() + " 项)", "高风险");
-        try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
+        if (!strong.isEmpty()) {
+            rooted = true; rootManager = true;
+            StringBuilder b = new StringBuilder();
+            for (String h : strong) { if (b.length() > 0) b.append(" / "); b.append(h); }
+            if (warnDetail.length() > 0) b.append(" / ").append(warnDetail);
+            rootDetail = b.toString();
+            mark("检出 root 环境（KernelSU/Magisk/APatch 类注入痕迹）", RISK_HIGH);
+            findings.put("root 方案明细(" + strong.size() + " 项强证据)", "高风险");
+            try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
+            return;
+        }
+        if (warn.isEmpty()) return;
+        StringBuilder w = new StringBuilder();
+        for (String h : warn) { if (w.length() > 0) w.append(" / "); w.append(h); }
+        markRootWarn(w.toString(), warn.size(), 0);
+    }
+
+    /** 1.0.56：黄色预警 —— 设备环境可能有 root 环境，不判已 root、不判环境异常 */
+    private void markWarn(String what) {
+        rootWarn = true; rootManager = true;
+        if (warnDetail.isEmpty()) warnDetail = what;
+        findings.put(what, "黄色预警");
+        if (risk < RISK_NOTICE) risk = RISK_NOTICE;
     }
 
     /** 1.0.55：深度 root 探测结论回灌（同包组件调用，统一走 mark 口径） */
@@ -291,6 +314,15 @@ public final class YecDeviceEnv {
         mark("检出 root 环境（KernelSU/Magisk/APatch 类深度探测 " + score + " 分）", RISK_HIGH);
         findings.put("root 方案明细(深度探测)", detail);
         try { YecMetrics.get().envRiskHigh(); } catch (Throwable ignored) {}
+    }
+
+    /** 1.0.56：深度探测回灌黄色预警（强证据不足 / 仅管理器包名） */
+    void markRootWarn(String detail, int score, int strong) {
+        rootWarn = true; rootManager = true;
+        if (warnDetail.isEmpty()) warnDetail = detail;
+        mark("黄色预警：设备环境可能有 root 环境（" + score + " 分 / 强证据 "
+                + strong + "）", RISK_NOTICE);
+        findings.put("黄色预警(深度探测)", "设备环境可能有 root 环境 · " + detail);
     }
 
     void mark(String what, int level) {
@@ -316,19 +348,55 @@ public final class YecDeviceEnv {
 
     public boolean scanned() { return scanned; }
     public boolean scannedOk() { return scannedOk; }
-    public int risk() { return risk; }
+    public int risk() {
+        // 1.0.56：探测是后台异步的，env 扫描早于探测完成时结论会滞后一轮。
+        // 这里以 YecRootProbe 的分级为单一数据源即时合成，避免「先红后黄」跳变。
+        int lv = com.yuegchat.app.yec.YecRootProbe.result().level;
+        if (lv == com.yuegchat.app.yec.YecRootProbe.LV_HIGH)
+            return RISK_HIGH;
+        if (lv == com.yuegchat.app.yec.YecRootProbe.LV_WARN && risk < RISK_NOTICE)
+            return RISK_NOTICE;
+        return risk;
+    }
     public String deviceFingerprint() { return fingerprint; }
     public int findingCount() { return findings.size(); }
     /** 1.0.47：设备是否检出 root（含临时 root / 管理应用 / 挂载痕迹） */
-    public boolean rooted() { return rooted; }
+    public boolean rooted() {
+        return rooted || com.yuegchat.app.yec.YecRootProbe.result().level
+                == com.yuegchat.app.yec.YecRootProbe.LV_HIGH;
+    }
+    /** 1.0.56：仅检出 root 管理器/残留痕迹（黄色预警，不代表已 root） */
+    public boolean rootWarn() {
+        return rootWarn || com.yuegchat.app.yec.YecRootProbe.result().level
+                == com.yuegchat.app.yec.YecRootProbe.LV_WARN;
+    }
+    /** 1.0.56：黄色预警明细，供 YU盾 与对端环境共享展示 */
+    public String warnDetail() {
+        com.yuegchat.app.yec.YecRootProbe.Result r =
+                com.yuegchat.app.yec.YecRootProbe.result();
+        if (r.level == com.yuegchat.app.yec.YecRootProbe.LV_WARN
+                && !r.detail().isEmpty()) return r.detail();
+        return warnDetail;
+    }
     /** 是否存在 root 管理方案（Magisk/KSU/APatch 等） */
     public boolean rootManager() { return rootManager; }
     /** 1.0.49：命中的 root 方案/注入痕迹明细，供 YU盾 红字高危与报告 */
-    public String rootDetail() { return rootDetail; }
+    public String rootDetail() {
+        com.yuegchat.app.yec.YecRootProbe.Result r =
+                com.yuegchat.app.yec.YecRootProbe.result();
+        if (r.level == com.yuegchat.app.yec.YecRootProbe.LV_HIGH
+                && !r.detail().isEmpty()) return r.detail();
+        return rootDetail;
+    }
     /** 环境是否异常（供 YU盾 与自检页统一显示） */
-    public boolean anomaly() { return anomaly; }
+    public boolean anomaly() {
+        return anomaly || com.yuegchat.app.yec.YecRootProbe.result().level
+                == com.yuegchat.app.yec.YecRootProbe.LV_HIGH;
+    }
     public String riskLabel() {
-        return anomaly ? "设备环境异常" : risk == RISK_NOTICE ? "环境提示" : "环境正常";
+        return anomaly() ? "设备环境异常"
+                : (rootWarn() && !rooted() ? "黄色预警 · 可能有 root 环境"
+                        : risk == RISK_NOTICE ? "环境提示" : "环境正常");
     }
 
     /** 设备与环境摘要（自检页 / 状态矩阵展示，纯本地字符串） */
@@ -337,9 +405,10 @@ public final class YecDeviceEnv {
         return "YEC 设备与环境检测 · " + model + " / SDK "
                 + device.get("sdk") + " / " + device.get("abi")
                 + " · 指纹 " + (fingerprint.isEmpty() ? "?" : fingerprint)
-                + " · 风险 " + (risk == RISK_HIGH ? "高" : risk == RISK_NOTICE ? "提示" : "无")
+                + " · 风险 " + (risk() == RISK_HIGH ? "高" : risk() == RISK_NOTICE ? "提示" : "无")
                 + " · " + riskLabel()
-                + (rooted ? " · 高危环境 root" : "")
+                + (rooted() ? " · 高危环境 root"
+                        : (rootWarn() ? " · 黄色预警（设备环境可能有 root 环境）" : ""))
                 + " · 命中 " + findings.size() + " 项"
                 + (scannedOk ? "" : " · 扫描未完成");
     }
@@ -362,7 +431,8 @@ public final class YecDeviceEnv {
             o.put("ok", scannedOk).put("risk", risk).put("fp", fingerprint)
              .put("at", scannedAt).put("rooted", rooted)
              .put("anomaly", anomaly).put("label", riskLabel())
-             .put("rootManager", rootManager).put("rootDetail", rootDetail);
+             .put("rootManager", rootManager).put("rootDetail", rootDetail)
+             .put("rootWarn", rootWarn).put("warnDetail", warnDetail);
             for (Map.Entry<String, String> e : device.entrySet()) o.put("d_" + e.getKey(), e.getValue());
             JSONObject f = new JSONObject();
             for (Map.Entry<String, String> e : findings.entrySet()) f.put(e.getKey(), e.getValue());
@@ -377,6 +447,8 @@ public final class YecDeviceEnv {
                 && !I.deviceFingerprint().isEmpty()
                 && I.status().contains("设备与环境检测")
                 && !I.snapshot().isEmpty()
-                && RISK_NONE == 0 && RISK_NOTICE == 1 && RISK_HIGH == 2;
+                && RISK_NONE == 0 && RISK_NOTICE == 1 && RISK_HIGH == 2
+                && com.yuegchat.app.yec.YecRootProbe.LV_WARN == 1
+                && com.yuegchat.app.yec.YecRootProbe.LV_HIGH == 2;
     }
 }

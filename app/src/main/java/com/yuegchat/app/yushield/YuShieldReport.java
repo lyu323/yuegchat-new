@@ -27,6 +27,8 @@ public final class YuShieldReport {
          .append("YEC ").append(yecStatus == null ? "" : yecStatus).append('\n');
         if (level >= YuShieldPolicy.LEVEL_HIGH)
             b.append("⚠ 高危环境 root：本机检出 root 方案或注入痕迹\n");
+        else if (level == YuShieldPolicy.LEVEL_NOTICE)
+            b.append("· 黄色预警：设备环境可能有 root 环境（不代表已 root）\n");
         if (items.isEmpty()) b.append("· 未发现异常项\n");
         for (Item i : items) {
             b.append("· [").append(i.abnormal ? "异常" : "提示").append("] ")

@@ -38,15 +38,17 @@ public final class YecDeviceShare {
     public static final class Peer {
         public final String account, label, model, sdk, sys, db, fp, mode;
         public final int level, score;
-        public final boolean rooted, abnormal, fpChanged;
+        public final boolean rooted, abnormal, fpChanged, warn;
         public final long at, recvAt;
         Peer(String a, String l, String m, String s, String sy, String d, String f, String mo,
-             int lv, int sc, boolean r, boolean ab, boolean fc, long t, long rt) {
+             int lv, int sc, boolean r, boolean ab, boolean fc, boolean w, long t, long rt) {
             account = a; label = l; model = m; sdk = s; sys = sy; db = d; fp = f; mode = mo;
-            level = lv; score = sc; rooted = r; abnormal = ab; fpChanged = fc; at = t; recvAt = rt;
+            level = lv; score = sc; rooted = r; abnormal = ab; fpChanged = fc;
+            warn = w; at = t; recvAt = rt;
         }
-        /** 0 安全 / 1 注意 / 2 异常 / 3 高危 */
-        public int risk() { return rooted ? 3 : (abnormal ? Math.max(2, level) : level); }
+        /** 0 安全 / 1 黄色预警·注意 / 2 异常 / 3 高危 */
+        public int risk() { return rooted ? 3 : (abnormal ? Math.max(2, level)
+                : (warn ? 1 : level)); }
     }
 
     private YecDeviceShare() {}
@@ -67,6 +69,7 @@ public final class YecDeviceShare {
             o.put("v", 1).put("from", me).put("to", to)
              .put("lvl", y.level()).put("score", y.score())
              .put("root", y.rooted()).put("abn", y.abnormal())
+             .put("warn", y.warning())
              .put("label", com.yuegchat.app.yushield.YuShieldPolicy.levelName(y.level()))
              .put("model", env.status().contains("·") ? deviceModel(env) : "")
              .put("sdk", String.valueOf(android.os.Build.VERSION.SDK_INT))
@@ -126,7 +129,16 @@ public final class YecDeviceShare {
         try {
             com.yuegchat.app.core.AppExecutors.mainDelayed(new Runnable() {
                 @Override public void run() {
-                    try { autoShareAll(app); } catch (Throwable ignored) {}
+                    // 1.0.56：autoShareAll 内含 SQLite rawQuery / PackageManager 查询 /
+                    // YuShield.scan，放主线程会造成周期性卡顿甚至被系统杀（"莫名退出"）。
+                    // 主线程只负责按 60s 节奏调度，实际工作一律投 IO 线程。
+                    try {
+                        com.yuegchat.app.core.AppExecutors.io(new Runnable() {
+                            @Override public void run() {
+                                try { autoShareAll(app); } catch (Throwable ignored) {}
+                            }
+                        });
+                    } catch (Throwable ignored) {}
                     try {
                         com.yuegchat.app.core.AppExecutors.mainDelayed(this, AUTO_LOOP_MS);
                     } catch (Throwable ignored) {}
@@ -145,16 +157,16 @@ public final class YecDeviceShare {
         } catch (Throwable ignored) {}
         try {
             String me = com.yuegchat.app.utils.SessionManager.getInstance(c).getAccountId();
-            android.database.Cursor cur = com.yuegchat.app.database.DatabaseHelper
-                    .getInstance(c).getReadableDatabase().rawQuery(
-                            "SELECT friend_id FROM friends WHERE user_id=?", new String[]{me});
-            if (cur != null) {
-                while (cur.moveToNext()) {
+            android.database.Cursor cur = null;
+            try {
+                cur = com.yuegchat.app.database.DatabaseHelper
+                        .getInstance(c).getReadableDatabase().rawQuery(
+                                "SELECT friend_id FROM friends WHERE user_id=?", new String[]{me});
+                if (cur != null) while (cur.moveToNext()) {
                     String a = cur.getString(0);
                     if (a != null && !a.isEmpty() && !a.equals(me)) peers.add(a);
                 }
-                cur.close();
-            }
+            } finally { if (cur != null) try { cur.close(); } catch (Throwable ignored) {} }
         } catch (Throwable ignored) {}
         try {
             for (java.util.Map.Entry<String, String> e :
@@ -250,7 +262,8 @@ public final class YecDeviceShare {
                     o.optString("sys", ""), o.optString("db", ""), o.optString("fp", ""),
                     o.optString("mode", ""), o.optInt("lvl", 0), o.optInt("score", 0),
                     o.optBoolean("root", false), o.optBoolean("abn", false),
-                    o.optBoolean("fpChanged", false), o.optLong("at", 0L), o.optLong("recvAt", 0L));
+                    o.optBoolean("fpChanged", false), o.optBoolean("warn", false),
+                    o.optLong("at", 0L), o.optLong("recvAt", 0L));
         } catch (Throwable t) { return null; }
     }
 
@@ -267,6 +280,11 @@ public final class YecDeviceShare {
             return "⚠ 对方设备环境有风险，聊天注意\n" + p.label + " · " + dev
                     + (p.fpChanged ? " · 环境指纹变化" : "")
                     + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "");
+        // 1.0.56：对端只检出 root 管理器 → 黄色预警，不再误报红色高危
+        if (p.warn || p.risk() == 1)
+            return "⚡ 黄色预警：设备环境可能有 root 环境（仅检出 root 管理应用/残留痕迹）\n"
+                    + p.label + " · " + dev
+                    + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "");
         return "对方设备环境正常 · " + dev
                 + (p.db.contains("异常") ? "\n对方本地数据库校验：" + p.db : "");
     }
@@ -275,6 +293,8 @@ public final class YecDeviceShare {
     public static int color(Context c, String account) {
         Peer p = peer(c, account);
         if (p == null) return com.yuegchat.app.yushield.YuShieldPolicy.levelColor(0);
+        if (p.warn && !p.rooted && p.risk() < 2)
+            return com.yuegchat.app.yushield.YuShieldPolicy.warnColor();
         return com.yuegchat.app.yushield.YuShieldPolicy.levelColor(p.risk());
     }
 
@@ -282,6 +302,19 @@ public final class YecDeviceShare {
         try {
             int n = 0;
             for (String k : p(c).getAll().keySet()) if (k.startsWith("peer_")) n++;
+            return n;
+        } catch (Throwable t) { return 0; }
+    }
+
+    /** 1.0.56：已知对端里仅黄色预警的数量（不计入高危风险端） */
+    public static int warnCount(Context c) {
+        try {
+            int n = 0;
+            for (String k : p(c).getAll().keySet()) {
+                if (!k.startsWith("peer_")) continue;
+                Peer q = peer(c, k.substring(5));
+                if (q != null && q.warn && q.risk() < 2) n++;
+            }
             return n;
         } catch (Throwable t) { return 0; }
     }
@@ -334,7 +367,9 @@ public final class YecDeviceShare {
                 && hmac("unit-key", "payload").equals(hmac("unit-key", "payload"))
                 && !hmac("other-key", "payload").equals(hmac("unit-key", "payload"))
                 && YecCipher.accountFingerprint("k", "a").length() > 0
-                && status().contains("对端设备环境");
+                && status().contains("对端设备环境")
+                && com.yuegchat.app.yushield.YuShieldPolicy.warnColor() != 0
+                && com.yuegchat.app.yushield.YuShieldPolicy.WARN_LABEL.contains("可能有 root 环境");
     }
 
     public static String status() {

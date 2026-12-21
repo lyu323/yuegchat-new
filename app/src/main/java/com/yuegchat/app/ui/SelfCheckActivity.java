@@ -38,7 +38,7 @@ public class SelfCheckActivity extends BaseActivity {
         run();
         box.addView(UiKit.primaryButton(SelfCheckActivity.this, "复制自检报告", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.55-ui\n\n");
+                StringBuilder sb = new StringBuilder("YUegChat 架构自检 · 1.0.56-ui\n\n");
                 for (String l : lines) sb.append(l).append('\n');
                 UiKit.copy(SelfCheckActivity.this, "自检报告", sb.toString());
             }
@@ -382,6 +382,20 @@ public class SelfCheckActivity extends BaseActivity {
                     && com.yuegchat.app.yushield.YuShield.get().versionConsistent();
             check("聊天信息页功能闭环与两系统联动", ok,
                     com.yuegchat.app.ui.ChatInfoActivity.status());
+        }});
+        safe("yec-156-warn", new Runnable() { @Override public void run() {
+            com.yuegchat.app.yec.YecRootProbe.rescan(SelfCheckActivity.this);
+            check("root 管理器黄色预警（装了管理器 ≠ 已 root）",
+                    com.yuegchat.app.yec.YecRootProbe.selfTest()
+                    && com.yuegchat.app.yushield.YuShieldPolicy.WARN_LABEL.contains("可能有 root 环境"),
+                    com.yuegchat.app.yec.YecRootProbe.status());
+        }});
+        safe("yec-156-exit", new Runnable() { @Override public void run() {
+            check("退出防护与主线程 IO 收敛（周期性卡顿修复）",
+                    com.yuegchat.app.core.MainLooperGuard.selfTest()
+                    && com.yuegchat.app.yec.YecDeviceShare.autoEnabled(),
+                    "重复异常落盘节流 5s · 自动共享扫描迁至 IO 线程 · "
+                    + com.yuegchat.app.core.YecPlatformCompat.status());
         }});
         safe("yec-155-crash", new Runnable() { @Override public void run() {
             check("视频帧位图安全（recycled bitmap 崩溃已修）",

@@ -30,13 +30,15 @@ import java.util.List;
  */
 public final class YuShield {
 
-    public static final String VERSION = "YUS/1.0.55";
+    public static final String VERSION = "YUS/1.0.56";
 
     private static final YuShield I = new YuShield();
     public static YuShield get() { return I; }
 
     private volatile int score = 0, level = YuShieldPolicy.LEVEL_SAFE;
     /** 1.0.48：环境异常与「运行时未就绪」分离，避免把组件状态误报成设备环境异常 */
+    private volatile boolean rootWarning = false;
+    private volatile String rootWarnDetail = "";
     private volatile boolean envAnomaly = false, runtimeNotice = false;
     /** 1.0.49：检出 root 环境（YU盾 控制台红色高危显示） */
     private volatile boolean rootDetected = false;
@@ -51,11 +53,21 @@ public final class YuShield {
     public static void init(Context c) { I.scan(c); }
 
     public synchronized void scan(Context c) {
-        try { com.yuegchat.app.yec.YecRootProbe.rescan(c); } catch (Throwable ignored) {}
+        scanInternal(c, true);
+    }
+
+    /** 1.0.56：用最新探测结论重算报告，但**不触发后台重探测**（杜绝 scan↔rescan 递归） */
+    public synchronized void scanCached(Context c) {
+        scanInternal(c, false);
+    }
+
+    private synchronized void scanInternal(Context c, boolean triggerProbe) {
+        if (triggerProbe) try { com.yuegchat.app.yec.YecRootProbe.rescan(c); }
+        catch (Throwable ignored) {}
         List<YuShieldReport.Item> out = new ArrayList<YuShieldReport.Item>();
         int s = 0;
-        boolean anomalyHit = false, runtimeHit = false, rootHit = false;
-        String rootWhy = "";
+        boolean anomalyHit = false, runtimeHit = false, rootHit = false, warnHit = false;
+        String rootWhy = "", warnWhy = "";
         try {
             YecDeviceEnv env = YecDeviceEnv.get();
             if (!env.scanned() || !env.scannedOk()) {
@@ -65,10 +77,22 @@ public final class YuShield {
             }
             int risk = env.risk();
             String findings = env.findings();
-            // root 痕迹 / root 管理应用 → 明确「设备有 root，设备环境异常」
+            // 1.0.56：只认**已提权/已注入**强证据。
+            // 旧版把 findings 含「root 管理应用」直接判高危 —— 装了管理器不代表有 root，
+            // 现改为黄色预警（设备环境可能有 root 环境），不再写红色「高危环境 root」。
             boolean rooted = env.rooted()
-                    || findings.contains("root 痕迹") || findings.contains("root 管理应用")
-                    || findings.contains("检出 root 环境");
+                    || findings.contains("root 痕迹") || findings.contains("PATH 中发现 root")
+                    || findings.contains("挂载表含 root") || findings.contains("检出 root 环境")
+                    || findings.contains("进程映射注入") || findings.contains("root 方案明细");
+            if (env.rootWarn() && !rooted) {
+                warnHit = true;
+                warnWhy = env.warnDetail();
+                out.add(new YuShieldReport.Item("黄色预警（root 管理器 / 残留痕迹）",
+                        YuShieldPolicy.WARN_LABEL + " · 未检出已提权/已注入强证据 · "
+                                + (warnWhy.isEmpty() ? findings : warnWhy),
+                        YuShieldPolicy.W_WARN, false));
+                s += YuShieldPolicy.W_WARN;
+            }
             if (rooted) {
                 rootWhy = env.rootDetail().isEmpty() ? findings : env.rootDetail();
                 out.add(new YuShieldReport.Item("高危环境 root（KernelSU/Magisk/APatch 类）",
@@ -157,6 +181,7 @@ public final class YuShield {
                         com.yuegchat.app.yec.YecDeviceShare.status()
                         + " · 已知对端 " + com.yuegchat.app.yec.YecDeviceShare.knownCount(c)
                         + " / 风险对端 " + risky
+                        + " / 黄色预警对端 " + com.yuegchat.app.yec.YecDeviceShare.warnCount(c)
                         + (risky > 0 ? " · 建议聊天注意，root 端高危提醒" : ""),
                         YuShieldPolicy.W_BACKEND, false));
             } catch (Throwable ignored) {}
@@ -206,8 +231,10 @@ public final class YuShield {
         if (s > 100) s = 100;
         score = s; level = YuShieldPolicy.levelOf(s);
         if (rootHit && level < YuShieldPolicy.LEVEL_HIGH) level = YuShieldPolicy.LEVEL_HIGH;
+        if (warnHit && level < YuShieldPolicy.LEVEL_NOTICE) level = YuShieldPolicy.LEVEL_NOTICE;
         envAnomaly = anomalyHit; runtimeNotice = runtimeHit;
         rootDetected = rootHit; rootDetail = rootWhy;
+        rootWarning = warnHit; rootWarnDetail = warnWhy;
         synchronized (items) { items.clear(); items.addAll(out); }
         scannedAt = System.currentTimeMillis(); scanCount++;
         try {
@@ -216,11 +243,28 @@ public final class YuShield {
             lastReport = YuShieldReport.text(score, level, snap,
                     "就绪=" + YecRuntime.get().ready() + " · " + YecRuntime.get().installDetail()
                     + " · 主密钥=" + YecKeyVault.available()
-                    + (rootDetected ? " · 高危环境 root" : " · 环境正常"));
+                    + (rootDetected ? " · 高危环境 root"
+                            : (rootWarning ? " · 黄色预警（可能有 root 环境）" : " · 环境正常")));
         } catch (Throwable ignored) {}
     }
 
-    public int score() { return score; }
+    /**
+     * 1.0.56：只用**已有结论**重算报告文本，不重新扫描、不触发后台探测。
+     * 供深度 root 探测完成后把最新分级同步到 YU盾 控制台，避免递归。
+     */
+    public void refreshReport(final Context c) {
+        try {
+            List<YuShieldReport.Item> snap;
+            synchronized (items) { snap = new ArrayList<YuShieldReport.Item>(items); }
+            lastReport = YuShieldReport.text(score, level, snap,
+                    "就绪=" + YecRuntime.get().ready() + " · " + YecRuntime.get().installDetail()
+                    + " · 主密钥=" + YecKeyVault.available()
+                    + (rootDetected ? " · 高危环境 root"
+                            : (rootWarning ? " · 黄色预警（可能有 root 环境）" : " · 环境正常")));
+        } catch (Throwable ignored) {}
+    }
+
+    public int score() { return score; }    public int score() { return score; }
     public int level() { return level; }
     public long scannedAt() { return scannedAt; }
     public long scanCount() { return scanCount; }
@@ -235,16 +279,22 @@ public final class YuShield {
     public boolean runtimeNotice() { return runtimeNotice; }
     /** 1.0.49：是否检出 root 环境（控制台红色高危显示） */
     public boolean rooted() { return rootDetected; }
+    /** 1.0.56：黄色预警（仅检出 root 管理器/残留痕迹，不代表已 root） */
+    public boolean warning() { return rootWarning; }
+    public String warnDetail() { return rootWarnDetail; }
     public String rootDetail() { return rootDetail; }
     public String advice(String action) { return YuShieldPolicy.advice(action, level); }
 
     public String status() {
-        return "YU盾 " + VERSION + " · " + YuShieldPolicy.levelName(level)
+        return "YU盾 " + VERSION + " · "
+                + (rootWarning && !rootDetected ? YuShieldPolicy.WARN_LABEL
+                        : YuShieldPolicy.levelName(level))
                 + " · 风险分 " + score + "/100 · 命中 " + itemCount()
                 + " 项 · 扫描 " + scanCount + " 次"
                 // 1.0.50：状态后缀与 levelName 保持一致，不再「注意」却写「设备环境异常」
                 + (rootDetected ? " · 高危环境 root"
-                        : (envAnomaly ? " · " + YuShieldPolicy.levelName(level) : ""))
+                        : (rootWarning ? " · 黄色预警（设备环境可能有 root 环境）"
+                                : (envAnomaly ? " · " + YuShieldPolicy.levelName(level) : "")))
                 + (runtimeNotice ? " · 运行时状态提示（非环境异常）" : "");
     }
 
@@ -263,7 +313,7 @@ public final class YuShield {
     }
 
     /**
-     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.55"，org.json 会把 '/' 写成 "\/"，
+     * 1.0.50 根因修复：VERSION 形如 "YUS/1.0.56"，org.json 会把 '/' 写成 "\/"，
      * 于是 json().contains(VERSION) 恒为 false。上一版把字面量换成常量只解决了
      * 「升版过期」，没解决「转义误判」，selfTest 仍挂并连锁污染 productionCheck
      * 与一整页展示项。现在版本比较走 JSON 字段解析，其余全是常量契约，

@@ -13,8 +13,13 @@ public final class YuShieldPolicy {
 
     /** 风险权重：root/篡改类 > 调试类 > 网络/提示类 */
     public static final int W_ROOT = 40, W_TAMPER = 25, W_DEBUG = 12,
-            W_CRYPTO = 30, W_NOTICE = 5, W_BACKEND = 0;
+            W_CRYPTO = 30, W_NOTICE = 5, W_BACKEND = 0,
+            /** 1.0.56：黄色预警（仅管理器/残留痕迹）权重，不计入异常 */
+            W_WARN = 10;
     public static final int LEVEL_SAFE = 0, LEVEL_NOTICE = 1, LEVEL_ABNORMAL = 2, LEVEL_HIGH = 3;
+    /** 1.0.56：黄色预警固定文案与专用颜色（装了 root 管理器 ≠ 已 root） */
+    public static final String WARN_LABEL = "黄色预警 · 设备环境可能有 root 环境";
+    public static final int WARN_COLOR = 0xFFFFD54F;
 
     private static final String PREF = "yushield_v1";
     private static final String K_SECURE = "flag_secure", K_AUTO = "auto_scan";
@@ -68,6 +73,9 @@ public final class YuShieldPolicy {
     }
 
     /** 高价值动作的风险提示（只提示，不阻断业务，沿用 YEC 不阻断契约） */
+    /** 1.0.56：黄色预警专用颜色 */
+    public static int warnColor() { return WARN_COLOR; }
+
     public static String advice(String action, int level) {
         if (level < LEVEL_ABNORMAL) return "";
         return "YU盾：" + (level >= LEVEL_HIGH ? "检测到高危环境 root" : "当前设备环境异常") + "，" + (action == null ? "该操作" : action)

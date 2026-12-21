@@ -31,6 +31,8 @@ public final class MainLooperGuard {
     private static volatile long lastToastAt = 0L;
     private static volatile int intercepted = 0;
     private static volatile int rearmed = 0;
+    /** 1.0.56：同一异常 5s 内只落盘一次，避免绘制期逐帧抛异常写爆日志拖死主线程 */
+    private static final long DUP_LOG_MS = 5000L;
 
     private MainLooperGuard() {}
 
@@ -132,6 +134,12 @@ public final class MainLooperGuard {
         } catch (Throwable ignored) {}
     }
 
+    /** 自检：纯契约，不依赖是否已安装、不做 IO */
+    public static boolean selfTest() {
+        return DUP_LOG_MS >= 1000L && !lifecycleCrash(new RuntimeException("selfTest"))
+                && !signature(new IllegalStateException("selfTest")).isEmpty();
+    }
+
     public static boolean installed() { return installed; }
     public static int intercepted() { return intercepted; }
     public static int rearmed() { return rearmed; }
@@ -139,13 +147,16 @@ public final class MainLooperGuard {
     private static void handle(final Context app, Throwable t) {
         intercepted++;
         final Context c = app == null ? com.yuegchat.app.App.app() : app.getApplicationContext();
-        try { CrashLog.write(c, "main-looper", t); } catch (Throwable ignored) {}
-        try { AppLog.e("MainLooperGuard", t); } catch (Throwable ignored) {}
-
         String sig = signature(t);
         long now = android.os.SystemClock.elapsedRealtime();
-        boolean same = sig.equals(lastSig) && now - lastSigAt < 5000L;
+        boolean same = sig.equals(lastSig) && now - lastSigAt < DUP_LOG_MS;
         lastSig = sig; lastSigAt = now;
+        // 1.0.56：recycled bitmap 类绘制异常会随每帧 VSYNC 反复抛出，
+        // 旧版每帧都同步写 CrashLog → 主线程 IO 堆积 → 卡顿后被系统杀（"莫名退出"）
+        if (!same) {
+            try { CrashLog.write(c, "main-looper", t); } catch (Throwable ignored) {}
+            try { AppLog.e("MainLooperGuard", t); } catch (Throwable ignored) {}
+        }
 
         // 1.0.34：恢复判断统一收口到 YecGuard（只在前台且允许恢复时回主页）。
         // 旧版用 foreground()==null 判定，会把「App 在后台」误判成「需要恢复」，

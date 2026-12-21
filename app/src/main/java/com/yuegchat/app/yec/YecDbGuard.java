@@ -316,7 +316,10 @@ public final class YecDbGuard {
             if (key.isEmpty() || !f.exists()) return -1;
             byte[] b = new byte[(int) f.length()];
             java.io.FileInputStream in = new java.io.FileInputStream(f);
-            int n = in.read(b); in.close();
+            int n = 0, r;
+            // 1.0.56：FileInputStream.read 不保证一次读满，旧版只读一次会截断快照
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            in.close();
             if (n <= 0) return -1;
             String plain = com.yuegchat.app.yec.YecCipher.vaultOpen(key, new String(b, 0, n, UTF8));
             org.json.JSONObject root = new org.json.JSONObject(plain);

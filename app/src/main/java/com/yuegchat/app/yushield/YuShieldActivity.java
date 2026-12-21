@@ -79,6 +79,21 @@ public class YuShieldActivity extends BaseActivity {
             summary.setTextColor(com.yuegchat.app.yushield.YuShieldPolicy.levelColor(
                     com.yuegchat.app.yushield.YuShieldPolicy.LEVEL_HIGH));
         }
+        // 1.0.56：仅检出 root 管理器 → 黄色预警「设备环境可能有 root 环境」，不写红色高危
+        if (y.warning() && !y.rooted()) {
+            TextView warn = UiKit.text(this, "黄色预警", 18,
+                    com.yuegchat.app.yushield.YuShieldPolicy.warnColor());
+            warn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            warn.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 4));
+            card.addView(warn);
+            TextView why = UiKit.text(this,
+                    com.yuegchat.app.yushield.YuShieldPolicy.WARN_LABEL
+                            + "（仅检出 root 管理应用/残留痕迹，未检出已提权强证据）\n"
+                            + y.warnDetail(), 11,
+                    com.yuegchat.app.yushield.YuShieldPolicy.warnColor());
+            card.addView(why);
+            summary.setTextColor(com.yuegchat.app.yushield.YuShieldPolicy.warnColor());
+        }
         findings = UiKit.text(this, y.report(), 12, UiKit.TEXT_SUB);
         card.addView(findings);
         box.addView(card);
